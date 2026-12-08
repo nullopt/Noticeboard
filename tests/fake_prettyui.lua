@@ -104,9 +104,11 @@ function methods.Destroy(self)
     end
 end
 
-local NOOPS = { "Show", "Hide", "SetSize", "RefreshLayout", "RefreshRowBackgrounds", "Refresh", "SetScrollPosition" }
+local NOOPS = { "Show", "Hide", "RefreshLayout", "RefreshRowBackgrounds", "Refresh", "SetScrollPosition" }
 for _, name in ipairs(NOOPS) do methods[name] = function() end end
 
+function methods.SetSize(self, ...) self.size = { ... } end
+function methods.SetPos(self, ...) self.pos = { ... } end
 function methods.Close(self) self.hidden = true end
 function methods.SetTitle(self, title) self.title = title end
 function methods.SetHidden(self, hidden) self.hidden = hidden end

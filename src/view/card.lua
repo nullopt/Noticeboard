@@ -21,8 +21,12 @@ end
 
 -- A thin line across the card, as in the mockup. PrettyUI's Divider is a 60-unit sprite, so this is a
 -- 1-unit native rectangle (made through NewComponent, like PrettyUI's own list borders) in its own container.
-local function rule(panel)
-    local box = panel:AddContainer({ height = 1, marginBottom = 4 })
+-- edgeToEdge: the line's container starts at x = 0 and spans the panel's whole inner width, past the flow
+-- padding. A native rectangle is clipped by its parent, so the container itself must be that wide.
+local function rule(panel, edgeToEdge)
+    local options = { height = 1, marginBottom = 4 }
+    if edgeToEdge then options.x, options.width, options.widthAnchor = 0, 0, 1.0 end
+    local box = panel:AddContainer(options)
     local line = prettyui.NewComponent(ui.Rectangle, box.content)
     line:SetSize(0, 1, 1.0, 0)
     line.fill = true
@@ -47,7 +51,7 @@ function Card.Add(host, notice, values, now, onOpen, layout)
     local header = row(panel)
     header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = Theme.GOLD, font = bold(), grow = 1, maxLines = 1 })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
-    rule(panel)
+    rule(panel, true)
     panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = Theme.PURPOSE[notice.purpose], font = bold(),
                     maxLines = 1, marginBottom = ROW_GAP })
     fact(panel, "Seats", Notice.SeatsText(notice))

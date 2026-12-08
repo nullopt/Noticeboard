@@ -56,4 +56,14 @@ function T.lines_under_the_header_and_above_the_verdict()
     assert(text == "Amascut|line|Experienced|Seats|Needs|World|Starts|line|You qualify", text)
     for _, r in ipairs(Fake.find(panel, "Rectangle")) do assert(r.rgba == Theme.RULE and r.fill == true) end
 end
+-- The line under the header runs edge to edge: its container starts at x = 0 and spans the panel's full
+-- inner width (a native rectangle is clipped by its parent, so the container itself has to be that wide).
+function T.top_line_runs_edge_to_edge()
+    local h = host(); local panel = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local lines = Fake.find(panel, "Rectangle")
+    local top, bottom = lines[1].parent.options, lines[2].parent.options
+    assert(top.x == 0 and top.width == 0 and top.widthAnchor == 1.0)
+    assert(bottom.x == nil and bottom.widthAnchor == nil)
+    assert(lines[1].size[1] == 0 and lines[1].size[3] == 1.0)
+end
 return T
