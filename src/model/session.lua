@@ -148,8 +148,9 @@ function Session.OpenParty(appId)
     return true
 end
 
+-- Returns whether the notice was pinned: only while I am in no group.
 function Session.Pin(notice)
-    if state.role ~= "none" then return end
+    if state.role ~= "none" then return false end
     local mine = copy(notice)
     for _, s in ipairs(mine.seats) do s.member = nil end
     mine.seats[1].member = state.me.name
@@ -164,6 +165,7 @@ function Session.Pin(notice)
         alert("applicant", { name = first.values.name, role = first.role,
                              line = (Check.HostLine(Check.All(mine, first.values))) })
     end
+    return true
 end
 
 -- Replaces my notice's fields with the draft's, keeping its id, host and posting time.

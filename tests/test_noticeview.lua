@@ -24,4 +24,8 @@ function T.full_group()
     local d = NoticeView.Open({}, n); assert(labels(d) == "Back to board" and #Fake.find(d, "ComboBox") == 0 and Fake.has(d, "This group is full."))
 end
 function T.opening_another_closes_the_first() local a = open("n1"); local b = NoticeView.Open({}, Session.FindNotice("n2")); assert(a.destroyed and not b.destroyed) end
+function T.in_a_group_already()
+    Session.Reset(); Session.Pin(Session.FindNotice("n1"))
+    local d = NoticeView.Open({}, Session.FindNotice("n2")); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
+end
 return T

@@ -40,6 +40,7 @@ end
 -- Why the player cannot apply, or nil when they can.
 local function blocker(notice)
     if notice.id == "mine" then return "This is your notice." end
+    if Session.Role() ~= "none" then return "You are already in a group." end
     if hasApplied(notice) then return "You have applied to this group." end
     if #Notice.OpenRoles(notice) == 0 then return "This group is full." end
     return nil

@@ -35,6 +35,14 @@ local function openPost(notice)
     UiLog.Safely(PostView.Open, Window.Parent(), notice)
 end
 
+-- "Post a notice": a new notice, my own one to edit while I host, or my party while I am in one.
+function Window.Post()
+    local role = Session.Role()
+    if role == "host" then return openPost(Session.MyNotice()) end
+    if role == "member" then return Window.SelectTab(2) end
+    openPost()
+end
+
 local function build()
     local size = Theme.WINDOW
     window = prettyui.Window.new(Window.Parent(), {
@@ -50,10 +58,10 @@ local function build()
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function(notice) UiLog.Safely(NoticeView.Open, Window.Parent(), notice) end,
-        post = function() openPost() end,
+        post = function() Window.Post() end,
     })
     UiLog.Write("board built")
-    GroupView.Build(tabs:GetPage(2), { post = function() openPost() end, edit = openPost })
+    GroupView.Build(tabs:GetPage(2), { post = function() Window.Post() end, edit = openPost })
     UiLog.Write("group built")
     -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })

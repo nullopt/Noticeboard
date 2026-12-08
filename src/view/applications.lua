@@ -14,6 +14,18 @@ local STATUS = { accepted = "Accepted", waiting = "Waiting for the host", declin
 local ACTION = { accepted = "open", waiting = "withdraw" }
 local BUTTON = { open = "Open party", withdraw = "Withdraw" }
 
+local function inPartyOf(noticeId)
+    local party = Session.Role() == "member" and Session.Party()
+    return party and party.notice.id == noticeId
+end
+
+-- What the row's button does: open (or show) the party, withdraw, or nothing. An accepted application
+-- cannot open a party while I am in another group.
+local function actionFor(app)
+    if app.status == "accepted" and Session.Role() ~= "none" and not inPartyOf(app.noticeId) then return nil end
+    return ACTION[app.status]
+end
+
 function ApplicationsView.Rows()
     local rows, now = {}, Session.Now()
     for i, app in ipairs(Session.Applications()) do
@@ -25,7 +37,8 @@ function ApplicationsView.Rows()
             row.purpose = Choices.PurposeName(notice.purpose)
             row.host = notice.host
             row.starts = Format.Start(notice.startAt, now)
-            row.action = ACTION[app.status]
+            row.noticeId = notice.id
+            row.action = actionFor(app)
         else
             row.boss, row.purpose, row.host, row.starts = "Removed", "", "", ""
         end
@@ -34,9 +47,9 @@ function ApplicationsView.Rows()
     return rows
 end
 
-local function act(row)
+function ApplicationsView.Act(row)
     if row.action == "open" then
-        if Session.OpenParty(row.id) then built.actions.openParty() end
+        if inPartyOf(row.noticeId) or Session.OpenParty(row.id) then built.actions.openParty() end
     elseif row.action == "withdraw" then
         Session.Withdraw(row.id)
     end
@@ -44,7 +57,7 @@ end
 
 local function renderButton(cell, row, width, height)
     if not row.action then return nil end
-    return prettyui.SimpleButton.new(cell, BUTTON[row.action], function() UiLog.Safely(act, row) end,
+    return prettyui.SimpleButton.new(cell, BUTTON[row.action], function() UiLog.Safely(ApplicationsView.Act, row) end,
         { x = 6, y = 6, width = width - 12, height = height - 12 })
 end
 

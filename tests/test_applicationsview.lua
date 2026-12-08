@@ -17,4 +17,14 @@ function T.removed_notice()
     View.Refresh(); assert(View.Rows()[1].boss == "Removed")
 end
 function T.empty() build(); Session.Withdraw("a1"); Session.Withdraw("a2"); View.Refresh(); assert(#View.Rows() == 0) end
+function T.open_party_again_just_shows_it()
+    local _, opened = build(); local app = Session.Apply("n1", "DPS"); Session.OpenParty(app.id); View.Refresh()
+    local row; for _, r in ipairs(View.Rows()) do if r.id == app.id then row = r end end
+    assert(row.action == "open"); View.Act(row); assert(opened.yes)
+end
+function T.no_open_button_while_in_another_group()
+    build(); Session.Pin(Session.FindNotice("n4")); local app = Session.Apply("n1", "DPS"); View.Refresh()
+    local row; for _, r in ipairs(View.Rows()) do if r.id == app.id then row = r end end
+    assert(row.status == "Accepted" and row.action == nil)
+end
 return T

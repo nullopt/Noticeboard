@@ -46,4 +46,7 @@ function T.edit_replaces_my_notice_and_keeps_its_identity()
     assert(S.MyNotice().world == 68 and S.MyNotice().id == "mine" and S.MyNotice().host == "You" and n == 1)
 end
 function T.edit_needs_a_notice() local S = fresh(); S.Edit({ world = 68 }); assert(S.MyNotice() == nil) end
+function T.pin_reports_whether_it_pinned()
+    local S = fresh(); assert(S.Pin(S.FindNotice("n1")) == true and S.Pin(S.FindNotice("n2")) == false)
+end
 return T
