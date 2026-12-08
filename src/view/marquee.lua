@@ -1,0 +1,82 @@
+-- A one-line title that scrolls side to side when it is wider than its box, and stays put when it fits.
+-- The box clips the text; one Event.Logic subscription moves every title on screen.
+local UiLog = require("view/uilog")
+
+local Marquee = {}
+
+Marquee.HOLD = 75     -- ticks to wait at each end (Event.Logic runs 50 times a second)
+Marquee.SPEED = 0.5   -- interface units per tick
+local HEIGHT = 24
+local KEY = "noticeboard-marquee"
+
+local items = {}
+local subscribed = false
+
+-- The title's x at a tick: hold at the start, slide left until its end shows, hold, slide back. Pure.
+function Marquee.OffsetAt(tick, overflow)
+    if overflow <= 0 then return 0 end
+    local travel = math.ceil(overflow / Marquee.SPEED)
+    local t = tick % (2 * (Marquee.HOLD + travel))
+    if t < Marquee.HOLD then return 0 end
+    t = t - Marquee.HOLD
+    if t < travel then return -math.min(overflow, math.floor(t * Marquee.SPEED)) end
+    t = t - travel
+    if t < Marquee.HOLD then return -overflow end
+    t = t - Marquee.HOLD
+    return -overflow + math.min(overflow, math.floor(t * Marquee.SPEED))
+end
+
+local function measure(text, font)
+    local ok, width = pcall(function() return config.Font.FromID(font):GetStringWidth(text, false) end)
+    if ok and type(width) == "number" then return width + 4 end
+    return #text * 8 + 4
+end
+
+local function stop()
+    if subscribed then Event.Logic.Unsubscribe(KEY) end
+    subscribed = false
+end
+
+local function step()
+    for i = #items, 1, -1 do
+        local item = items[i]
+        if item.box.destroyed or item.box.root == nil then
+            table.remove(items, i)
+        else
+            item.label:SetPos(Marquee.OffsetAt(item.tick, item.width - item.box.root.width), 0)
+            item.tick = item.tick + 1
+        end
+    end
+    if #items == 0 then stop() end
+end
+
+-- Adds the box (it grows into the row's spare width) and its title. options: colour, font, minWidth.
+function Marquee.Add(host, text, options)
+    options = options or {}
+    local box = host:AddContainer({ width = options.minWidth or 40, grow = 1, height = HEIGHT })
+    local label = prettyui.NewComponent(ui.Text, box.content)
+    label.content = text
+    label.font = options.font
+    label.rgba = options.colour
+    label.isShadowed = true
+    label.maxLines = 1
+    label.alignHorizontal = ui.AlignMode.TOPLEFT
+    label.alignVertical = ui.AlignMode.CENTRE
+    label.clickthrough = true
+    local width = measure(text, options.font)
+    label:SetSize(width, HEIGHT)
+    label:SetPos(0, 0)
+    items[#items + 1] = { box = box, label = label, width = width, tick = 0 }
+    if not subscribed then
+        subscribed = true
+        Event.Logic.Subscribe(KEY, function() UiLog.Safely(step) end)
+    end
+    return box
+end
+
+function Marquee.Shutdown()
+    stop()
+    items = {}
+end
+
+return Marquee

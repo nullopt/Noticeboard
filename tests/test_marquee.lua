@@ -1,0 +1,33 @@
+local Fake = require("fake_prettyui").install()
+local Mock = require("mock_api").install()
+local Marquee = require("view/marquee")
+local T = {}
+-- Where a title sits at each game tick: hold at the start, slide left until its end shows, hold, slide back.
+function T.short_titles_never_move() for tick = 0, 500 do assert(Marquee.OffsetAt(tick, 0) == 0 and Marquee.OffsetAt(tick, -20) == 0) end end
+function T.holds_then_slides_then_holds_then_returns()
+    local hold, travel = Marquee.HOLD, 20 / Marquee.SPEED
+    assert(Marquee.OffsetAt(0, 20) == 0 and Marquee.OffsetAt(hold - 1, 20) == 0)
+    assert(Marquee.OffsetAt(hold + travel / 2, 20) == -10)
+    assert(Marquee.OffsetAt(hold + travel, 20) == -20 and Marquee.OffsetAt(2 * hold + travel - 1, 20) == -20)
+    assert(Marquee.OffsetAt(2 * hold + 2 * travel, 20) == 0)
+end
+function T.never_past_either_end() for tick = 0, 2000 do local x = Marquee.OffsetAt(tick, 37); assert(x <= 0 and x >= -37, x) end end
+local function host() return prettyui.SimpleView.new({}, { categoryID = "auto" }) end
+function T.a_long_title_scrolls_on_logic_ticks()
+    Marquee.Shutdown(); local h = host()
+    local box = Marquee.Add(h, "Sanctum of Rebirth", { colour = 1, font = 2 })
+    box.root.width = 60                       -- narrower than the text (18 characters at 8 = 148)
+    for _ = 1, Marquee.HOLD + 40 do Mock.fire("Logic", {}) end
+    local label = Fake.find(box, "Text")[1]
+    assert(label.content == "Sanctum of Rebirth" and label.pos[1] < 0, tostring(label.pos and label.pos[1]))
+end
+function T.a_short_title_stays_put()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Solak", {})
+    for _ = 1, Marquee.HOLD + 40 do Mock.fire("Logic", {}) end
+    assert(Fake.find(box, "Text")[1].pos[1] == 0)
+end
+function T.stops_ticking_when_its_titles_are_gone()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Angel of Death", {})
+    box:Destroy(); Mock.fire("Logic", {}); assert(Mock.subscribers.Logic == nil or next(Mock.subscribers.Logic) == nil)
+end
+return T

@@ -41,7 +41,7 @@ function T.values_are_right_aligned_beside_their_labels()
 end
 function T.boss_name_is_gold_and_bold()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
-    local name = Fake.find(h, "Text")[1]; assert(name.options.colour == Theme.GOLD and name.options.font == id.Font.MUSEO_SANS_15PT_BOLD)
+    local name = Fake.find(h, "Text")[1]; assert(name.content == "Amascut" and name.rgba == Theme.GOLD and name.font == id.Font.MUSEO_SANS_15PT_BOLD)
 end
 -- Like the mockup: a thin line under the header and another above the verdict.
 function T.lines_under_the_header_and_above_the_verdict()
@@ -70,7 +70,7 @@ end
 function T.my_group_is_greyed_out()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your group")
     local texts = Fake.find(h, "Text")
-    for _, t in ipairs(texts) do assert(t.options.colour == Theme.MUTED, t.content) end
+    for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.MUTED, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
 end
 -- Each boss has its chat head before its name, drawn as the NPC's head model.
@@ -80,14 +80,12 @@ function T.boss_head_before_the_name()
     assert(icon and icon.modelType == ui.ModelType.NPC_HEAD and icon.modelId == require("data/bosses").Get("amascut").head)
     local boss = require("data/bosses").Get("amascut")
     assert(type(Theme.HEAD_VIEW_DISTANCE) == "number" and icon.viewDistance == (boss.headDistance or Theme.HEAD_VIEW_DISTANCE), "the head needs a camera distance to be visible")
-    local header = icon.parent.parent; assert(header.children[1] == icon.parent and header.children[2].content == "Amascut")
+    local header = icon.parent.parent; assert(header.children[1] == icon.parent and Fake.find(header.children[2], "Text")[1].content == "Amascut")
 end
 function T.every_boss_has_a_head_and_a_fallback()
-    -- Sanctum of Rebirth has no NPC with a head model (Beta), so it shows its trophy.
-    for _, b in ipairs(require("data/bosses").list) do
-        assert(type(b.icon) == "number", b.id)
-        if b.id == "sanctum" then assert(b.head == nil) else assert(type(b.head) == "number", b.id) end
-    end
+    -- Sanctum of Rebirth tries its pet's head (its Nakatra NPCs had none); its fallback is Nakatra's trophy.
+    for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number" and type(b.head) == "number", b.id) end
+    assert(require("data/bosses").Get("sanctum").icon == 63793)
 end
 function T.trophy_when_no_head()
     local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil
@@ -113,4 +111,11 @@ function T.heads_are_not_animated()
     assert(Theme.HEAD_ANIM == nil)
 end
 function T.amascut_uses_her_quest_avatar() assert(require("data/bosses").Get("amascut").head == 25317) end
+-- A long boss name scrolls in its own box; the age keeps its own width, so it always fits.
+function T.long_names_scroll_and_the_age_still_fits()
+    local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
+    local name = Fake.find(h, "Text")[1]; local box = name.parent; local header = box.parent
+    assert(name.content == "Sanctum of Rebirth" and box.options.grow == 1)
+    local age = header.children[#header.children]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == nil)
+end
 return T

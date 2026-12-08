@@ -4,6 +4,7 @@ local Window = require("view/window")
 local Alerts = require("view/alerts")
 local UiLog = require("view/uilog")
 local SettingsView = require("view/settings")
+local Marquee = require("view/marquee")
 
 local CONTENT_KEY = "noticeboard-content"
 local SETTINGS_KEY = "noticeboard-settings"
@@ -29,6 +30,7 @@ function PluginShutdown()
         SettingsView.Destroy,
         Window.Shutdown,
         Alerts.Shutdown,
+        Marquee.Shutdown,
     }
     for _, step in ipairs(steps) do
         local ok, err = pcall(step)

@@ -199,7 +199,7 @@ function Fake.install()
         end },
         AchievementPopup = { show = function(options) return root("AchievementPopup", nil, { options }) end },
         NewComponent = function(nativeType, parent, options)
-            local kind = nativeType == ui.Rectangle and "Rectangle" or nativeType == ui.Sprite and "Sprite" or nativeType == ui.Model and "Model" or "Component"
+            local kind = nativeType == ui.Rectangle and "Rectangle" or nativeType == ui.Sprite and "Sprite" or nativeType == ui.Model and "Model" or nativeType == ui.Text and "Text" or "Component"
             if type(parent) == "table" and parent._owner then return newNode(kind, parent._owner, { nativeType, options }) end
             return root(kind, parent, { nativeType, options })
         end,

@@ -8,6 +8,7 @@ local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local UiLog = require("view/uilog")
+local Marquee = require("view/marquee")
 
 local Card = {}
 
@@ -84,7 +85,8 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
 
     local header = row(panel)
     icon(header, boss, mine)
-    header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = colour(Theme.GOLD), font = bold(), grow = 1, maxLines = 1 })
+    -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
+    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(Theme.GOLD), font = bold() })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
     rule(panel, true)
     panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),

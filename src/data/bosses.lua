@@ -5,8 +5,7 @@ Bosses.ANY_ROLE = "Any role"
 
 -- head: an NPC whose chat head shows the boss (NPC.csv), drawn before the boss's name on a card:
 --   QUEST_AMASCUT_AVATAR (AMASCUT_BOSS was not wanted; AMASCUT_BOSS_DEFEATED's head animates), QUEST_ENDGAME_VORAGO, NATURE_BOSS_SOLAK_FIGHT_END, EGWD_ZAMORAK_BOSS_START, NEX2,
---   BPETS_CROESUS. Sanctum of Rebirth has none: JMOD_NAKATRA and RAID_REBIRTH1_SLAYER_MASTER_BOSS drew no head on
---   Beta, so it shows its trophy.
+--   BPETS_CROESUS, BPETS_RAID_REBIRTH1 (Sanctum's pet; JMOD_NAKATRA and RAID_REBIRTH1_SLAYER_MASTER_BOSS drew no head).
 -- headDistance: optional camera distance for a head that is smaller or larger than most (view/theme default).
 -- icon: fallback when there is no head, the boss's house trophy item (Obj.csv ..._TROPHY_BOSS_*).
 Bosses.list = {
@@ -17,7 +16,7 @@ Bosses.list = {
     { id = "aod", name = "Angel of Death", head = 24004, icon = 63088, modes = { "Normal" }, maxSize = 7,
       roles = { "Base tank", "Hammer", "Umbra", "Glacies", "Cruor", "Fumus", "DPS" } },
     { id = "croesus", name = "Croesus", head = 28463, icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
-    { id = "sanctum", name = "Sanctum of Rebirth", icon = 63791, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
+    { id = "sanctum", name = "Sanctum of Rebirth", head = 31134, icon = 63793, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
 }
 
 local byId = {}
