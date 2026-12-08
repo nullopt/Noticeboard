@@ -1,9 +1,19 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
-local Session, View = require("model/session"), require("view/group")
+local Session, View, GearView = require("model/session"), require("view/group"), require("view/gear")
 local function build()
     Session.Reset(); local page, seen = prettyui.SimpleView.new({}, { categoryID = "auto" }), {}
-    View.Build(page, { post = function() seen.post = true end }); Session.OnChange(View.Refresh); return page, seen
+    View.Build(page, { post = function() seen.post = true end,
+                       gear = function(notice, applicant) seen.gear = { notice = notice, applicant = applicant } end })
+    Session.OnChange(View.Refresh); return page, seen
+end
+-- Clicks Show on an applicants table row: the button is drawn by the table's last column.
+local function clickShow(page, row)
+    for _, t in ipairs(Fake.find(page, "Table")) do
+        local last = t.options.columns[#t.options.columns]
+        if last.render then local b = last.render({}, t.options.rows[row], 80, 30); b.action(b); return end
+    end
+    error("no applicants table")
 end
 local function join(page) Session.OpenParty(Session.Apply("n1", "DPS").id); return page end
 local T = {}
@@ -28,11 +38,26 @@ function T.applicant_verdicts()
     assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Meets all 3")
     assert(rows[2].check == "Missing: 25+ kills (has 4)")
 end
-function T.card_shows_the_first_applicant() local page = host(build()); assert(Fake.has(page, "Mossgiant") and #Fake.find(page, "ItemGrid") == 1 and Fake.has(page, "Checked by their plugin.")) end
-function T.accept_fills_a_seat() local page = host(build()); Fake.click(page, "Accept"); assert(Fake.has(page, "Your group - 2 / 5") and Fake.has(page, "Applicants - 2 waiting")) end
-function T.decline_all()
-    local page = host(build()); Fake.click(page, "Decline"); Fake.click(page, "Decline"); Fake.click(page, "Decline")
-    assert(Fake.has(page, "Applicants - 0 waiting") and #Fake.find(page, "ItemGrid") == 0)
+-- Accept, Decline and the gear live in the applicant's own window, not on the tab.
+function T.host_tab_has_no_applicant_card()
+    local page = host(build()); assert(#Fake.find(page, "ItemGrid") == 0 and not pcall(Fake.click, page, "Accept"))
+    assert(not Fake.has(page, "Checked by their plugin."))
+end
+function T.show_opens_that_applicants_gear()
+    local page, seen = build(); host(page); clickShow(page, 2)
+    assert(seen.gear.applicant.values.name == "Quillon" and seen.gear.notice == Session.MyNotice())
+end
+function T.accepting_in_the_window_updates_the_tab()
+    local page = host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1]); Fake.click(d, "Accept")
+    assert(Fake.has(page, "Your group - 2 / 5") and Fake.has(page, "Applicants - 2 waiting") and d.destroyed)
+end
+function T.gear_window_closes_when_its_applicant_is_gone()
+    host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1])
+    Session.Decline(Session.Applicants()[1].id); assert(GearView.Showing() == nil and d.destroyed)
+end
+function T.gear_window_stays_while_its_applicant_waits()
+    host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1])
+    Session.Decline(Session.Applicants()[2].id); assert(GearView.Showing() == "p1" and not d.destroyed)
 end
 function T.take_it_down() local page = host(build()); Fake.click(page, "Take it down"); assert(Fake.has(page, "You are not in a group.")) end
 function T.host_can_send_host_messages() local page = host(build()); Fake.click(page, "Starting now") end
@@ -58,6 +83,6 @@ end
 function T.host_screen_is_two_columns()
     local left, right = columns(host(build()))
     assert(left and Fake.has(left, "Your group - 1 / 5") and Fake.has(left, "Host only"))
-    assert(Fake.has(right, "Applicants - 3 waiting") and #Fake.find(right, "ItemGrid") == 1)
+    assert(Fake.has(right, "Applicants - 3 waiting") and Fake.has(right, "Messages"))
 end
 return T

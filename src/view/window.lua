@@ -7,6 +7,7 @@ local NoticeView = require("view/notice")
 local ApplicationsView = require("view/applications")
 local GroupView = require("view/group")
 local PostView = require("view/post")
+local GearView = require("view/gear")
 
 local Window = {}
 
@@ -69,7 +70,11 @@ local function build()
         post = function() Window.Post() end,
     })
     UiLog.Write("board built")
-    GroupView.Build(tabs:GetPage(2), { post = function() Window.Post() end, edit = openPost })
+    GroupView.Build(tabs:GetPage(2), {
+        post = function() Window.Post() end,
+        edit = openPost,
+        gear = function(notice, applicant) UiLog.Safely(GearView.Open, Window.Parent(), notice, applicant) end,
+    })
     UiLog.Write("group built")
     -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
@@ -111,6 +116,7 @@ end
 function Window.Shutdown()
     NoticeView.Close()
     PostView.Close()
+    GearView.Close()
     if window then window:Destroy() end
     if launcher then launcher:Destroy() end
     window, tabs, launcher = nil, nil, nil

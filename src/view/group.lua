@@ -3,7 +3,7 @@ local Session = require("model/session")
 local Format = require("model/format")
 local Notice = require("model/notice")
 local Check = require("model/check")
-local Loadout = require("model/loadout")
+local GearView = require("view/gear")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Presets = require("data/presets")
@@ -14,7 +14,6 @@ local GroupView = {}
 
 local built          -- { page, actions, root }
 local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
-local selected       -- the applicant whose card is shown; nil means the first one
 local BUTTONS_PER_ROW = 3
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 
@@ -134,11 +133,11 @@ local function buildMember(root, party)
     right:AddSimpleButton("Leave group", function() act(Session.Leave) end, { marginTop = 12 })
 end
 
-local function findApplicant(applicants)
-    for _, a in ipairs(applicants) do
-        if a.id == selected then return a end
+local function findApplicant(id)
+    for _, a in ipairs(Session.Applicants()) do
+        if a.id == id then return a end
     end
-    return applicants[1]
+    return nil
 end
 
 local function applicantRows(notice, applicants)
@@ -149,38 +148,12 @@ local function applicantRows(notice, applicants)
     return rows
 end
 
+-- Show opens the applicant's gear window, where the host accepts or declines them.
 local function renderShow(cell, row, width, height)
     return prettyui.SimpleButton.new(cell, "Show", function()
-        selected = row.id
-        act(GroupView.Refresh)
+        local applicant = findApplicant(row.id)
+        if applicant and built.actions.gear then act(built.actions.gear, Session.MyNotice(), applicant) end
     end, { categoryID = "auto", x = 6, y = 4, width = width - 12, height = height - 8 })
-end
-
-local function decide(fn, applicantId)
-    selected = nil   -- the card moves to the first applicant left
-    act(fn, applicantId)
-end
-
-local function addApplicantCard(column, notice, applicant)
-    local values = applicant.values
-    column:AddTitle(values.name)
-    local buttons = column:AddContainer({ direction = "row" })
-    buttons:AddSimpleButton("Accept", function() decide(Session.Accept, applicant.id) end)
-    buttons:AddSimpleButton("Decline", function() decide(Session.Decline, applicant.id) end)
-    local summary = Check.All(notice, values)
-    if summary.total > 0 then
-        local columns, row = {}, {}
-        for i, result in ipairs(summary.results) do
-            local key = "r" .. i
-            columns[i] = { key = key, label = Check.Label(result.req), width = 120 }
-            row[key] = Check.HaveText(result)
-        end
-        table_(column, columns, { row })
-    end
-    column:AddText({ text = "Checked by their plugin.", colour = Theme.MUTED })
-    column:AddTitle("Wearing and carrying")
-    local objects = values.loadout and Loadout.PackObjects(values.loadout) or {}
-    column:AddItemGrid(objects, { columns = 9, rows = 2, tooltip = true })
 end
 
 -- Landscape, like the mockup: my group on the left (a third), applicants on the right (two thirds).
@@ -213,8 +186,6 @@ local function buildHost(root, notice)
         { key = "check", label = "Check", width = 220 },
         { label = "", width = 80, stretch = false, render = renderShow },
     }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
-    local applicant = findApplicant(applicants)
-    if applicant then addApplicantCard(right, notice, applicant) end
     local party = Session.Party()
     if party then addMessages(right, party) end
 end
@@ -239,7 +210,9 @@ function GroupView.Refresh()
     built.root = built.page:AddContainer({})
     local role = Session.Role()
     if role ~= "member" then ticked = {} end
-    if role ~= "host" then selected = nil end
+    -- The gear window shows one applicant; it goes once they are no longer waiting.
+    local showing = GearView.Showing()
+    if showing and (role ~= "host" or not findApplicant(showing)) then GearView.Close() end
     local party = Session.Party()
     if role == "member" and party then
         buildMember(built.root, party)
