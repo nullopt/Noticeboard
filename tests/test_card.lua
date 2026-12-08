@@ -97,4 +97,11 @@ function T.unknown_boss_has_no_icon()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
     assert(#Fake.find(h, "Sprite") == 0 and #Fake.find(h, "Model") == 0)
 end
+-- A boss whose head model is small gets its own, closer camera (Solak looked tiny at the default).
+function T.a_boss_can_have_its_own_camera_distance()
+    local B = require("data/bosses"); local solak = B.Get("solak")
+    assert(type(solak.headDistance) == "number" and solak.headDistance < Theme.HEAD_VIEW_DISTANCE)
+    local h = host(); Card.Add(h, Demo.notices[3], Demo.me, Demo.now)
+    assert(Fake.find(h, "Model")[1].viewDistance == solak.headDistance)
+end
 return T
