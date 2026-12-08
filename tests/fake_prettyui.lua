@@ -71,6 +71,15 @@ local function addChild(kind)
             checkEntryIDs(node.options.entries)
             node.disabled = node.options.disabled == true
         end
+        -- An item slot draws its object as a native sprite in node.item, as PrettyUI's ItemSlot does; a grid's
+        -- filled cells are such slots, reached with GetSlot(index).
+        if kind == "ItemSlot" and args[1] ~= nil then node.item = newNode("Sprite", node, {}) end
+        if kind == "ItemGrid" then
+            node.slots = {}
+            for i = 1, (node.options.columns or 1) * (node.options.rows or 1) do
+                node.slots[i] = { item = (args[1] or {})[i] ~= nil and newNode("Sprite", node, {}) or nil }
+            end
+        end
         if kind == "Tabs" then
             node.pages = {}
             for i = 1, #(args[1] or {}) do node.pages[i] = newNode("TabPage", node, {}) end
@@ -117,6 +126,7 @@ function methods.SetHidden(self, hidden) self.hidden = hidden end
 function methods.SetActive(self, index) self.active = index end
 function methods.GetActiveIndex(self) return self.active or 1 end
 function methods.GetPage(self, index) return self.pages[index] end
+function methods.GetSlot(self, index) return self.slots[index] end
 function methods.SetDisabled(self, a, b)
     if self.kind == "Tabs" then return end
     self.disabled = a == true

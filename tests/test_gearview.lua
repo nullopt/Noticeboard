@@ -38,6 +38,20 @@ function T.an_empty_worn_slot_is_still_drawn_without_a_tooltip()
     local w = GearView.Open({}, Session.MyNotice(), a).window
     assert(#Fake.find(w, "ItemSlot") == 12 and slotAt(w, 1, 2).args[1] == nil and slotAt(w, 1, 2).options.tooltip == nil)
 end
+-- Item icons are 36 x 32 in the game (seen on Beta). PrettyUI's ItemSlot draws them 32 x 32, which squashes
+-- them, so every icon is redrawn at its own shape, centred in the 40-unit slot.
+local function unsquished(sprite) return sprite.size[1] == 36 and sprite.size[2] == 32 and sprite.pos[1] == 2 and sprite.pos[2] == 4 end
+function T.worn_icons_keep_their_shape()
+    for _, s in ipairs(Fake.find(open(1).window, "ItemSlot")) do assert(unsquished(s.item), "worn icon squashed") end
+end
+function T.backpack_icons_keep_their_shape()
+    local grid = Fake.find(open(1).window, "ItemGrid")[1]; local filled = 0
+    for i = 1, 28 do
+        local slot = grid:GetSlot(i)
+        if slot.item then filled = filled + 1; assert(unsquished(slot.item), "backpack icon squashed in slot " .. i) end
+    end
+    assert(filled == 14)
+end
 function T.worn_slot_tooltip_is_the_item_name()
     assert(slotAt(open(1).window, 3, 1).options.tooltip == "obj 57164")
 end

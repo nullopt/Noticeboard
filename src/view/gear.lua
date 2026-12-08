@@ -17,6 +17,15 @@ local REQUIREMENTS_PER_ROW = 4
 
 local open   -- { dialog, applicantId }
 
+-- Item icons are 36 x 32 in the game (seen on Beta), but PrettyUI's ItemSlot draws them in a 32 x 32
+-- square, squashing them. Redraw the icon at its own shape, centred in the 40-unit slot.
+local ICON_WIDTH, ICON_HEIGHT = 36, 32
+local function unsquash(slot)
+    if not slot or not slot.item then return end
+    slot.item:SetPos((SLOT - ICON_WIDTH) / 2, (SLOT - ICON_HEIGHT) / 2)
+    slot.item:SetSize(ICON_WIDTH, ICON_HEIGHT)
+end
+
 local function cell(n)
     return OUTLINE + (n - 1) * (SLOT + GearView.SLOT_GAP)
 end
@@ -57,9 +66,9 @@ local function addWorn(column, loadout, highlights)
     for _, s in ipairs(Loadout.WORN_LAYOUT) do
         local item = loadout.worn[s.key]
         local object = item and config.Obj.FromID(item.id) or nil
-        box:AddItemSlot(object, {
+        unsquash(box:AddItemSlot(object, {
             x = cell(s.col), y = cell(s.row), quantity = item and item.count or nil, tooltip = object and object.name or nil,
-        })
+        }))
     end
 end
 
@@ -71,7 +80,8 @@ local function addGear(window, notice, loadout)
     local row = window:AddContainer({ direction = "row", gap = 24 })
     local pack = row:AddContainer({ width = 4 * SLOT + 3 * 2 })
     pack:AddText({ text = "Backpack", colour = Theme.MUTED, maxLines = 1 })
-    pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = 4, rows = 7, tooltip = true })
+    local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = 4, rows = 7, tooltip = true })
+    for i = 1, Loadout.PACK_SLOTS do unsquash(grid:GetSlot(i)) end
     addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout, Loadout.Highlights(notice))
 end
 
