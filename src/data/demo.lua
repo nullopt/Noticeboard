@@ -62,4 +62,40 @@ Demo.notices = {
         requirements = { level("Necromancy", 95), kills(10) } }),
 }
 
+Demo.applications = {
+    { id = "a1", noticeId = "n3", role = "DPS", status = "waiting" },
+    { id = "a2", noticeId = "n6", role = "DPS", status = "declined" },
+}
+
+-- Players who apply to my notice once I pin one.
+local function applicant(id, name, role, amascutKills)
+    local levels, kills = {}, {}
+    for _, skill in ipairs(require("data/choices").SKILLS) do levels[skill] = 99 end
+    for _, boss in ipairs(require("data/bosses").list) do kills[boss.id] = 61 end
+    kills.amascut = amascutKills
+    return { id = id, role = role, values = {
+        name = name, levels = levels, kills = kills, times = { amascut = 292 }, points = 1840,
+        gear = { Weapon = 95, Armour = 92, Shield = 90 }, items = ITEMS,
+    } }
+end
+
+Demo.applicants = {
+    applicant("p1", "Mossgiant", "DPS", 61),
+    applicant("p2", "Quillon", "DPS", 4),
+    applicant("p3", "Sedge", "Any role", 61),
+}
+
+-- The party I join when I open the n1 party. Message times are minutes relative to Demo.now.
+Demo.party = {
+    noticeId = "n1",
+    statuses = { Harrow = "Ready", Tindra = "Ready", Mossgiant = "5 minutes", You = "Not ready" },
+    messages = {
+        { at = -2, from = "Harrow", preset = "hop", number = 84 },
+        { at = -2, from = "Harrow", preset = "fc" },
+        { at = -1, from = "Tindra", preset = "ready" },
+        { at = -1, from = "Mossgiant", preset = "need5" },
+        { at = 0, from = "Harrow", preset = "invite" },
+    },
+}
+
 return Demo
