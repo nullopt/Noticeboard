@@ -7,11 +7,14 @@ local Choices = require("data/choices")
 local Worlds = require("model/worlds")
 local UiLog = require("view/uilog")
 local Combo = require("view/combo")
+local Theme = require("view/theme")
 
 local BoardView = {}
 
 local CARDS_PER_ROW = 4
 local ANY = "any"
+-- A fresh table each time: PrettyUI writes layout results into the options it is given.
+local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } end
 
 local built        -- { filterRow, grid, actions }
 local filters = {}
@@ -39,11 +42,12 @@ local function filterBox(row, first, list, key)
     Combo.Add(row, items(first, list), filters[key] or ANY, function(value)
         if value == ANY then filters[key] = nil else filters[key] = value end
         UiLog.Safely(BoardView.Refresh)
-    end)
+    end, { width = Theme.FILTER_MIN_WIDTH, grow = 1 })
 end
 
 local function addFilters(page, actions)
-    local row = page:AddContainer({ direction = "row" })
+    local filterArea = page:AddContainer({})
+    local row = filterArea:AddContainer({ direction = "row" })
     local bosses, purposes, regions = {}, {}, {}
     for _, b in ipairs(Bosses.list) do bosses[#bosses + 1] = { label = b.name, value = b.id } end
     for _, p in ipairs(Choices.PURPOSES) do purposes[#purposes + 1] = { label = p.name, value = p.id } end
@@ -52,14 +56,16 @@ local function addFilters(page, actions)
     filterBox(row, "Any purpose", purposes, "purpose")
     filterBox(row, "Any role", roleEntries(), "role")
     filterBox(row, "Any region", regions, "region")
-    row:AddCheckboxButton({ { text = "Only ones I qualify for", value = "qualify", selected = filters.qualifyOnly } }, {
+    local second = filterArea:AddContainer({ direction = "row" })
+    second:AddCheckboxButton({ { text = "Only ones I qualify for", value = "qualify", selected = filters.qualifyOnly } }, {
         onChange = function(_, values)
             filters.qualifyOnly = #values > 0 or nil
             UiLog.Safely(BoardView.Refresh)
         end,
+        width = 220,
     })
-    row:AddSimpleButton("Post a notice", function() actions.post() end)
-    return row
+    second:AddSimpleButton("Post a notice", function() actions.post() end, { width = 120 })
+    return filterArea
 end
 
 function BoardView.Build(page, actions)
@@ -90,7 +96,11 @@ function BoardView.Refresh()
         built.rows[#built.rows + 1] = row
         for j = i, i + CARDS_PER_ROW - 1 do
             -- Empty containers pad a short last row so every card keeps a quarter of the width.
-            if notices[j] then Card.Add(row, notices[j], me, now, built.actions.openNotice) else row:AddContainer({}) end
+            if notices[j] then
+                Card.Add(row, notices[j], me, now, built.actions.openNotice, cardLayout())
+            else
+                row:AddContainer(cardLayout())
+            end
         end
     end
     built.grid:RefreshLayout()

@@ -8,6 +8,10 @@ Theme.TONE = { good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
 Theme.PURPOSE = { learner = 0x4F9A45FF, experienced = 0x3F79B8FF, speed = 0xC8402FFF, achievements = 0x7B5AB8FF,
                   hunt = 0xC28A1CFF }
 Theme.WINDOW = { width = 900, height = 560, minWidth = 720, minHeight = 420 }
-Theme.CARD_HEIGHT = 190
+-- Seven 26-unit text lines, the View button and the panel's padding and border.
+Theme.CARD_HEIGHT = 246
+-- A row child never shrinks below its own width, so cards and filters start small and grow to share the row.
+Theme.CARD_MIN_WIDTH = 150
+Theme.FILTER_MIN_WIDTH = 120
 
 return Theme

@@ -23,4 +23,25 @@ function T.view_and_post_call_back()
     assert(seen.notice.id == "n1" and seen.post)
 end
 function T.refresh_shows_a_new_notice() local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh(); assert(#Fake.find(page, "Panel") == 9) end
+-- PrettyUI never shrinks a row child below its own width (36-container-api.md), so every row must fit the
+-- narrowest window. Own widths when none is given: panel 300, combo box 240 (panel.lua, combo_box.lua).
+local DEFAULT_WIDTH = { Panel = 300, ComboBox = 240, Container = 0 }
+local function ownWidth(node)
+    local w = node.options.width or DEFAULT_WIDTH[node.kind]
+    assert(w, "give the " .. node.kind .. " in a row an explicit width")
+    return w
+end
+function T.rows_fit_the_narrowest_window()
+    local page = build(); local limit = require("view/theme").WINDOW.minWidth - 40
+    for _, c in ipairs(Fake.find(page, "Container")) do
+        if c.options.direction == "row" then
+            local total = 8 * (#c.children - 1)
+            for _, child in ipairs(c.children) do total = total + ownWidth(child) end
+            assert(total <= limit, "row needs " .. total .. ", window has " .. limit)
+        end
+    end
+end
+function T.cards_share_a_row_equally()
+    for _, p in ipairs(Fake.find(build(), "Panel")) do assert(p.options.grow == 1, "card panels grow") end
+end
 return T

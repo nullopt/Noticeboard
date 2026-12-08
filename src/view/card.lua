@@ -13,8 +13,11 @@ local function line(panel, text, colour)
     panel:AddText({ text = text, colour = colour or Theme.TEXT, maxLines = 1 })
 end
 
-function Card.Add(host, notice, values, now, onOpen)
-    local panel = host:AddPanel({ height = Theme.CARD_HEIGHT, scrollable = false })
+-- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
+function Card.Add(host, notice, values, now, onOpen, layout)
+    local options = { height = Theme.CARD_HEIGHT, scrollable = false }
+    for k, v in pairs(layout or {}) do options[k] = v end
+    local panel = host:AddPanel(options)
     local boss = Bosses.Get(notice.boss)
     local verdict, tone = Check.Verdict(Check.All(notice, values))
     line(panel, (boss and boss.name or tostring(notice.boss)) .. Theme.SEP .. Format.Age(notice.postedAt, now))
