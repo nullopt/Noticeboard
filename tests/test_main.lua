@@ -19,6 +19,10 @@ function T.open_applications_tab()
     Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
     local page = Fake.find(w, "Tabs")[1]:GetPage(3); assert(#Fake.find(page, "Table") == 1)
 end
+function T.open_group_tab()
+    Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    assert(Fake.has(Fake.find(w, "Tabs")[1]:GetPage(2), "You are not in a group."))
+end
 -- Runs after open_twice_makes_one_window (tests run in name order) and before shutdown.
 function T.open_view_dialog()
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end

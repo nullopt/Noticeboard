@@ -5,6 +5,7 @@ local BoardView = require("view/board")
 local UiLog = require("view/uilog")
 local NoticeView = require("view/notice")
 local ApplicationsView = require("view/applications")
+local GroupView = require("view/group")
 
 local Window = {}
 
@@ -20,6 +21,7 @@ end
 function Window.Refresh()
     UiLog.Safely(BoardView.Refresh)
     UiLog.Safely(ApplicationsView.Refresh)
+    UiLog.Safely(GroupView.Refresh)
 end
 
 function Window.Init()
@@ -46,7 +48,8 @@ local function build()
         post = function() end,
     })
     UiLog.Write("board built")
-    tabs:GetPage(2):AddText("Your group will show here.")
+    GroupView.Build(tabs:GetPage(2), { post = function() end })
+    UiLog.Write("group built")
     -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
     UiLog.Write("applications built")
