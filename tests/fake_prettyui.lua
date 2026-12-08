@@ -67,7 +67,10 @@ local function addChild(kind)
         local args = { ... }
         local node = newNode(kind, self, args)
         initContent(node, kind, args)
-        if kind == "ComboBox" then checkEntryIDs(node.options.entries) end
+        if kind == "ComboBox" then
+            checkEntryIDs(node.options.entries)
+            node.disabled = node.options.disabled == true
+        end
         if kind == "Tabs" then
             node.pages = {}
             for i = 1, #(args[1] or {}) do node.pages[i] = newNode("TabPage", node, {}) end
@@ -109,7 +112,9 @@ function methods.SetDisabled(self, a, b)
 end
 function methods.SetRows(self, rows) self.options.rows = rows end
 function methods.GetRows(self) return self.options.rows end
-function methods.SetEntries(self, entries) checkEntryIDs(entries); self.options.entries = entries end
+function methods.SetEntries(self, entries, selectedID)
+    checkEntryIDs(entries); self.options.entries = entries; self.options.selectedID = selectedID or 1
+end
 function methods.Select(self, id) self.options.selectedID = id end
 function methods.SetSelected(self, id, selected) self.options.selectedID = id; self.selectedValue = selected end
 function methods.GetSelectedValues(self)
@@ -245,6 +250,7 @@ end
 function Fake.choose(node, index, id)
     local combo = Fake.find(node, "ComboBox")[index]
     if not combo then error("fake prettyui: no combo box " .. index, 2) end
+    if combo.disabled then error("fake prettyui: combo box " .. index .. " is disabled", 2) end
     local entry
     for _, e in ipairs(combo.options.entries or {}) do
         if type(e) == "table" and (e.id == id or e.value == id) then entry = e end

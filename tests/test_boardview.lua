@@ -62,4 +62,21 @@ function T.starting_label_fits_the_starting_width()
         assert(c.options.width - 36 >= 8 * #label, label .. " does not fit width " .. c.options.width)
     end
 end
+-- Roles belong to a boss: the role filter lists the chosen boss's roles, and waits for a boss.
+local function roleBox(page) return Fake.find(page, "ComboBox")[3] end
+local function labels(box) local out = {}; for i, e in ipairs(box.options.entries) do out[i] = e.label end; return table.concat(out, ",") end
+function T.role_filter_waits_for_a_boss()
+    local box = roleBox(build()); assert(box.disabled and labels(box) == "Any role", labels(box))
+end
+function T.role_filter_lists_the_chosen_boss_roles()
+    local page = build(); Fake.choose(page, 1, "vorago"); local box = roleBox(page)
+    assert(not box.disabled and labels(box) == "Any role,Base tank,Bomb tank,DPS", labels(box))
+    Fake.choose(page, 1, "solak"); assert(labels(roleBox(page)) == "Any role,Base tank,DPS", labels(roleBox(page)))
+end
+function T.changing_boss_clears_the_role()
+    local page = build(); Fake.choose(page, 1, "vorago"); Fake.choose(page, 3, "Base tank")
+    assert(#Fake.find(page, "Panel") == 1)                       -- n2 has an open Base tank seat; n6 has none
+    Fake.choose(page, 1, "solak"); assert(#Fake.find(page, "Panel") == 1 and roleBox(page).options.selectedID == 1)
+    Fake.choose(page, 1, "any"); assert(roleBox(page).disabled and #Fake.find(page, "Panel") == 8)
+end
 return T

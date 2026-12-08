@@ -3,20 +3,37 @@
 -- in the order given ("All" and "Any" first), and each pick hands back the value, never the number.
 local Combo = {}
 
--- items: { { label = string, value = any } }. onPick(value) runs when the player picks one.
-function Combo.Add(host, items, selectedValue, onPick, options)
+local itemsOf = setmetatable({}, { __mode = "k" })   -- control -> its current items
+
+local function entriesFor(items, selectedValue)
     local entries, selectedID = {}, 1
     for i, item in ipairs(items) do
         entries[i] = { label = item.label, id = i, order = i, value = item.value }
         if item.value == selectedValue then selectedID = i end
     end
+    return entries, selectedID
+end
+
+-- items: { { label = string, value = any } }. onPick(value) runs when the player picks one.
+function Combo.Add(host, items, selectedValue, onPick, options)
+    local entries, selectedID = entriesFor(items, selectedValue)
     local opts = { entries = entries, selectedID = selectedID }
     for k, v in pairs(options or {}) do opts[k] = v end
+    local control
     opts.onChange = function(_, entryID)
-        local item = items[entryID]
+        local item = itemsOf[control] and itemsOf[control][entryID]
         if item then onPick(item.value) end
     end
-    return host:AddComboBox(opts)
+    control = host:AddComboBox(opts)
+    itemsOf[control] = items
+    return control
+end
+
+-- Replaces a combo box's items, without calling its onPick.
+function Combo.SetItems(control, items, selectedValue)
+    local entries, selectedID = entriesFor(items, selectedValue)
+    itemsOf[control] = items
+    control:SetEntries(entries, selectedID)
 end
 
 return Combo
