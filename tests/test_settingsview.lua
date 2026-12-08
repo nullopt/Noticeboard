@@ -23,4 +23,8 @@ function T.show_again_removes_the_name()
     local view = mount(); local list = Fake.find(view, "List")[1]; list.options.onChange(list, 1, true)
     Fake.click(Fake.roots[#Fake.roots], "Show again"); assert(#Session.Settings().hidden == 1 and Session.Settings().hidden[1] == "Stagshead")
 end
+function T.destroy_takes_an_open_confirm_with_it()
+    local view = mount(); Fake.click(view, "Delete everything stored about me"); local confirm = Fake.roots[#Fake.roots]
+    View.Destroy(); assert(view.destroyed and confirm.destroyed)
+end
 return T

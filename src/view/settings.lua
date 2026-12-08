@@ -5,7 +5,7 @@ local UiLog = require("view/uilog")
 
 local SettingsView = {}
 
-local view, layer
+local view, layer, confirm   -- confirm: the open "Delete everything?" dialog, if any
 
 local SHARING = {
     { text = "Your name and levels (always shared)", value = "levels", selected = true, disabled = true },
@@ -53,7 +53,8 @@ local function addSharing(page)
                    colour = Theme.MUTED })
     page:AddDivider()
     page:AddSimpleButton("Delete everything stored about me", function()
-        prettyui.Confirm.new(layer, {
+        if confirm then confirm:Destroy() end
+        confirm = prettyui.Confirm.new(layer, {
             categoryID = "auto",
             title = "Delete everything?",
             body = "This clears your applications, your notice, your group and these settings.",
@@ -97,8 +98,9 @@ local function addHidden(page)
 end
 
 function SettingsView.Destroy()
+    if confirm then confirm:Destroy() end
     if view then view:Destroy() end
-    view = nil
+    view, confirm = nil, nil
 end
 
 function SettingsView.Mount(component)
