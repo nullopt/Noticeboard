@@ -3,6 +3,7 @@ local Session = require("model/session")
 local Theme = require("view/theme")
 local BoardView = require("view/board")
 local UiLog = require("view/uilog")
+local NoticeView = require("view/notice")
 
 local Window = {}
 
@@ -39,7 +40,7 @@ local function build()
     tabs = window:AddTabs(TABS, { grow = 1 })
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
-        openNotice = function() end,
+        openNotice = function(notice) UiLog.Safely(NoticeView.Open, Window.Parent(), notice) end,
         post = function() end,
     })
     UiLog.Write("board built")
@@ -80,6 +81,7 @@ function Window.MountLauncher(layer)
 end
 
 function Window.Shutdown()
+    NoticeView.Close()
     if window then window:Destroy() end
     if launcher then launcher:Destroy() end
     window, tabs, launcher = nil, nil, nil

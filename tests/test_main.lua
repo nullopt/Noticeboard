@@ -15,6 +15,13 @@ function T.open_twice_makes_one_window()
     assert(windows == 1)
 end
 function T.window_has_three_tabs() local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" then w = r end end; assert(#Fake.find(w, "Tabs")[1].args[1] == 3) end
+-- Runs after open_twice_makes_one_window (tests run in name order) and before shutdown.
+function T.open_view_dialog()
+    local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    Fake.click(Fake.find(w, "Panel")[1], "View")
+    local dialogs = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then dialogs = dialogs + 1 end end
+    assert(dialogs == 1)
+end
 function T.shutdown_destroys_everything()
     PluginShutdown(); for _, r in ipairs(Fake.roots) do assert(r.destroyed, r.kind) end
 end
