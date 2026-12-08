@@ -5,7 +5,8 @@ Bosses.ANY_ROLE = "Any role"
 
 -- head: an NPC whose chat head shows the boss (NPC.csv), drawn before the boss's name on a card:
 --   AMASCUT_BOSS, QUEST_ENDGAME_VORAGO, NATURE_BOSS_SOLAK_FIGHT_END, EGWD_ZAMORAK_BOSS_START, NEX2,
---   TRH182_CROESUS_CHARACTER, JMOD_NAKATRA (no Sanctum boss NPC is named; Nakatra is its final boss).
+--   BPETS_CROESUS, RAID_REBIRTH1_SLAYER_MASTER_BOSS (Nakatra, Sanctum's final boss). On Beta the Croesus quest
+--   character and JMOD_NAKATRA drew no head (no head model).
 -- icon: fallback when there is no head, the boss's house trophy item (Obj.csv ..._TROPHY_BOSS_*).
 Bosses.list = {
     { id = "amascut", name = "Amascut", head = 18879, icon = 63084, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "DPS" } },
@@ -14,8 +15,8 @@ Bosses.list = {
     { id = "zamorak", name = "Zamorak", head = 23164, icon = 63081, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "Witcher", "DPS" } },
     { id = "aod", name = "Angel of Death", head = 24004, icon = 63088, modes = { "Normal" }, maxSize = 7,
       roles = { "Base tank", "Hammer", "Umbra", "Glacies", "Cruor", "Fumus", "DPS" } },
-    { id = "croesus", name = "Croesus", head = 24727, icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
-    { id = "sanctum", name = "Sanctum of Rebirth", head = 31111, icon = 63791, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
+    { id = "croesus", name = "Croesus", head = 28463, icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
+    { id = "sanctum", name = "Sanctum of Rebirth", head = 31103, icon = 63791, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
 }
 
 local byId = {}
