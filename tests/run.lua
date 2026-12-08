@@ -2,7 +2,7 @@
 -- src/ is the plugin root.
 package.path = "src/?.lua;tests/?.lua;./?.lua;" .. package.path
 
-local FILES = { "test_worlds", "test_format", "test_notice" }
+local FILES = { "test_worlds", "test_format", "test_notice", "test_check" }
 local passed, failed = 0, 0
 
 for _, file in ipairs(FILES) do
