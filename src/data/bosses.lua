@@ -15,13 +15,13 @@ Bosses.list = {
     -- TEMP comparison (2026-12-08): Vorago shows Nakatra's trophy (option 3). Real: head = 23864, icon = 63101.
     { id = "vorago", name = "Vorago", icon = 63793, modes = { "Normal", "Hard" }, maxSize = 7, roles = { "Base tank", "Bomb tank", "DPS" } },
     -- TEMP comparison (2026-12-08): Solak shows Vermyx's head, RAID_REBIRTH1_WYRM_BOSS (option 2). Real: head = 25511.
-    { id = "solak", name = "Solak", head = 31098, headDistance = 4000, icon = 63095, modes = { "Normal" }, maxSize = 7, roles = { "Base tank", "DPS" } },
+    { id = "solak", name = "Solak", head = 31098, headDistance = 1500, icon = 63095, modes = { "Normal" }, maxSize = 7, roles = { "Base tank", "DPS" } },
     { id = "zamorak", name = "Zamorak", head = 23164, icon = 63081, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "Witcher", "DPS" } },
     { id = "aod", name = "Angel of Death", head = 24004, icon = 63088, modes = { "Normal" }, maxSize = 7,
       roles = { "Base tank", "Hammer", "Umbra", "Glacies", "Cruor", "Fumus", "DPS" } },
     { id = "croesus", name = "Croesus", head = 28463, icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
     -- Sanctum of Rebirth (option 1): Nakatra, RAID_REBIRTH1_SLAYER_MASTER_BOSS, drawn whole and framed on her head.
-    { id = "sanctum", name = "Sanctum of Rebirth", body = 31103, bodyOffset = -200, headDistance = 2000, icon = 63793, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
+    { id = "sanctum", name = "Sanctum of Rebirth", body = 31103, bodyOffset = -200, headDistance = 1000, icon = 63793, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
 }
 
 local byId = {}
