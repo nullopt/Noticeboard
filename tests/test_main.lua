@@ -35,6 +35,10 @@ function T.open_post_dialog()
     local d; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then d = r end end
     assert(d and Fake.has(d, "How it will look")); Fake.click(d, "Cancel"); assert(d.destroyed)
 end
+function T.open_settings_layer()
+    Mock.fire("SettingsLayerReady", { component = { width = 572, height = 300 } })
+    local last = Fake.roots[#Fake.roots]; assert(last.kind == "SimpleView" and #Fake.find(last, "Tabs") == 1)
+end
 -- Runs after open_twice_makes_one_window (tests run in name order) and before shutdown.
 function T.open_view_dialog()
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
