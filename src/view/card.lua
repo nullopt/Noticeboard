@@ -34,6 +34,20 @@ local function rule(panel, edgeToEdge)
     line.clickthrough = true
 end
 
+-- The boss's icon: its trophy item drawn as a native item sprite (as PrettyUI's ItemSlot draws items, but
+-- without the 40-unit slot frame), sized to the header row.
+local ICON_SIZE = 24
+
+local function icon(header, objectId, muted)
+    if not objectId then return end
+    local box = header:AddContainer({ width = ICON_SIZE, height = ICON_SIZE })
+    local sprite = prettyui.NewComponent(ui.Sprite, box.content)
+    sprite:SetSize(ICON_SIZE, ICON_SIZE)
+    sprite.clickthrough = true
+    sprite:SetAssociatedObject(objectId)
+    if muted then sprite.alpha = 0.5 end
+end
+
 local function fact(panel, label, value, muted)
     local r = row(panel)
     r:AddText({ text = label, colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
@@ -52,6 +66,7 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local function colour(c) return mine and Theme.MUTED or c end
 
     local header = row(panel)
+    icon(header, boss and boss.icon, mine)
     header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = colour(Theme.GOLD), font = bold(), grow = 1, maxLines = 1 })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
     rule(panel, true)

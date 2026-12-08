@@ -50,7 +50,7 @@ function T.lines_under_the_header_and_above_the_verdict()
     for i, child in ipairs(panel.children) do
         if #Fake.find(child, "Rectangle") == 1 then kinds[i] = "line"
         elseif child.kind == "Text" then kinds[i] = child.content
-        else kinds[i] = child.children[1] and child.children[1].content or "?" end
+        else local t = Fake.find(child, "Text")[1]; kinds[i] = t and t.content or "?" end
     end
     local text = table.concat(kinds, "|")
     assert(text == "Amascut|line|Experienced|Seats|Needs|World|Starts|line|You qualify", text)
@@ -72,5 +72,17 @@ function T.my_group_is_greyed_out()
     local texts = Fake.find(h, "Text")
     for _, t in ipairs(texts) do assert(t.options.colour == Theme.MUTED, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
+end
+-- Each boss has an icon before its name: the boss's trophy item, drawn as a small item sprite.
+function T.boss_icon_before_the_name()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local icon = Fake.find(h, "Sprite")[1]
+    assert(icon and icon.object == require("data/bosses").Get("amascut").icon)
+    local header = icon.parent.parent; assert(header.children[1] == icon.parent and header.children[2].content == "Amascut")
+end
+function T.every_boss_has_an_icon() for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number", b.id) end end
+function T.unknown_boss_has_no_icon()
+    local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
+    assert(#Fake.find(h, "Sprite") == 0)
 end
 return T
