@@ -6,7 +6,8 @@ Theme.TEXT = 0xE7D7B0FF
 Theme.MUTED = 0xAFA27FFF
 Theme.GOLD = 0xF2C66DFF
 Theme.RULE = 0x6B5530FF   -- the thin lines on a card, like the table border
-Theme.TONE = { good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
+Theme.OUTLINE = 0x6FCF6FFF   -- around a worn slot a requirement is about
+Theme.TONE ={ good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
 Theme.PURPOSE = { learner = 0x4F9A45FF, experienced = 0x3F79B8FF, speed = 0xC8402FFF, achievements = 0x7B5AB8FF,
                   hunt = 0xC28A1CFF }
 Theme.WINDOW = { width = 900, height = 560, minWidth = 720, minHeight = 420 }

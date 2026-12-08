@@ -6,7 +6,7 @@ local ADD = {
     AddText = "Text", AddTitle = "Title", AddDivider = "Divider", AddPanel = "Panel", AddContainer = "Container",
     AddTabs = "Tabs", AddComboBox = "ComboBox", AddList = "List", AddTable = "Table",
     AddSimpleButton = "SimpleButton", AddFancyButton = "FancyButton", AddCheckboxButton = "CheckboxButton",
-    AddRadioButton = "RadioButton", AddItemGrid = "ItemGrid", AddSlider = "Slider",
+    AddRadioButton = "RadioButton", AddItemGrid = "ItemGrid", AddItemSlot = "ItemSlot", AddSlider = "Slider",
 }
 
 local HOSTS = { Window = true, Panel = true, SimpleView = true, TabPage = true, Container = true }

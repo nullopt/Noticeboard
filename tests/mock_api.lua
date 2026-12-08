@@ -22,7 +22,7 @@ function Mock.install()
     ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" },
            ModelType = selfNamed() }
     id = { Component = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
-    config = { Obj = { FromID = function(n) return { id = n } end }, Inv = selfNamed() }
+    config = { Obj = { FromID = function(n) return { id = n, name = "obj " .. n } end }, Inv = selfNamed() }
     -- Inventories by config name ("INV", "WORN"); fill with Mock.setInv.
     Mock.invs = {}
     Inventory = { Find = function(cfg) return Mock.invs[cfg] end }

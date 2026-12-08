@@ -1,0 +1,65 @@
+local Fake = require("fake_prettyui").install()
+require("mock_api").install()
+local Session, GearView, Theme, Loadout = require("model/session"), require("view/gear"), require("view/theme"), require("model/loadout")
+local T = {}
+-- My notice is a copy of n1 (it needs a Tier 95 weapon); the applicants are the demo ones.
+local function host(noticeId) Session.Reset(); Session.Pin(Session.FindNotice(noticeId or "n1")) end
+local function open(i, noticeId) host(noticeId); return GearView.Open({}, Session.MyNotice(), Session.Applicants()[i]) end
+-- Slots sit 2 units in from the worn box's edge, so an outline 2 units larger is not clipped by the box.
+local function cell(n) return 2 + (n - 1) * (40 + GearView.SLOT_GAP) end
+local function slotAt(window, row, col)
+    for _, s in ipairs(Fake.find(window, "ItemSlot")) do
+        if s.options.x == cell(col) and s.options.y == cell(row) then return s end
+    end
+end
+
+function T.title_snapshot_line_and_both_sections()
+    local d = open(1); assert(d.options.title == "Mossgiant - DPS", d.options.title)
+    assert(Fake.has(d.window, "Gear at 20:24, when they applied") and Fake.has(d.window, "Backpack") and Fake.has(d.window, "Worn"))
+end
+function T.requirement_results_are_shown()
+    local d = open(1); local tbl = Fake.find(d.window, "Table")[1]
+    assert(tbl and #tbl.options.columns == 3 and tbl.options.columns[3].label == "Tier 95 weapon" and tbl.options.rows[1].r3 == "Tier 95")
+end
+function T.backpack_is_four_by_seven_with_counts()
+    local g = Fake.find(open(1).window, "ItemGrid")[1]; assert(g.options.columns == 4 and g.options.rows == 7)
+    local found; for _, e in pairs(g.args[1]) do if e.quantity == 219 then found = true end end; assert(found)
+end
+function T.worn_has_thirteen_slots_in_the_body_layout()
+    local w = open(1).window; assert(#Fake.find(w, "ItemSlot") == 13)
+    local weapon, legs, body = slotAt(w, 3, 1), slotAt(w, 4, 2), slotAt(w, 3, 2)
+    assert(weapon and weapon.args[1].id == 4151 and legs and legs.args[1].id == 4087 and body and body.args[1].id == 11724)
+    local head = slotAt(w, 1, 2); assert(head and head.args[1] == nil, "an empty slot is still drawn")
+end
+function T.worn_slot_tooltip_is_the_item_name()
+    local w = open(1).window; assert(slotAt(w, 3, 1).options.tooltip == "obj 4151" and slotAt(w, 1, 2).options.tooltip == nil)
+end
+function T.required_slot_is_outlined()
+    local rects = Fake.find(open(1).window, "Rectangle"); assert(#rects == 1 and rects[1].rgba == Theme.OUTLINE and rects[1].fill == true)
+    -- around the weapon slot (row 3, column 1), 2 units larger on each side
+    assert(rects[1].pos[1] == cell(1) - 2 and rects[1].pos[2] == cell(3) - 2 and rects[1].size[1] == 44 and rects[1].size[2] == 44)
+end
+function T.required_slot_is_outlined_even_when_empty()
+    host(); local a = Session.Applicants()[1]; a.values.loadout.worn.weapon = nil
+    local w = GearView.Open({}, Session.MyNotice(), a).window
+    assert(#Fake.find(w, "Rectangle") == 1 and slotAt(w, 3, 1).args[1] == nil)
+end
+function T.no_outline_without_gear_requirements() assert(#Fake.find(open(1, "n4").window, "Rectangle") == 0) end
+function T.no_requirements_no_table() assert(#Fake.find(open(1, "n4").window, "Table") == 0) end
+function T.no_share_shows_the_line_instead_of_grids()
+    local w = open(3).window
+    assert(Fake.has(w, "They chose not to share their gear.") and #Fake.find(w, "ItemGrid") == 0 and #Fake.find(w, "ItemSlot") == 0)
+end
+function T.accept_seats_them_and_closes()
+    local d = open(1); Fake.click(d, "Accept")
+    assert(d.destroyed and GearView.Showing() == nil and #Session.Applicants() == 2 and Session.MyNotice().seats[2].member == "Mossgiant")
+end
+function T.decline_removes_them_and_closes()
+    local d = open(2); Fake.click(d, "Decline"); assert(d.destroyed and GearView.Showing() == nil and #Session.Applicants() == 2)
+end
+function T.showing_names_the_applicant() open(2); assert(GearView.Showing() == "p2"); GearView.Close(); assert(GearView.Showing() == nil) end
+function T.opening_another_closes_the_first()
+    local first = open(1); local second = GearView.Open({}, Session.MyNotice(), Session.Applicants()[2])
+    assert(first.destroyed and not second.destroyed and GearView.Showing() == "p2")
+end
+return T

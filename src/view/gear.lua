@@ -1,0 +1,117 @@
+-- An applicant's gear, for the host to check by eye: their requirement results, then the backpack and worn
+-- equipment they had when they applied, laid out like the game's, with Accept and Decline.
+local Session = require("model/session")
+local Check = require("model/check")
+local Format = require("model/format")
+local Loadout = require("model/loadout")
+local Theme = require("view/theme")
+
+local GearView = {}
+
+GearView.SLOT_GAP = 6
+local SLOT = 40        -- PrettyUI's ItemSlot size
+local OUTLINE = 2      -- the outline's width; slots sit this far in from the worn box's edge
+local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
+
+local open   -- { dialog, applicantId }
+
+local function cell(n)
+    return OUTLINE + (n - 1) * (SLOT + GearView.SLOT_GAP)
+end
+
+local function addRequirements(window, notice, values)
+    local summary = Check.All(notice, values)
+    if summary.total == 0 then return end
+    local columns, row = {}, {}
+    for i, result in ipairs(summary.results) do
+        local key = "r" .. i
+        columns[i] = { key = key, label = Check.Label(result.req), width = 120 }
+        row[key] = Check.HaveText(result)
+    end
+    window:AddTable({ fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
+                      height = HEADER_HEIGHT + ROW_HEIGHT, columns = columns, rows = { row } })
+end
+
+-- A filled rectangle behind the slot, showing past its edge: the slot a requirement is about.
+local function outline(box, row, col)
+    local rect = prettyui.NewComponent(ui.Rectangle, box.content)
+    rect:SetPos(cell(col) - OUTLINE, cell(row) - OUTLINE)
+    rect:SetSize(SLOT + 2 * OUTLINE, SLOT + 2 * OUTLINE)
+    rect.fill = true
+    rect.rgba = Theme.OUTLINE
+    rect.clickthrough = true
+end
+
+local function addWorn(column, loadout, highlights)
+    column:AddText({ text = "Worn", colour = Theme.MUTED, maxLines = 1 })
+    local size = 2 * OUTLINE + 3 * SLOT + 2 * GearView.SLOT_GAP
+    local box = column:AddContainer({ width = size, height = 2 * OUTLINE + 5 * SLOT + 4 * GearView.SLOT_GAP })
+    for _, s in ipairs(Loadout.WORN_LAYOUT) do
+        if highlights[s.key] then outline(box, s.row, s.col) end
+    end
+    for _, s in ipairs(Loadout.WORN_LAYOUT) do
+        local item = loadout.worn[s.key]
+        local object = item and config.Obj.FromID(item.id) or nil
+        box:AddItemSlot(object, {
+            x = cell(s.col), y = cell(s.row), quantity = item and item.count or nil, tooltip = object and object.name or nil,
+        })
+    end
+end
+
+local function addGear(window, notice, loadout)
+    if not loadout then
+        window:AddText({ text = "They chose not to share their gear.", marginTop = 8 })
+        return
+    end
+    local row = window:AddContainer({ direction = "row", gap = 24 })
+    local pack = row:AddContainer({ width = 4 * SLOT + 3 * 2 })
+    pack:AddText({ text = "Backpack", colour = Theme.MUTED, maxLines = 1 })
+    pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = 4, rows = 7, tooltip = true })
+    addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout, Loadout.Highlights(notice))
+end
+
+function GearView.Close()
+    if open then open.dialog:Destroy() end
+    open = nil
+end
+
+function GearView.Showing()
+    return open and open.applicantId or nil
+end
+
+-- Forgets the dialog before the session changes, so the refresh that follows does not close it again;
+-- the dialog closes itself when the action returns true.
+local function decide(fn, applicantId)
+    open = nil
+    fn(applicantId)
+    return true
+end
+
+function GearView.Open(parent, notice, applicant)
+    GearView.Close()
+    local values = applicant.values
+    local loadout = values.loadout
+    local dialog = prettyui.Dialog.new(parent, {
+        categoryID = "auto",
+        title = values.name .. Theme.SEP .. applicant.role,
+        width = 560,
+        height = 560,
+        modal = true,
+        actions = {
+            { label = "Decline", onClick = function() return decide(Session.Decline, applicant.id) end },
+            { label = "Accept", variant = "positive", onClick = function() return decide(Session.Accept, applicant.id) end },
+        },
+        content = function(window)
+            if loadout then
+                window:AddText({ text = "Gear at " .. Format.Clock(loadout.at) .. ", when they applied", colour = Theme.MUTED })
+            end
+            addRequirements(window, notice, values)
+            window:AddText({ text = "Checked by their plugin.", colour = Theme.MUTED })
+            addGear(window, notice, loadout)
+        end,
+    })
+    open = { dialog = dialog, applicantId = applicant.id }
+    return dialog
+end
+
+return GearView
