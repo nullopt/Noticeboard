@@ -53,4 +53,13 @@ function T.all_and_any_stay_first()
     end
     assert(table.concat(firsts, ",") == "All bosses,Any purpose,Any role,Any region", table.concat(firsts, ","))
 end
+-- An ordered combo box is built at its own width, then grows. A label wider than its text area at that
+-- moment is scrolled to its end and stays clipped ("ny purpose" on Beta). Text area = width - 24 (arrow)
+-- - 12 (margins); Museo Sans 15pt is about 8 units a character.
+function T.starting_label_fits_the_starting_width()
+    for _, c in ipairs(Fake.find(build(), "ComboBox")) do
+        local label = c.options.entries[c.options.selectedID].label
+        assert(c.options.width - 36 >= 8 * #label, label .. " does not fit width " .. c.options.width)
+    end
+end
 return T
