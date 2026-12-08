@@ -105,4 +105,9 @@ function T.a_boss_can_have_its_own_camera_distance()
     local h = host(); Card.Add(h, Demo.notices[3], Demo.me, Demo.now)
     assert(Fake.find(h, "Model")[1].viewDistance == solak.headDistance)
 end
+-- Heads stay still: some NPCs' chat heads play an idle animation (Amascut's did on Beta).
+function T.heads_are_not_animated()
+    local h = host(); for _, notice in ipairs(Demo.notices) do Card.Add(h, notice, Demo.me, Demo.now) end
+    for _, m in ipairs(Fake.find(h, "Model")) do assert(m.animID == -1, m.modelId) end
+end
 return T
