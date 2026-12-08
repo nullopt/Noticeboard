@@ -2,5 +2,8 @@
 # Design docs, store-listing art, mockups and tool scratch stay local.
 .superpowers/
 docs/
-listing/
 mockups/
+
+# Listing art stays local, except the banner the README shows.
+listing/*
+!listing/banner-tavern.png
