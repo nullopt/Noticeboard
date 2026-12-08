@@ -7,6 +7,7 @@ local Notice = require("model/notice")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
+local UiLog = require("view/uilog")
 
 local Card = {}
 
@@ -37,6 +38,14 @@ end
 -- The boss's face before its name: the chat head of its NPC (a native model of type NPC_HEAD), or, with no
 -- head, its trophy item drawn as a native item sprite (as PrettyUI's ItemSlot draws items, without the frame).
 local ICON_SIZE = 28
+local headsLogged = {}   -- boss id -> true once its head's settings are in the log (diagnostic, Beta)
+
+local function logHead(boss, face)
+    if headsLogged[boss.id] then return end
+    headsLogged[boss.id] = true
+    UiLog.Write(string.format("head %s npc %d: type %s, view %s, model %sx%s", boss.id, boss.head,
+        tostring(face.modelType), tostring(face.viewDistance), tostring(face.modelWidth), tostring(face.modelHeight)))
+end
 
 local function icon(header, boss, muted)
     if not boss or not (boss.head or boss.icon) then return end
@@ -45,6 +54,8 @@ local function icon(header, boss, muted)
     if boss.head then
         face = prettyui.NewComponent(ui.Model, box.content)
         face:SetModel(ui.ModelType.NPC_HEAD, boss.head)
+        face.viewDistance = Theme.HEAD_VIEW_DISTANCE
+        logHead(boss, face)
     else
         face = prettyui.NewComponent(ui.Sprite, box.content)
         face:SetAssociatedObject(boss.icon)
