@@ -39,6 +39,23 @@ function T.values_are_right_aligned_beside_their_labels()
     end
     assert(rows == 1)
 end
+-- A long list of open roles scrolls like a long boss name, right-aligned when it fits, and hovering it
+-- shows the whole list.
+function T.needs_scrolls_and_shows_the_whole_list_on_hover()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    for _, c in ipairs(Fake.find(h, "Container")) do
+        local label, box = c.children[1], c.children[2]
+        if label and label.content == "Needs" then
+            local value = Fake.find(box, "Text")[1]
+            assert(box.kind == "Container" and box.options.grow == 1 and value.content == "DPS, Any role")
+            assert(value.tooltip == "DPS, Any role" and value.font == id.Font.MUSEO_SANS_15PT_REGULAR)
+            box.root.width = 150; require("mock_api").fire("Logic", {})
+            assert(value.pos[1] == 150 - value.size[1], "fits, so it sits at the right edge")
+            return
+        end
+    end
+    error("no Needs row")
+end
 function T.boss_name_is_gold_and_bold()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local name = Fake.find(h, "Text")[1]; assert(name.content == "Amascut" and name.rgba == Theme.GOLD and name.font == id.Font.MUSEO_SANS_15PT_BOLD)

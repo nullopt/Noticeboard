@@ -198,6 +198,12 @@ function Fake.install()
             return node
         end },
         AchievementPopup = { show = function(options) return root("AchievementPopup", nil, { options }) end },
+        -- Records the hover text on the target; PrettyUI's attach also makes the target catch the mouse.
+        Tooltip = { attach = function(target, parent, value, hover)
+            if value == nil then return nil end
+            target.tooltip, target.tooltipParent, target.tooltipHover, target.clickthrough = value, parent, hover, false
+            return { SetText = function(_, text) target.tooltip = text end, Destroy = function() target.tooltip = nil end }
+        end },
         NewComponent = function(nativeType, parent, options)
             local kind = nativeType == ui.Rectangle and "Rectangle" or nativeType == ui.Sprite and "Sprite" or nativeType == ui.Model and "Model" or nativeType == ui.Text and "Text" or "Component"
             if type(parent) == "table" and parent._owner then return newNode(kind, parent._owner, { nativeType, options }) end

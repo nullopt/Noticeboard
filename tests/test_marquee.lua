@@ -26,6 +26,28 @@ function T.a_short_title_stays_put()
     for _ = 1, Marquee.HOLD + 40 do Mock.fire("Logic", {}) end
     assert(Fake.find(box, "Text")[1].pos[1] == 0)
 end
+-- Right-aligned text that fits sits against the box's right edge; text that overflows scrolls as usual.
+function T.right_aligned_short_text_sits_at_the_right_edge()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "DPS", { align = "right" })
+    box.root.width = 100; Mock.fire("Logic", {})
+    local label = Fake.find(box, "Text")[1]; assert(label.pos[1] == 100 - label.size[1], tostring(label.pos[1]))
+end
+function T.right_aligned_long_text_still_scrolls()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Tank, Healer, DPS, Any role", { align = "right" })
+    box.root.width = 60
+    for _ = 1, Marquee.HOLD + 40 do Mock.fire("Logic", {}) end
+    assert(Fake.find(box, "Text")[1].pos[1] < 0)
+end
+-- Hovering shows the whole text in a popup that follows the cursor.
+function T.tooltip_shows_the_whole_text()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Tank, Healer, DPS", { tooltip = "Tank, Healer, DPS" })
+    local label = Fake.find(box, "Text")[1]
+    assert(label.tooltip == "Tank, Healer, DPS" and label.tooltipParent == box.content and label.tooltipHover.followCursor == true)
+end
+function T.no_tooltip_unless_asked()
+    Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Solak", {})
+    local label = Fake.find(box, "Text")[1]; assert(label.tooltip == nil and label.clickthrough == true)
+end
 function T.stops_ticking_when_its_titles_are_gone()
     Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Angel of Death", {})
     box:Destroy(); Mock.fire("Logic", {}); assert(Mock.subscribers.Logic == nil or next(Mock.subscribers.Logic) == nil)

@@ -70,10 +70,16 @@ local function icon(header, boss, muted)
     if muted then face.alpha = 0.5 end
 end
 
-local function fact(panel, label, value, muted)
+-- scrolls: a value that can be wider than the card scrolls side to side, and shows in full on hover.
+local function fact(panel, label, value, muted, scrolls)
     local r = row(panel)
     r:AddText({ text = label, colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
-    r:AddText({ text = value, colour = muted and Theme.MUTED or Theme.TEXT, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
+    local colour = muted and Theme.MUTED or Theme.TEXT
+    if scrolls then
+        Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value })
+    else
+        r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
+    end
 end
 
 -- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
@@ -96,7 +102,7 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),
                     maxLines = 1, marginBottom = ROW_GAP })
     fact(panel, "Seats", Notice.SeatsText(notice), mine)
-    fact(panel, "Needs", Notice.NeedsText(notice), mine)
+    fact(panel, "Needs", Notice.NeedsText(notice), mine, true)
     fact(panel, "World", Worlds.ShortLabel(notice.world), mine)
     fact(panel, "Starts", Format.Start(notice.startAt, now), mine)
 

@@ -1,5 +1,5 @@
--- A one-line title that scrolls side to side when it is wider than its box, and stays put when it fits.
--- The box clips the text; one Event.Logic subscription moves every title on screen.
+-- A one-line text that scrolls side to side when it is wider than its box, and stays put when it fits.
+-- The box clips the text; one Event.Logic subscription moves every marquee on screen.
 local UiLog = require("view/uilog")
 
 local Marquee = {}
@@ -43,14 +43,17 @@ local function step()
         if item.box.destroyed or item.box.root == nil then
             table.remove(items, i)
         else
-            item.label:SetPos(Marquee.OffsetAt(item.tick, item.width - item.box.root.width), 0)
+            local overflow = item.width - item.box.root.width
+            local x = (item.right and overflow < 0) and -overflow or Marquee.OffsetAt(item.tick, overflow)
+            item.label:SetPos(x, 0)
             item.tick = item.tick + 1
         end
     end
     if #items == 0 then stop() end
 end
 
--- Adds the box (it grows into the row's spare width) and its title. options: colour, font, minWidth.
+-- Adds the box (it grows into the row's spare width) and its text. options: colour, font, minWidth;
+-- align = "right" to sit against the right edge when the text fits; tooltip, text shown on hover.
 function Marquee.Add(host, text, options)
     options = options or {}
     local box = host:AddContainer({ width = options.minWidth or 40, grow = 1, height = HEIGHT })
@@ -66,7 +69,9 @@ function Marquee.Add(host, text, options)
     local width = measure(text, options.font)
     label:SetSize(width, HEIGHT)
     label:SetPos(0, 0)
-    items[#items + 1] = { box = box, label = label, width = width, tick = 0 }
+    -- The label spans the whole box whenever it overflows, so hovering anywhere on the box shows the tooltip.
+    prettyui.Tooltip.attach(label, box.content, options.tooltip, { followCursor = true })
+    items[#items + 1] = { box = box, label = label, width = width, tick = 0, right = options.align == "right" }
     if not subscribed then
         subscribed = true
         Event.Logic.Subscribe(KEY, function() UiLog.Safely(step) end)
