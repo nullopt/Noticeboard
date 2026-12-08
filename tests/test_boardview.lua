@@ -93,4 +93,13 @@ function T.empty_message_goes_without_a_trace()
     Fake.choose(page, 2, "any")
     assert(#Fake.find(page, "Panel") == 1 and not Fake.has(page, "No notices match these filters."))
 end
+local function cardSaying(page, text)
+    for _, p in ipairs(Fake.find(page, "Panel")) do if Fake.has(p, text) then return p end end
+end
+function T.my_notice_and_my_party_are_marked()
+    local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh()
+    assert(cardSaying(page, "Your notice") and not cardSaying(page, "Your group"))
+    Session.Reset(); Session.OpenParty(Session.Apply("n1", "DPS").id); BoardView.Refresh()
+    local mine = cardSaying(page, "Your group"); assert(mine and Fake.has(mine, "Amascut"))
+end
 return T

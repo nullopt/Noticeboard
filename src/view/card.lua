@@ -34,34 +34,37 @@ local function rule(panel, edgeToEdge)
     line.clickthrough = true
 end
 
-local function fact(panel, label, value)
+local function fact(panel, label, value, muted)
     local r = row(panel)
     r:AddText({ text = label, colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
-    r:AddText({ text = value, colour = Theme.TEXT, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
+    r:AddText({ text = value, colour = muted and Theme.MUTED or Theme.TEXT, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
 end
 
 -- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
-function Card.Add(host, notice, values, now, onOpen, layout)
+-- mine: "Your group" or "Your notice" for the group I am in; the card is greyed out and says so instead of
+-- the verdict, since I cannot apply to it.
+function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local options = { height = Theme.CARD_HEIGHT, scrollable = false }
     for k, v in pairs(layout or {}) do options[k] = v end
     local panel = host:AddPanel(options)
     local boss = Bosses.Get(notice.boss)
     local verdict, tone = Check.Verdict(Check.All(notice, values))
+    local function colour(c) return mine and Theme.MUTED or c end
 
     local header = row(panel)
-    header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = Theme.GOLD, font = bold(), grow = 1, maxLines = 1 })
+    header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = colour(Theme.GOLD), font = bold(), grow = 1, maxLines = 1 })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
     rule(panel, true)
-    panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = Theme.PURPOSE[notice.purpose], font = bold(),
+    panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),
                     maxLines = 1, marginBottom = ROW_GAP })
-    fact(panel, "Seats", Notice.SeatsText(notice))
-    fact(panel, "Needs", Notice.NeedsText(notice))
-    fact(panel, "World", Worlds.ShortLabel(notice.world))
-    fact(panel, "Starts", Format.Start(notice.startAt, now))
+    fact(panel, "Seats", Notice.SeatsText(notice), mine)
+    fact(panel, "Needs", Notice.NeedsText(notice), mine)
+    fact(panel, "World", Worlds.ShortLabel(notice.world), mine)
+    fact(panel, "Starts", Format.Start(notice.startAt, now), mine)
 
     rule(panel)
     local footer = row(panel)
-    footer:AddText({ text = verdict, colour = Theme.TONE[tone], font = bold(), grow = 1, maxLines = 1 })
+    footer:AddText({ text = mine or verdict, colour = colour(Theme.TONE[tone]), font = bold(), grow = 1, maxLines = 1 })
     if onOpen then
         footer:AddSimpleButton("View", function() onOpen(notice) end, { width = 56 })
     end

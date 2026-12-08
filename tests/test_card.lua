@@ -66,4 +66,11 @@ function T.top_line_runs_edge_to_edge()
     assert(bottom.x == nil and bottom.widthAnchor == nil)
     assert(lines[1].size[1] == 0 and lines[1].size[3] == 1.0)
 end
+-- The notice of the group I am in is greyed out, and says so in place of the verdict.
+function T.my_group_is_greyed_out()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your group")
+    local texts = Fake.find(h, "Text")
+    for _, t in ipairs(texts) do assert(t.options.colour == Theme.MUTED, t.content) end
+    assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
+end
 return T
