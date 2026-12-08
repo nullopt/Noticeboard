@@ -17,6 +17,8 @@ Theme.CARD_MIN_WIDTH = 150
 -- Camera distance for a boss's chat head. On Beta 1000 (the API's example) showed part of a face; 3000 and
 -- 4500 were still too close.
 Theme.HEAD_VIEW_DISTANCE = 8000
+-- Idle animation for a boss's chat head: CHATIDLENEU1, the human chat-head idle (Seq.csv).
+Theme.HEAD_ANIM = 579
 -- 160 leaves a 124-unit text area: an ordered combo box clips a label wider than that when it is built.
 Theme.FILTER_MIN_WIDTH = 160
 

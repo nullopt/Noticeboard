@@ -8,9 +8,10 @@ Bosses.ANY_ROLE = "Any role"
 --   BPETS_CROESUS. Sanctum of Rebirth has none: JMOD_NAKATRA and RAID_REBIRTH1_SLAYER_MASTER_BOSS drew no head on
 --   Beta, so it shows its trophy.
 -- headDistance: optional camera distance for a head that is smaller or larger than most (view/theme default).
+-- headAnim: optional idle animation for the head (view/theme default); false keeps the NPC's own idle.
 -- icon: fallback when there is no head, the boss's house trophy item (Obj.csv ..._TROPHY_BOSS_*).
 Bosses.list = {
-    { id = "amascut", name = "Amascut", head = 17207, headDistance = 4500, icon = 63084, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "DPS" } },
+    { id = "amascut", name = "Amascut", head = 17207, headDistance = 4500, headAnim = false, icon = 63084, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "DPS" } },
     { id = "vorago", name = "Vorago", head = 23864, icon = 63101, modes = { "Normal", "Hard" }, maxSize = 7, roles = { "Base tank", "Bomb tank", "DPS" } },
     { id = "solak", name = "Solak", head = 25511, headDistance = 4000, icon = 63095, modes = { "Normal" }, maxSize = 7, roles = { "Base tank", "DPS" } },
     { id = "zamorak", name = "Zamorak", head = 23164, icon = 63081, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "Witcher", "DPS" } },
