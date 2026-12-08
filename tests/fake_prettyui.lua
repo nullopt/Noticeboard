@@ -1,0 +1,245 @@
+-- A fake PrettyUI that records the tree a view builds, so tests can read it.
+-- Unknown method names raise, so a typo fails a test instead of the client.
+local Fake = { roots = {} }
+
+local ADD = {
+    AddText = "Text", AddTitle = "Title", AddDivider = "Divider", AddPanel = "Panel", AddContainer = "Container",
+    AddTabs = "Tabs", AddComboBox = "ComboBox", AddList = "List", AddTable = "Table",
+    AddSimpleButton = "SimpleButton", AddFancyButton = "FancyButton", AddCheckboxButton = "CheckboxButton",
+    AddRadioButton = "RadioButton", AddItemGrid = "ItemGrid", AddSlider = "Slider",
+}
+
+local HOSTS = { Window = true, Panel = true, SimpleView = true, TabPage = true, Container = true }
+
+local methods = {}
+local Node = {}
+
+local function lastTable(args)
+    for i = #args, 1, -1 do
+        if type(args[i]) == "table" then return args[i] end
+    end
+    return {}
+end
+
+local function newNode(kind, parent, args)
+    local node = { kind = kind, args = args, children = {}, parent = parent, destroyed = false }
+    node.options = lastTable(args)
+    if HOSTS[kind] then
+        node.content = {}
+        node.root = { width = 900, height = 560 }
+    end
+    if parent then parent.children[#parent.children + 1] = node end
+    return setmetatable(node, Node)
+end
+
+Node.__index = function(node, key)
+    local m = methods[key]
+    if m then return m end
+    if type(key) == "string" and key:match("^%u") then error("fake prettyui: unknown method " .. key, 2) end
+    return nil
+end
+
+-- Content text for text-like nodes and buttons.
+local function initContent(node, kind, args)
+    local first = args[1]
+    if kind == "Text" or kind == "Title" then
+        node.content = type(first) == "table" and first.text or first
+        if type(first) ~= "table" then node.options = { text = first } end
+    elseif kind == "SimpleButton" or kind == "FancyButton" then
+        node.content, node.action = args[1], args[2]
+        node.options = type(args[3]) == "table" and args[3] or {}
+        node.disabled = node.options.disabled == true
+    end
+end
+
+local function addChild(kind)
+    return function(self, ...)
+        local args = { ... }
+        local node = newNode(kind, self, args)
+        initContent(node, kind, args)
+        if kind == "Tabs" then
+            node.pages = {}
+            for i = 1, #(args[1] or {}) do node.pages[i] = newNode("TabPage", node, {}) end
+            node.active = node.options.activeIndex or 1
+        end
+        return node
+    end
+end
+
+for name, kind in pairs(ADD) do methods[name] = addChild(kind) end
+
+local function markDestroyed(node)
+    node.destroyed = true
+    for _, child in ipairs(node.children) do markDestroyed(child) end
+end
+
+function methods.Destroy(self)
+    if self.destroyed then return end
+    markDestroyed(self)
+    local parent = self.parent
+    if not parent then return end
+    for i, child in ipairs(parent.children) do
+        if child == self then table.remove(parent.children, i); break end
+    end
+end
+
+local NOOPS = { "Show", "Hide", "SetSize", "RefreshLayout", "RefreshRowBackgrounds", "Refresh", "SetScrollPosition" }
+for _, name in ipairs(NOOPS) do methods[name] = function() end end
+
+function methods.Close(self) self.hidden = true end
+function methods.SetTitle(self, title) self.title = title end
+function methods.SetHidden(self, hidden) self.hidden = hidden end
+function methods.SetActive(self, index) self.active = index end
+function methods.GetActiveIndex(self) return self.active or 1 end
+function methods.GetPage(self, index) return self.pages[index] end
+function methods.SetDisabled(self, a, b)
+    if self.kind == "Tabs" then return end
+    self.disabled = a == true
+end
+function methods.SetRows(self, rows) self.options.rows = rows end
+function methods.GetRows(self) return self.options.rows end
+function methods.SetEntries(self, entries) self.options.entries = entries end
+function methods.Select(self, id) self.options.selectedID = id end
+function methods.SetSelected(self, id, selected) self.options.selectedID = id; self.selectedValue = selected end
+function methods.GetSelectedValues(self)
+    local out = {}
+    for _, c in ipairs(self.args[1] or {}) do
+        if type(c) == "table" and c.selected then out[#out + 1] = c.value end
+    end
+    return out
+end
+function methods.IsSelected(self, value)
+    for _, v in ipairs(methods.GetSelectedValues(self)) do
+        if v == value then return true end
+    end
+    return false
+end
+function methods.SetObjects(self, objects) self.args[1] = objects end
+function methods.SetValue(self, value) self.value = value end
+function methods.GetValue(self) return self.value end
+function methods.SetText(self, text) self.content = text end
+
+local function root(kind, parent, args)
+    local node = newNode(kind, nil, args)
+    node.parentComponent = parent
+    Fake.roots[#Fake.roots + 1] = node
+    return node
+end
+
+local function constructor(kind)
+    return { new = function(parent, ...) return root(kind, parent, { ... }) end }
+end
+
+local function dialog(parent, options, kind)
+    local node = root(kind, parent, { options })
+    node.actions = options.actions or {}
+    node.window = newNode("Window", node, { {} })
+    if options.content then options.content(node.window) end
+    return node
+end
+
+local function confirmActions(options)
+    local function run(fn) return function() return fn == nil or fn() ~= false end end
+    return {
+        { label = options.cancelLabel or "CANCEL", onClick = run(options.onCancel) },
+        { label = options.confirmLabel or "CONFIRM", variant = options.confirmVariant or "positive", onClick = run(options.onConfirm) },
+    }
+end
+
+function Fake.install()
+    Fake.roots = {}
+    prettyui = {
+        Window = constructor("Window"),
+        SimpleView = constructor("SimpleView"),
+        Panel = constructor("Panel"),
+        SimpleButton = { new = function(parent, content, action, options)
+            local node = root("SimpleButton", parent, { content, action, options })
+            initContent(node, "SimpleButton", { content, action, options })
+            return node
+        end },
+        Dialog = { new = function(parent, options) return dialog(parent, options, "Dialog") end },
+        Confirm = { new = function(parent, options)
+            local node = dialog(parent, options, "Confirm")
+            node.actions = confirmActions(options)
+            node.window:AddText(options.body or "")
+            return node
+        end },
+        AchievementPopup = { show = function(options) return root("AchievementPopup", nil, { options }) end },
+        NewComponent = function(nativeType, parent, options) return root("Component", parent, { nativeType, options }) end,
+    }
+    return Fake
+end
+
+local function walk(node, visit)
+    for _, child in ipairs(node.children) do
+        visit(child)
+        walk(child, visit)
+    end
+end
+
+function Fake.find(node, kind)
+    local out = {}
+    walk(node, function(n) if n.kind == kind then out[#out + 1] = n end end)
+    return out
+end
+
+function Fake.texts(node)
+    local out = {}
+    walk(node, function(n)
+        if n.kind == "Text" or n.kind == "Title" then out[#out + 1] = n.content end
+    end)
+    return out
+end
+
+function Fake.has(node, text)
+    for _, t in ipairs(Fake.texts(node)) do
+        if t == text then return true end
+    end
+    return false
+end
+
+local function findButton(node, label)
+    local found
+    walk(node, function(n)
+        local isButton = n.kind == "SimpleButton" or n.kind == "FancyButton"
+        if not found and isButton and n.content == label then found = n end
+    end)
+    return found
+end
+
+local function clickAction(node, label)
+    for _, action in ipairs(node.actions or {}) do
+        if action.label == label then
+            if action.disabled then error("fake prettyui: action is disabled: " .. label, 3) end
+            local result = true
+            if action.onClick then result = action.onClick() end
+            if result == true then node:Destroy() end
+            return true
+        end
+    end
+    return false
+end
+
+function Fake.click(node, label)
+    local button = findButton(node, label)
+    if button then
+        if button.disabled then error("fake prettyui: button is disabled: " .. label, 2) end
+        button.action(button)
+        return
+    end
+    if clickAction(node, label) then return end
+    error("fake prettyui: no button " .. tostring(label), 2)
+end
+
+function Fake.choose(node, index, id)
+    local combo = Fake.find(node, "ComboBox")[index]
+    if not combo then error("fake prettyui: no combo box " .. index, 2) end
+    local label
+    for _, e in ipairs(combo.options.entries or {}) do
+        if type(e) == "table" and e.id == id then label = e.label end
+    end
+    combo.options.selectedID = id
+    if combo.options.onChange then combo.options.onChange(combo, id, label) end
+end
+
+return Fake

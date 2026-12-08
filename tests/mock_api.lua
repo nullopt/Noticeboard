@@ -1,0 +1,38 @@
+-- Fake game API globals: ui, id, config, Event, log.
+local Mock = { subscribers = {} }
+
+local function selfNamed()
+    return setmetatable({}, { __index = function(_, key) return key end })
+end
+
+local function eventFor(name)
+    return {
+        Subscribe = function(key, fn)
+            Mock.subscribers[name] = Mock.subscribers[name] or {}
+            Mock.subscribers[name][key] = fn
+        end,
+        Unsubscribe = function(key)
+            if Mock.subscribers[name] then Mock.subscribers[name][key] = nil end
+        end,
+    }
+end
+
+function Mock.install()
+    Mock.subscribers = {}
+    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end } }
+    id = { Component = selfNamed(), Sprite = selfNamed() }
+    config = { Obj = { FromID = function(n) return { id = n } end } }
+    local events = {}
+    Event = setmetatable({}, { __index = function(_, name)
+        events[name] = events[name] or eventFor(name)
+        return events[name]
+    end })
+    log = function() end
+    return Mock
+end
+
+function Mock.fire(eventName, payload)
+    for _, fn in pairs(Mock.subscribers[eventName] or {}) do fn(payload) end
+end
+
+return Mock
