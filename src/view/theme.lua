@@ -14,8 +14,8 @@ Theme.WINDOW = { width = 900, height = 560, minWidth = 720, minHeight = 420 }
 Theme.CARD_HEIGHT = 236
 -- A row child never shrinks below its own width, so cards and filters start small and grow to share the row.
 Theme.CARD_MIN_WIDTH = 150
--- Camera distance for a boss's chat head. At 1000 (the API's example) Beta showed only part of a face.
-Theme.HEAD_VIEW_DISTANCE = 3000
+-- Camera distance for a boss's chat head. On Beta 1000 (the API's example) showed part of a face, 3000 more.
+Theme.HEAD_VIEW_DISTANCE = 4500
 -- 160 leaves a 124-unit text area: an ordered combo box clips a label wider than that when it is built.
 Theme.FILTER_MIN_WIDTH = 160
 

@@ -82,7 +82,11 @@ function T.boss_head_before_the_name()
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and header.children[2].content == "Amascut")
 end
 function T.every_boss_has_a_head_and_a_fallback()
-    for _, b in ipairs(require("data/bosses").list) do assert(type(b.head) == "number" and type(b.icon) == "number", b.id) end
+    -- Sanctum of Rebirth has no NPC with a head model (Beta), so it shows its trophy.
+    for _, b in ipairs(require("data/bosses").list) do
+        assert(type(b.icon) == "number", b.id)
+        if b.id == "sanctum" then assert(b.head == nil) else assert(type(b.head) == "number", b.id) end
+    end
 end
 function T.trophy_when_no_head()
     local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil
