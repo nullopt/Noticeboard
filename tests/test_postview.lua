@@ -4,7 +4,7 @@ local Session, PostView = require("model/session"), require("view/post")
 local function open() Session.Reset(); return PostView.Open({}) end
 local T = {}
 function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 3 and d.seats[1].role == "Base tank") end
-function T.preview_matches_the_draft() local dlg = open(); assert(Fake.has(dlg, "0m") and Fake.has(dlg, "1 / 5") and Fake.has(dlg, "DPS, Any role")) end
+function T.preview_matches_the_draft() local dlg = open(); assert(Fake.has(dlg, "0m") and Fake.has(dlg, "1 / 5") and Fake.has(dlg, "3 DPS, Any role")) end
 function T.world_list_has_every_world() local dlg = open(); local found = false
     for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if #c.options.entries == 137 then found = true end end; assert(found)
 end

@@ -24,10 +24,19 @@ function Notice.OpenRoles(notice)
     return roles
 end
 
+-- Open roles in seat order, counted when more than one seat is open: "Base tank, 2 DPS".
 function Notice.NeedsText(notice)
     local roles = Notice.OpenRoles(notice)
     if #roles == 0 then return "Full" end
-    return table.concat(roles, ", ")
+    local counts = {}
+    for _, seat in ipairs(notice.seats) do
+        if not seat.member then counts[seat.role] = (counts[seat.role] or 0) + 1 end
+    end
+    local parts = {}
+    for i, role in ipairs(roles) do
+        parts[i] = counts[role] > 1 and (counts[role] .. " " .. role) or role
+    end
+    return table.concat(parts, ", ")
 end
 
 return Notice
