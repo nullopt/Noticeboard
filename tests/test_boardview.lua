@@ -8,7 +8,7 @@ local function build()
 end
 local T = {}
 function T.eight_cards_in_two_rows() local page = build(); assert(#Fake.find(page, "Panel") == 8) end
-function T.best_match_first() local page = build(); assert(Fake.texts(Fake.find(page, "Panel")[1])[1] == "Amascut - 2m") end
+function T.best_match_first() local page = build(); assert(Fake.texts(Fake.find(page, "Panel")[1])[1] == "Amascut") end
 function T.filtering_rebuilds_the_grid()
     local page = build(); Fake.choose(page, 1, "vorago")
     assert(#Fake.find(page, "Panel") == 2); Fake.choose(page, 1, "any"); assert(#Fake.find(page, "Panel") == 8)
@@ -31,10 +31,19 @@ local function ownWidth(node)
     assert(w, "give the " .. node.kind .. " in a row an explicit width")
     return w
 end
+local function insideCard(node)
+    node = node.parent
+    while node do
+        if node.kind == "Panel" then return true end
+        node = node.parent
+    end
+    return false
+end
+-- Board rows only: the rows inside a card share the card's width, which the board row already sets.
 function T.rows_fit_the_narrowest_window()
     local page = build(); local limit = require("view/theme").WINDOW.minWidth - 40
     for _, c in ipairs(Fake.find(page, "Container")) do
-        if c.options.direction == "row" then
+        if c.options.direction == "row" and not insideCard(c) then
             local total = 8 * (#c.children - 1)
             for _, child in ipairs(c.children) do total = total + ownWidth(child) end
             assert(total <= limit, "row needs " .. total .. ", window has " .. limit)

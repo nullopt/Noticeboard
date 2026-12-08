@@ -18,4 +18,5 @@ function T.labels_are_ascii()
     for _, e in ipairs(Worlds.Entries()) do assert(not e.label:find("[\128-\255]"), e.label) end
 end
 function T.entries_cover_every_world() assert(#Worlds.Entries() == 137) end
+function T.short_label() assert(Worlds.ShortLabel(84) == "84 - UK" and Worlds.ShortLabel(999) == "999") end
 return T

@@ -21,12 +21,6 @@ local function bossName(notice)
     return boss and boss.name or tostring(notice.boss)
 end
 
-local function worldText(number)
-    local world = Worlds.Get(number)
-    if not world then return tostring(number) end
-    return world.world .. Theme.SEP .. Worlds.ShortLocation(world)
-end
-
 local function verdictLine(summary)
     if summary.total == 0 then return "This group has no requirements." end
     if summary.missed > 0 then
@@ -58,7 +52,7 @@ local function addFacts(window, notice)
     local facts = {
         { "Mode", notice.mode },
         { "Seats", Notice.SeatsText(notice) },
-        { "World", worldText(notice.world) },
+        { "World", Worlds.ShortLabel(notice.world) },
         { "Starts", Format.Start(notice.startAt, now) },
         { "Loot", Choices.LootName(notice.loot) },
     }

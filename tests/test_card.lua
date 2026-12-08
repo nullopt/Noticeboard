@@ -6,7 +6,7 @@ local T = {}
 function T.lines()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local t = Fake.texts(h)
-    assert(table.concat(t, "|") == "Amascut - 2m|Experienced|Seats 3 / 5|Needs DPS, Any role|World 84 - UK|Starts Now|You qualify", table.concat(t, "|"))
+    assert(table.concat(t, "|") == "Amascut|2m|Experienced|Seats|3 / 5|Needs|DPS, Any role|World|84 - UK|Starts|Now|You qualify", table.concat(t, "|"))
 end
 function T.verdict_colour()
     local h = host(); Card.Add(h, Demo.notices[5], Demo.me, Demo.now)
@@ -19,11 +19,28 @@ end
 function T.no_button_without_a_handler() local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now); assert(#Fake.find(h, "SimpleButton") == 0) end
 function T.unknown_boss_and_world_do_not_error()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
-    assert(Fake.has(h, "mystery - 0m") and Fake.has(h, "World 999"))
+    assert(Fake.has(h, "mystery") and Fake.has(h, "0m") and Fake.has(h, "999"))
 end
 function T.fake_rejects_unknown_methods() local ok = pcall(function() host():AddSpiner() end); assert(not ok) end
 function T.view_strings_are_ascii()
     local h = host(); for _, n in ipairs(Demo.notices) do Card.Add(h, n, Demo.me, Demo.now) end
     for _, s in ipairs(Fake.texts(h)) do assert(not s:find("[\128-\255]"), s) end
+end
+-- Like the mockup: label on the left, value right-aligned, each pair on one row.
+function T.values_are_right_aligned_beside_their_labels()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local rows = 0
+    for _, c in ipairs(Fake.find(h, "Container")) do
+        local label, value = c.children[1], c.children[2]
+        if label and label.content == "Seats" then
+            rows = rows + 1
+            assert(value.content == "3 / 5" and value.options.grow == 1 and value.options.alignHorizontal == ui.AlignMode.BOTTOMRIGHT)
+        end
+    end
+    assert(rows == 1)
+end
+function T.boss_name_is_gold_and_bold()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local name = Fake.find(h, "Text")[1]; assert(name.options.colour == Theme.GOLD and name.options.font == id.Font.MUSEO_SANS_15PT_BOLD)
 end
 return T
