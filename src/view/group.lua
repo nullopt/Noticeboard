@@ -2,6 +2,7 @@
 local Session = require("model/session")
 local Format = require("model/format")
 local Notice = require("model/notice")
+local Check = require("model/check")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Presets = require("data/presets")
@@ -12,6 +13,7 @@ local GroupView = {}
 
 local built          -- { page, actions, root }
 local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
+local selected       -- the applicant whose card is shown; nil means the first one
 local BUTTONS_PER_ROW = 3
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 
@@ -126,6 +128,89 @@ local function buildMember(root, party)
     root:AddSimpleButton("Leave group", function() act(Session.Leave) end, { marginTop = 12 })
 end
 
+local function findApplicant(applicants)
+    for _, a in ipairs(applicants) do
+        if a.id == selected then return a end
+    end
+    return applicants[1]
+end
+
+local function applicantRows(notice, applicants)
+    local rows = {}
+    for i, a in ipairs(applicants) do
+        rows[i] = { id = a.id, player = a.values.name, wants = a.role, check = (Check.HostLine(Check.All(notice, a.values))) }
+    end
+    return rows
+end
+
+local function renderShow(cell, row, width, height)
+    return prettyui.SimpleButton.new(cell, "Show", function()
+        selected = row.id
+        act(GroupView.Refresh)
+    end, { x = 6, y = 4, width = width - 12, height = height - 8 })
+end
+
+local function decide(fn, applicantId)
+    selected = nil   -- the card moves to the first applicant left
+    act(fn, applicantId)
+end
+
+local function addApplicantCard(column, notice, applicant)
+    local values = applicant.values
+    column:AddTitle(values.name)
+    local buttons = column:AddContainer({ direction = "row" })
+    buttons:AddSimpleButton("Accept", function() decide(Session.Accept, applicant.id) end)
+    buttons:AddSimpleButton("Decline", function() decide(Session.Decline, applicant.id) end)
+    local summary = Check.All(notice, values)
+    if summary.total > 0 then
+        local columns, row = {}, {}
+        for i, result in ipairs(summary.results) do
+            local key = "r" .. i
+            columns[i] = { key = key, label = Check.Label(result.req), width = 120 }
+            row[key] = Check.HaveText(result)
+        end
+        table_(column, columns, { row })
+    end
+    column:AddText({ text = "Checked by their plugin.", colour = Theme.MUTED })
+    column:AddTitle("Wearing and carrying")
+    local objects = {}
+    for i, objectId in ipairs(values.items or {}) do objects[i] = config.Obj.FromID(objectId) end
+    column:AddItemGrid(objects, { columns = 6, rows = 2, tooltip = true })
+end
+
+local function buildHost(root, notice)
+    root:AddTitle(heading(notice, false))
+    local row = root:AddContainer({ direction = "row" })
+    local left = row:AddContainer({ width = 250 })
+    left:AddTitle("Your group" .. Theme.SEP .. Notice.SeatsText(notice))
+    local seats = {}
+    for i, seat in ipairs(notice.seats) do
+        local player = seat.member or "open"
+        if seat.member == Session.Me().name then player = "You" end
+        seats[i] = { role = seat.role, player = player }
+    end
+    table_(left, { { key = "role", label = "Role", width = 110 }, { key = "player", label = "Player", width = 120 } }, seats)
+    left:AddSimpleButton("Edit notice", function()
+        if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
+    end)
+    left:AddSimpleButton("Take it down", function() act(Session.TakeDown) end)
+
+    local right = row:AddContainer({ width = 300, grow = 1 })
+    local applicants = Session.Applicants()
+    right:AddTitle("Applicants" .. Theme.SEP .. #applicants .. " waiting")
+    table_(right, {
+        { key = "player", label = "Player", width = 110 },
+        { key = "wants", label = "Wants", width = 90 },
+        { key = "check", label = "Check", width = 220 },
+        { label = "", width = 80, stretch = false, render = renderShow },
+    }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
+    local applicant = findApplicant(applicants)
+    if applicant then addApplicantCard(right, notice, applicant) end
+
+    root:AddTitle("Host only")
+    presetButtons(root, true, true, notice.world)
+end
+
 function GroupView.Build(page, actions)
     if built and built.root then built.root:Destroy() end
     built = { page = page, actions = actions }
@@ -138,9 +223,12 @@ function GroupView.Refresh()
     built.root = built.page:AddContainer({})
     local role = Session.Role()
     if role ~= "member" then ticked = {} end
+    if role ~= "host" then selected = nil end
     local party = Session.Party()
     if role == "member" and party then
         buildMember(built.root, party)
+    elseif role == "host" and Session.MyNotice() then
+        buildHost(built.root, Session.MyNotice())
     else
         buildNone(built.root)
     end

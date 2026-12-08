@@ -21,4 +21,19 @@ function T.ready_updates_status_and_log()
 end
 function T.host_buttons_are_disabled_for_a_member() local page = join(build()); local ok = pcall(Fake.click, page, "Starting now"); assert(not ok) end
 function T.leave() local page = join(build()); Fake.click(page, "Leave group"); assert(Fake.has(page, "You are not in a group.")) end
+local function host(page) Session.Pin(Session.FindNotice("n1")); return page end
+function T.host_titles() local page = host(build()); assert(Fake.has(page, "Your group - 1 / 5") and Fake.has(page, "Applicants - 3 waiting")) end
+function T.applicant_verdicts()
+    local rows = Fake.find(host(build()), "Table")[2].options.rows
+    assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Meets all 3")
+    assert(rows[2].check == "Missing: 25+ kills (has 4)")
+end
+function T.card_shows_the_first_applicant() local page = host(build()); assert(Fake.has(page, "Mossgiant") and #Fake.find(page, "ItemGrid") == 1 and Fake.has(page, "Checked by their plugin.")) end
+function T.accept_fills_a_seat() local page = host(build()); Fake.click(page, "Accept"); assert(Fake.has(page, "Your group - 2 / 5") and Fake.has(page, "Applicants - 2 waiting")) end
+function T.decline_all()
+    local page = host(build()); Fake.click(page, "Decline"); Fake.click(page, "Decline"); Fake.click(page, "Decline")
+    assert(Fake.has(page, "Applicants - 0 waiting") and #Fake.find(page, "ItemGrid") == 0)
+end
+function T.take_it_down() local page = host(build()); Fake.click(page, "Take it down"); assert(Fake.has(page, "You are not in a group.")) end
+function T.host_can_send_host_messages() local page = host(build()); Fake.click(page, "Starting now") end
 return T
