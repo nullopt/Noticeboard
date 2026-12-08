@@ -10,7 +10,7 @@ Presets.list = {
     { id = "leaving", text = "Have to leave, sorry" },
     { id = "hop", text = "Hop to world", hostOnly = true, takesNumber = true },
     { id = "fc", text = "Join my friends chat", hostOnly = true },
-    { id = "invite", text = "I'll invite you to the in-game group", hostOnly = true },
+    { id = "invite", text = "I'll invite you in game", hostOnly = true },
     { id = "instance", text = "Join my instance", hostOnly = true },
     { id = "starting", text = "Starting now", hostOnly = true },
 }

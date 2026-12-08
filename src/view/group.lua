@@ -33,15 +33,15 @@ local function act(fn, ...)
 end
 
 -- Buttons in rows of three, so a row never runs past the narrowest window.
-local function buttonRows(host, buttons)
+local function buttonRows(host, buttons, perRow)
     local row
     for i, b in ipairs(buttons) do
-        if (i - 1) % BUTTONS_PER_ROW == 0 then row = host:AddContainer({ direction = "row" }) end
+        if (i - 1) % (perRow or BUTTONS_PER_ROW) == 0 then row = host:AddContainer({ direction = "row" }) end
         row:AddSimpleButton(b.text, b.action, { disabled = b.disabled })
     end
 end
 
-local function presetButtons(host, hostOnly, enabled, world)
+local function presetButtons(host, hostOnly, enabled, world, perRow)
     local buttons = {}
     for _, preset in ipairs(Presets.list) do
         if (preset.hostOnly == true) == hostOnly then
@@ -50,7 +50,7 @@ local function presetButtons(host, hostOnly, enabled, world)
                                       action = function() act(Session.Send, preset.id, number) end }
         end
     end
-    buttonRows(host, buttons)
+    buttonRows(host, buttons, perRow)
 end
 
 local function table_(host, columns, rows, options)
@@ -111,25 +111,26 @@ local function buildNone(root)
     root:AddSimpleButton("Post a notice", function() built.actions.post() end)
 end
 
+-- Landscape, like the mockup: party and steps on the left, messages and buttons on the right.
 local function buildMember(root, party)
     local notice = party.notice
-    root:AddTitle(heading(notice, true))
     local row = root:AddContainer({ direction = "row" })
-    local left = row:AddContainer({ width = 200, grow = 1 })
+    local left = row:AddContainer({ width = 300, grow = 1 })
+    local right = row:AddContainer({ width = 360, grow = 1.2 })
     left:AddTitle("Party" .. Theme.SEP .. Notice.SeatsText(notice))
     table_(left, {
-        { key = "role", label = "Role", width = 100 },
-        { key = "player", label = "Player", width = 140 },
-        { key = "status", label = "Status", width = 110 },
+        { key = "role", label = "Role", width = 90 },
+        { key = "player", label = "Player", width = 120 },
+        { key = "status", label = "Status", width = 100 },
     }, partyRows(party))
-    addSteps(row:AddContainer({ width = 260 }))
+    addSteps(left)
 
-    addMessages(root, party)
-    root:AddTitle("Say something")
-    presetButtons(root, false, true)
-    root:AddTitle("Host only")
-    presetButtons(root, true, false, notice.world)
-    root:AddSimpleButton("Leave group", function() act(Session.Leave) end, { marginTop = 12 })
+    addMessages(right, party)
+    right:AddTitle("Say something")
+    presetButtons(right, false, true)
+    right:AddTitle("Host only")
+    presetButtons(right, true, false, notice.world, 2)
+    right:AddSimpleButton("Leave group", function() act(Session.Leave) end, { marginTop = 12 })
 end
 
 local function findApplicant(applicants)
@@ -179,13 +180,14 @@ local function addApplicantCard(column, notice, applicant)
     column:AddTitle("Wearing and carrying")
     local objects = {}
     for i, objectId in ipairs(values.items or {}) do objects[i] = config.Obj.FromID(objectId) end
-    column:AddItemGrid(objects, { columns = 6, rows = 2, tooltip = true })
+    column:AddItemGrid(objects, { columns = 9, rows = 2, tooltip = true })
 end
 
+-- Landscape, like the mockup: my group on the left (a third), applicants on the right (two thirds).
 local function buildHost(root, notice)
-    root:AddTitle(heading(notice, false))
     local row = root:AddContainer({ direction = "row" })
-    local left = row:AddContainer({ width = 250 })
+    local left = row:AddContainer({ width = 230, grow = 1 })
+    local right = row:AddContainer({ width = 440, grow = 2 })
     left:AddTitle("Your group" .. Theme.SEP .. Notice.SeatsText(notice))
     local seats = {}
     for i, seat in ipairs(notice.seats) do
@@ -193,13 +195,16 @@ local function buildHost(root, notice)
         if seat.member == Session.Me().name then player = "You" end
         seats[i] = { role = seat.role, player = player }
     end
-    table_(left, { { key = "role", label = "Role", width = 110 }, { key = "player", label = "Player", width = 120 } }, seats)
-    left:AddSimpleButton("Edit notice", function()
-        if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
-    end)
-    left:AddSimpleButton("Take it down", function() act(Session.TakeDown) end)
+    table_(left, { { key = "role", label = "Role", width = 100 }, { key = "player", label = "Player", width = 110 } }, seats)
+    buttonRows(left, {
+        { text = "Edit notice", action = function()
+            if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
+        end },
+        { text = "Take it down", action = function() act(Session.TakeDown) end },
+    }, 2)
+    left:AddTitle("Host only")
+    presetButtons(left, true, true, notice.world, 1)
 
-    local right = row:AddContainer({ width = 300, grow = 1 })
     local applicants = Session.Applicants()
     right:AddTitle("Applicants" .. Theme.SEP .. #applicants .. " waiting")
     table_(right, {
@@ -210,11 +215,16 @@ local function buildHost(root, notice)
     }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
     local applicant = findApplicant(applicants)
     if applicant then addApplicantCard(right, notice, applicant) end
-
     local party = Session.Party()
-    if party then addMessages(root, party) end
-    root:AddTitle("Host only")
-    presetButtons(root, true, true, notice.world)
+    if party then addMessages(right, party) end
+end
+
+-- The window title while I am in a group: "Amascut - Experienced - World 84", plus the loot rule as a member.
+function GroupView.Title()
+    local role = Session.Role()
+    if role == "member" and Session.Party() then return heading(Session.Party().notice, true) end
+    if role == "host" and Session.MyNotice() then return heading(Session.MyNotice(), false) end
+    return nil
 end
 
 function GroupView.Build(page, actions)
