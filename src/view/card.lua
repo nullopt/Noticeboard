@@ -57,11 +57,15 @@ local function icon(header, boss, muted)
         face:SetModel(ui.ModelType.NPC_HEAD, boss.head)
         face.viewDistance = boss.headDistance or Theme.HEAD_VIEW_DISTANCE
         logHead(boss, face)
+        face:SetSize(ICON_SIZE, ICON_SIZE)
     else
         face = prettyui.NewComponent(ui.Sprite, box.content)
         face:SetAssociatedObject(boss.icon)
+        local size = math.floor(ICON_SIZE * (boss.iconScale or 1))
+        local inset = -math.floor((size - ICON_SIZE) / 2)
+        face:SetPos(inset, inset)
+        face:SetSize(size, size)
     end
-    face:SetSize(ICON_SIZE, ICON_SIZE)
     face.clickthrough = true
     if muted then face.alpha = 0.5 end
 end

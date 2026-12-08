@@ -91,6 +91,13 @@ function T.sanctum_shows_roar_of_awakening()
     local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
     assert(#Fake.find(h, "Model") == 0 and Fake.find(h, "Sprite")[1].object == 57162)
 end
+-- An item icon can be drawn larger than its box, centred: the wand reads small at the box's size.
+function T.sanctum_icon_is_drawn_a_little_larger()
+    local scale = require("data/bosses").Get("sanctum").iconScale; assert(type(scale) == "number" and scale > 1)
+    local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
+    local sprite = Fake.find(h, "Sprite")[1]; local size = sprite.size[1]
+    assert(size > 28 and sprite.pos[1] == -math.floor((size - 28) / 2))
+end
 function T.solak_and_vorago_have_their_own_heads()
     local B = require("data/bosses"); assert(B.Get("solak").head == 25511 and B.Get("vorago").head == 23864)
 end
