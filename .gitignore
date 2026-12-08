@@ -6,4 +6,4 @@ mockups/
 
 # Listing art stays local, except the banner the README shows.
 listing/*
-!listing/banner-tavern.png
+!listing/banner.png

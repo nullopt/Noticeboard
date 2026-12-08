@@ -1,4 +1,4 @@
-![Noticeboard: gather your party, requirements checked for you](listing/banner-tavern.png)
+![Noticeboard: post your boss group, requirements checked for you](listing/banner.png)
 
 # Noticeboard
 
