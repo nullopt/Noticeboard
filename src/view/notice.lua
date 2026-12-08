@@ -46,10 +46,15 @@ local function blocker(notice)
     return nil
 end
 
-local function addFacts(window, notice)
+local function fact(column, label, value)
+    local row = column:AddContainer({ direction = "row", gap = 4, marginBottom = 2 })
+    row:AddText({ text = label, colour = Theme.MUTED, width = 70, maxLines = 1 })
+    row:AddText({ text = tostring(value), grow = 1, maxLines = 1 })
+end
+
+local function addFacts(column, notice)
     local now = Session.Now()
-    window:AddText({ text = "Posted " .. Format.Age(notice.postedAt, now) .. " ago by " .. tostring(notice.host),
-                     colour = Theme.MUTED })
+    column:AddTitle("The group")
     local facts = {
         { "Mode", notice.mode },
         { "Seats", Notice.SeatsText(notice) },
@@ -57,7 +62,7 @@ local function addFacts(window, notice)
         { "Starts", Format.Start(notice.startAt, now) },
         { "Loot", Choices.LootName(notice.loot) },
     }
-    for _, fact in ipairs(facts) do window:AddText(fact[1] .. ": " .. tostring(fact[2])) end
+    for _, f in ipairs(facts) do fact(column, f[1], f[2]) end
 end
 
 local function addRequirements(window, summary)
@@ -73,9 +78,9 @@ local function addRequirements(window, summary)
         headerHeight = HEADER_HEIGHT,
         rows = rows,
         columns = {
-            { key = "requirement", label = "Requirement", width = 220 },
-            { key = "you", label = "You", width = 100 },
-            { key = "result", label = "Result", width = 100 },
+            { key = "requirement", label = "Requirement", width = 170 },
+            { key = "you", label = "You", width = 90 },
+            { key = "result", label = "Result", width = 90 },
         },
     })
 end
@@ -108,24 +113,31 @@ function NoticeView.Open(parent, notice)
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto",
         title = bossName(notice) .. Theme.SEP .. Choices.PurposeName(notice.purpose),
-        width = 520,
-        height = 460,
+        width = 780,
+        height = 420,
         modal = true,
         actions = actions,
+        -- Landscape, like the mockup: the group and "Apply as" on the left, requirements on the right.
         content = function(window)
-            addFacts(window, notice)
+            window:AddText({ text = "Posted " .. Format.Age(notice.postedAt, Session.Now()) .. " ago by " .. tostring(notice.host),
+                             colour = Theme.MUTED })
+            local row = window:AddContainer({ direction = "row" })
+            local left = row:AddContainer({ width = 280, grow = 1 })
+            local right = row:AddContainer({ width = 360, grow = 1.35 })
+            addFacts(left, notice)
             if reason then
-                window:AddText({ text = reason, marginTop = 12 })
+                left:AddText({ text = reason, marginTop = 8 })
             else
-                window:AddText({ text = "Apply as", marginTop = 12 })
+                local applyRow = left:AddContainer({ direction = "row", marginTop = 8 })
+                applyRow:AddText({ text = "Apply as", width = 70, maxLines = 1 })
                 local items = {}
                 for i, role in ipairs(roles) do items[i] = { label = role, value = role } end
-                Combo.Add(window, items, chosen, function(role) chosen = role end)
+                Combo.Add(applyRow, items, chosen, function(role) chosen = role end, { width = 160, grow = 1 })
             end
-            addRequirements(window, summary)
-            window:AddText({ text = "Applying shares these with the host: your levels, your " .. bossName(notice)
+            addRequirements(right, summary)
+            right:AddText({ text = "Applying shares these with the host: your levels, your " .. bossName(notice)
                 .. " kill count and best time, and what you are wearing and carrying right now.", colour = Theme.MUTED })
-            window:AddText({ text = verdictLine(summary), colour = Theme.TONE[tone] })
+            window:AddText({ text = verdictLine(summary), colour = Theme.TONE[tone], marginTop = 8 })
         end,
     })
     return open

@@ -28,4 +28,18 @@ function T.in_a_group_already()
     Session.Reset(); Session.Pin(Session.FindNotice("n1"))
     local d = NoticeView.Open({}, Session.FindNotice("n2")); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
 end
+-- Landscape, like the mockup: the group and "Apply as" on the left, requirements and the share note on the right.
+function T.dialog_is_two_columns()
+    local d = open("n3"); local left, right
+    for _, c in ipairs(Fake.find(d, "Container")) do
+        if c.options.direction == "row" and #c.children == 2 and c.children[1].kind == "Container" then left, right = c.children[1], c.children[2] end
+    end
+    assert(left and Fake.has(left, "The group") and Fake.has(left, "Normal"))
+    assert(#Fake.find(right, "Table") == 1 and not Fake.has(left, "You are missing 1 of 3 requirements."))
+end
+function T.apply_as_sits_in_the_left_column()
+    local d = open("n1"); local box = Fake.find(d, "ComboBox")[1]
+    local node = box.parent; while node and not (node.parent and node.parent.options.direction == "row") do node = node.parent end
+    assert(node and node == node.parent.children[1])
+end
 return T
