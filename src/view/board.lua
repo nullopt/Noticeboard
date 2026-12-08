@@ -5,6 +5,7 @@ local Card = require("view/card")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Worlds = require("model/worlds")
+local UiLog = require("view/uilog")
 
 local BoardView = {}
 
@@ -39,7 +40,7 @@ local function filterBox(row, first, list, key)
         selectedID = filters[key] or ANY,
         onChange = function(_, id)
             if id == ANY then filters[key] = nil else filters[key] = id end
-            BoardView.Refresh()
+            UiLog.Safely(BoardView.Refresh)
         end,
     })
 end
@@ -57,7 +58,7 @@ local function addFilters(page, actions)
     row:AddCheckboxButton({ { text = "Only ones I qualify for", value = "qualify", selected = filters.qualifyOnly } }, {
         onChange = function(_, values)
             filters.qualifyOnly = #values > 0 or nil
-            BoardView.Refresh()
+            UiLog.Safely(BoardView.Refresh)
         end,
     })
     row:AddSimpleButton("Post a notice", function() actions.post() end)

@@ -2,6 +2,7 @@
 local Session = require("model/session")
 local Theme = require("view/theme")
 local BoardView = require("view/board")
+local UiLog = require("view/uilog")
 
 local Window = {}
 
@@ -15,7 +16,7 @@ function Window.Parent()
 end
 
 function Window.Refresh()
-    BoardView.Refresh()
+    UiLog.Safely(BoardView.Refresh)
 end
 
 function Window.Init()
@@ -34,17 +35,26 @@ local function build()
         resizable = true,
         scrollable = false,
     })
+    UiLog.Write("window created")
     tabs = window:AddTabs(TABS, { grow = 1 })
+    UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function() end,
         post = function() end,
     })
+    UiLog.Write("board built")
     tabs:GetPage(2):AddText("Your group will show here.")
     tabs:GetPage(3):AddText("Your applications will show here.")
 end
 
+-- A build that fails is logged and torn down, so the next Open tries again.
 function Window.Open()
-    if not window then build() end
+    UiLog.Write("open")
+    if not window and not UiLog.Safely(build) then
+        if window then pcall(window.Destroy, window) end
+        window, tabs = nil, nil
+        return
+    end
     window:Show()
 end
 
@@ -56,12 +66,17 @@ function Window.SelectTab(index)
     if tabs then tabs:SetActive(index) end
 end
 
-function Window.MountLauncher(layer)
+local function mountLauncher(layer)
     if launcher then launcher:Destroy() end
     launcher = prettyui.SimpleView.new(layer, { categoryID = "auto", width = layer.width, height = layer.height })
     launcher:AddTitle("Noticeboard")
     launcher:AddText("Grouping Reimagined")
     launcher:AddSimpleButton("Open the board", function() Window.Open() end)
+    UiLog.Write("launcher mounted")
+end
+
+function Window.MountLauncher(layer)
+    UiLog.Safely(mountLauncher, layer)
 end
 
 function Window.Shutdown()

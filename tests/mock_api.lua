@@ -1,5 +1,5 @@
 -- Fake game API globals: ui, id, config, Event, log.
-local Mock = { subscribers = {} }
+local Mock = { subscribers = {}, db = {} }
 
 local function selfNamed()
     return setmetatable({}, { __index = function(_, key) return key end })
@@ -28,6 +28,11 @@ function Mock.install()
         return events[name]
     end })
     log = function() end
+    Mock.db = {}
+    PersistentDB = {}
+    function PersistentDB:Set(key, value) Mock.db[key] = value return true end
+    function PersistentDB:Get(key) return Mock.db[key] end
+    function PersistentDB:Delete(key) Mock.db[key] = nil return true end
     return Mock
 end
 
