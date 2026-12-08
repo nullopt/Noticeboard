@@ -78,6 +78,15 @@ local function messageRows(party)
     return rows
 end
 
+local function addMessages(root, party)
+    root:AddTitle("Messages")
+    table_(root, {
+        { key = "time", label = "Time", width = 70, stretch = false },
+        { key = "from", label = "From", width = 120, stretch = false },
+        { key = "message", label = "Message", width = 300 },
+    }, messageRows(party), { height = HEADER_HEIGHT + ROW_HEIGHT * 5, emptyText = "No messages yet." })
+end
+
 local function addSteps(column)
     column:AddTitle("What to do now")
     local steps = Session.Steps()
@@ -115,12 +124,7 @@ local function buildMember(root, party)
     }, partyRows(party))
     addSteps(row:AddContainer({ width = 260 }))
 
-    root:AddTitle("Messages")
-    table_(root, {
-        { key = "time", label = "Time", width = 70, stretch = false },
-        { key = "from", label = "From", width = 120, stretch = false },
-        { key = "message", label = "Message", width = 300 },
-    }, messageRows(party), { height = HEADER_HEIGHT + ROW_HEIGHT * 5 })
+    addMessages(root, party)
     root:AddTitle("Say something")
     presetButtons(root, false, true)
     root:AddTitle("Host only")
@@ -207,6 +211,8 @@ local function buildHost(root, notice)
     local applicant = findApplicant(applicants)
     if applicant then addApplicantCard(right, notice, applicant) end
 
+    local party = Session.Party()
+    if party then addMessages(root, party) end
     root:AddTitle("Host only")
     presetButtons(root, true, true, notice.world)
 end

@@ -36,4 +36,10 @@ function T.decline_all()
 end
 function T.take_it_down() local page = host(build()); Fake.click(page, "Take it down"); assert(Fake.has(page, "You are not in a group.")) end
 function T.host_can_send_host_messages() local page = host(build()); Fake.click(page, "Starting now") end
+function T.host_sees_the_messages_they_send()
+    local page = host(build()); Fake.click(page, "Starting now")
+    local log
+    for _, t in ipairs(Fake.find(page, "Table")) do if t.options.columns[1].key == "time" then log = t end end
+    assert(log and #log.options.rows == 1 and log.options.rows[1].message == "Starting now")
+end
 return T
