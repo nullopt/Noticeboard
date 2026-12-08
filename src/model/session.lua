@@ -87,6 +87,9 @@ function Session.MyNotice()
     return Session.FindNotice("mine")
 end
 
+local join   -- seats me for an accepted application; defined below, with the party helpers
+
+-- Being accepted is joining: an application accepted at once seats me straight away, if I am in no group.
 function Session.Apply(noticeId, role)
     for _, app in ipairs(state.applications) do
         if app.noticeId == noticeId then return app end
@@ -100,6 +103,7 @@ function Session.Apply(noticeId, role)
     local app = { id = "a" .. state.nextId, noticeId = noticeId, role = role, status = status }
     state.nextId = state.nextId + 1
     state.applications[#state.applications + 1] = app
+    if status == "accepted" and state.role == "none" then join(app) end
     changed()
     if status == "accepted" then alert("accepted", { notice = notice, role = role }) end
     return app
@@ -135,15 +139,22 @@ local function loadPartyLog(notice)
     end
 end
 
-function Session.OpenParty(appId)
-    local i = indexOf(state.applications, appId)
-    local app = i and state.applications[i]
-    if not app or app.status ~= "accepted" or state.role ~= "none" then return false end
+join = function(app)
     local notice = Session.FindNotice(app.noticeId)
     if not notice or not seat(notice, app.role, state.me.name) then return false end
     state.role, state.partyId = "member", notice.id
     loadPartyLog(notice)
     withdrawLiveExcept(app.id)
+    return true
+end
+
+-- Joins the party of an accepted application. True when I am in it afterwards, including when I already was.
+function Session.OpenParty(appId)
+    local i = indexOf(state.applications, appId)
+    local app = i and state.applications[i]
+    if not app or app.status ~= "accepted" then return false end
+    if state.role == "member" and state.partyId == app.noticeId then return true end
+    if state.role ~= "none" or not join(app) then return false end
     changed()
     return true
 end

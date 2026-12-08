@@ -49,4 +49,13 @@ function T.edit_needs_a_notice() local S = fresh(); S.Edit({ world = 68 }); asse
 function T.pin_reports_whether_it_pinned()
     local S = fresh(); assert(S.Pin(S.FindNotice("n1")) == true and S.Pin(S.FindNotice("n2")) == false)
 end
+-- Being accepted is joining: no extra step before the board and the party show it.
+function T.auto_accept_joins_at_once()
+    local S = fresh(); S.Apply("n1", "DPS")
+    assert(S.Role() == "member" and S.Party().members[4].me and require("model/notice").Filled(S.FindNotice("n1")) == 4)
+end
+function T.open_party_on_the_party_i_am_in_is_fine() local S = fresh(); local a = S.Apply("n1", "DPS"); assert(S.OpenParty(a.id) == true) end
+function T.accepted_while_hosting_does_not_join()
+    local S = fresh(); S.Pin(S.FindNotice("n4")); S.Apply("n1", "DPS"); assert(S.Role() == "host")
+end
 return T
