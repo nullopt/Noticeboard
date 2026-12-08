@@ -313,11 +313,26 @@ local function addPreview(column)
     column:AddText({ text = "Your notice comes down by itself when the group is full or you log out.", colour = Theme.MUTED })
 end
 
+local save
+
+-- Cancel and Pin sit under the form, right-aligned. They are not dialog actions: PrettyUI pins those to the
+-- bottom of the content, and its relayout measures them by where they already sit, so each rebuild of the
+-- form pushed them further down.
+local function addActions(host)
+    local row = host:AddContainer({ direction = "row" })
+    row:AddContainer({ grow = 1 })
+    row:AddFancyButton("Cancel", function() UiLog.Safely(PostView.Close) end)
+    row:AddFancyButton(open.editing and "Save changes" or "Pin it to the board", function() UiLog.Safely(save) end,
+        { variant = "positive" })
+end
+
 local function build()
     if open.form then open.form:Destroy() end
-    open.form = open.window:AddContainer({ direction = "row" })
-    addForm(open.form:AddContainer({ width = PostView.FORM_WIDTH }))
-    addPreview(open.form:AddContainer({ width = 230, grow = 1 }))
+    open.form = open.window:AddContainer({})
+    local columns = open.form:AddContainer({ direction = "row" })
+    addForm(columns:AddContainer({ width = PostView.FORM_WIDTH }))
+    addPreview(columns:AddContainer({ width = 230, grow = 1 }))
+    addActions(open.form)
 end
 
 -- The form is rebuilt on the next game tick, never inside a pick: PrettyUI's combo box still uses itself
@@ -352,9 +367,9 @@ local function finish()
     return true
 end
 
-local function save()
+save = function()
     if open.editing then Session.Edit(draft) else Session.Pin(draft) end
-    return finish()
+    PostView.Close()
 end
 
 -- notice: my notice to edit, or nil to post a new one.
@@ -375,10 +390,6 @@ function PostView.Open(parent, notice)
         height = 640,
         modal = true,
         onDismiss = finish,
-        actions = {
-            { label = "Cancel", onClick = finish },
-            { label = notice and "Save changes" or "Pin it to the board", variant = "positive", onClick = save },
-        },
         content = function(window)
             open.window = window
             build()

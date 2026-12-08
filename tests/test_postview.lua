@@ -9,6 +9,19 @@ function T.world_list_has_every_world() local dlg = open(); local found = false
     for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if #c.options.entries == 137 then found = true end end; assert(found)
 end
 function T.pin() local dlg = open(); Fake.click(dlg, "Pin it to the board"); assert(Session.Role() == "host" and Session.MyNotice().boss == "amascut" and dlg.destroyed) end
+-- The buttons are drawn in the form, not as dialog actions: PrettyUI pins dialog actions to the bottom of
+-- the content and its relayout measures them by where they already sit, so every rebuild pushed them lower.
+function T.buttons_are_in_the_form_not_dialog_actions()
+    local dlg = open(); assert(#dlg.actions == 0, "dialog actions drift down on each rebuild")
+    local labels = {}
+    for _, b in ipairs(Fake.find(dlg, "FancyButton")) do labels[#labels + 1] = b.content end
+    assert(table.concat(labels, "|") == "Cancel|Pin it to the board", table.concat(labels, "|"))
+end
+function T.buttons_survive_a_rebuild()
+    local dlg = open(); PostView.Set("mode", "Hard"); Mock.fire("Logic", {})
+    assert(#Fake.find(dlg, "FancyButton") == 2)
+    Fake.click(dlg, "Cancel"); assert(dlg.destroyed)
+end
 function T.cancel_changes_nothing() local dlg = open(); Fake.click(dlg, "Cancel"); assert(Session.Role() == "none" and dlg.destroyed) end
 function T.changing_boss_resets_roles_and_requirements()
     open(); PostView.Set("boss", "croesus"); local d = PostView.Draft()
