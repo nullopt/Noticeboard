@@ -25,4 +25,36 @@ function T.edit_keeps_members()
     local dlg = PostView.Open({}, Session.MyNotice()); PostView.Set("world", 68); Fake.click(dlg, "Save changes")
     assert(Session.MyNotice().world == 68 and require("model/notice").Filled(Session.MyNotice()) == 2)
 end
+-- One screen, like the mockup: a label column with related controls side by side.
+local function rowsWith(dlg, kind, count)
+    local found = {}
+    for _, c in ipairs(Fake.find(dlg, "Container")) do
+        if c.options.direction == "row" then
+            local n = 0
+            for _, child in ipairs(c.children) do if child.kind == kind then n = n + 1 end end
+            if n == count then found[#found + 1] = c end
+        end
+    end
+    return found
+end
+function T.boss_and_mode_share_a_row()
+    local row = rowsWith(open(), "ComboBox", 2)[1]; assert(row and row.children[1].content == "Boss", "Boss row")
+end
+function T.size_and_world_share_a_row()
+    local dlg = open(); local ok = false
+    for _, row in ipairs(rowsWith(dlg, "ComboBox", 2)) do if row.children[1].content == "Group size" then ok = true end end
+    assert(ok, "Group size and World on one row")
+end
+function T.roles_fit_in_rows_of_three() local dlg = open(); assert(#rowsWith(dlg, "ComboBox", 3) >= 1 and #rowsWith(dlg, "ComboBox", 4) == 0) end
+local DEFAULT_WIDTH = { ComboBox = 240, Container = 0, SimpleButton = 60 }
+function T.form_rows_fit_the_form()
+    local dlg = open(); local limit = require("view/post").FORM_WIDTH
+    for _, c in ipairs(Fake.find(dlg, "Container")) do
+        if c.options.direction == "row" and c.options.width == nil and c.parent and c.parent.options.width == limit then
+            local total = 8 * (#c.children - 1)
+            for _, child in ipairs(c.children) do total = total + (child.options.width or DEFAULT_WIDTH[child.kind] or 0) end
+            assert(total <= limit, "a form row needs " .. total .. " of " .. limit)
+        end
+    end
+end
 return T

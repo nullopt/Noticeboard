@@ -15,7 +15,7 @@ local PostView = {}
 
 local MAX_REQUIREMENTS = 8
 local DAY = 1440
-local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
+local ROW_HEIGHT, HEADER_HEIGHT = 26, 26
 local WEEKDAYS = { "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed" }
 
 local open      -- { dialog, window, form, editing }
@@ -175,8 +175,19 @@ function PostView.RemoveRequirement(index)
     if redraw then redraw() end
 end
 
-local function labelled(host, label)
-    host:AddText({ text = label, colour = Theme.MUTED, marginTop = 8 })
+-- Layout, after the mockup: a label column on the left with related controls side by side, the preview on
+-- the right, all on one screen. Combo widths leave room for their longest starting label.
+PostView.FORM_WIDTH = 540
+local LABEL_WIDTH = 100
+local ROLES_PER_ROW = 3
+local REQUIREMENT_ROWS = 3   -- rows shown before the table scrolls
+
+-- A row of the form: the label, then the controls added by fill(row).
+local function line(form, label, fill)
+    local row = form:AddContainer({ direction = "row" })
+    row:AddText({ text = label, width = LABEL_WIDTH, maxLines = 1 })
+    fill(row)
+    return row
 end
 
 local function itemsOf(list, nameKey)
@@ -185,27 +196,43 @@ local function itemsOf(list, nameKey)
     return out
 end
 
-local function strings(list)
+local function strings(list, suffix)
     local out = {}
-    for i, s in ipairs(list) do out[i] = { label = s, value = s } end
+    for i, s in ipairs(list) do out[i] = { label = s .. (suffix or ""), value = s } end
     return out
 end
 
 local function addStarts(form)
-    labelled(form, "Starts")
-    Combo.Add(form, {
-        { label = "Now", value = "now" }, { label = "In 15 minutes", value = "15" },
-        { label = "In 30 minutes", value = "30" }, { label = "Set a time", value = "set" },
-    }, start.mode, function(v) PostView.Set("start", v) end)
-    if start.mode ~= "set" then return end
-    local now, days = Session.Now(), {}
-    for d = 0, 7 do
-        local label = d == 0 and "Today" or d == 1 and "Tomorrow" or WEEKDAYS[(math.floor(now / DAY) + d) % 7 + 1]
-        days[#days + 1] = { label = label, value = d }
+    line(form, "Starts", function(row)
+        Combo.Add(row, {
+            { label = "Now", value = "now" }, { label = "In 15 minutes", value = "15" },
+            { label = "In 30 minutes", value = "30" }, { label = "Set a time", value = "set" },
+        }, start.mode, function(v) PostView.Set("start", v) end, { width = 150 })
+        if start.mode ~= "set" then return end
+        local now, days = Session.Now(), {}
+        for d = 0, 7 do
+            local label = d == 0 and "Today" or d == 1 and "Tomorrow" or WEEKDAYS[(math.floor(now / DAY) + d) % 7 + 1]
+            days[#days + 1] = { label = label, value = d }
+        end
+        Combo.Add(row, days, start.day, function(v) start.day = v; applyStart(); redraw() end, { width = 120 })
+        Combo.Add(row, range(0, 47, 1, function(slot) return Format.Clock(slot * 30) end), start.slot,
+            function(v) start.slot = v; applyStart(); redraw() end, { width = 90 })
+    end)
+end
+
+local function addRoles(form, b)
+    local roles = {}
+    for _, role in ipairs(b.roles) do roles[#roles + 1] = role end
+    roles[#roles + 1] = Bosses.ANY_ROLE
+    local row
+    for i, seat in ipairs(draft.seats) do
+        if (i - 1) % ROLES_PER_ROW == 0 then
+            row = form:AddContainer({ direction = "row" })
+            row:AddText({ text = i == 1 and "Roles" or "", width = LABEL_WIDTH, maxLines = 1 })
+        end
+        Combo.Add(row, strings(roles, i == 1 and " (me)" or nil), seat.role, function(v) PostView.Set("role", v, i) end,
+            { width = i == 1 and 150 or 130 })
     end
-    Combo.Add(form, days, start.day, function(v) start.day = v; applyStart(); redraw() end)
-    Combo.Add(form, range(0, 47, 1, function(slot) return Format.Clock(slot * 30) end), start.slot,
-        function(v) start.slot = v; applyStart(); redraw() end)
 end
 
 local function requirementRows()
@@ -219,8 +246,8 @@ local function requirementRows()
 end
 
 local function renderRemove(cell, row, width, height)
-    return prettyui.SimpleButton.new(cell, "Remove", function() UiLog.Safely(PostView.RemoveRequirement, row.index) end,
-        { x = 6, y = 4, width = width - 12, height = height - 8 })
+    return prettyui.SimpleButton.new(cell, "remove", function() UiLog.Safely(PostView.RemoveRequirement, row.index) end,
+        { x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
 local function pendingRequirement()
@@ -232,56 +259,52 @@ local function pendingRequirement()
 end
 
 local function addRequirements(form)
-    labelled(form, "Requirements")
-    local rows = requirementRows()
+    form:AddTitle("Requirements")
     form:AddTable({
         fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
-        height = HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows), emptyText = "No requirements", rows = rows,
+        height = HEADER_HEIGHT + ROW_HEIGHT * REQUIREMENT_ROWS, emptyText = "No requirements", rows = requirementRows(),
         columns = {
-            { key = "kind", label = "Type", width = 110 },
-            { key = "what", label = "What", width = 100 },
-            { key = "amount", label = "At least", width = 150 },
-            { label = "", width = 90, stretch = false, render = renderRemove },
+            { key = "kind", label = "Type", width = 130 },
+            { key = "what", label = "What", width = 120 },
+            { key = "amount", label = "At least", width = 170 },
+            { label = "", width = 80, stretch = false, render = renderRemove },
         },
     })
-    Combo.Add(form, TYPES, pending.type, function(v) resetPending(v); redraw() end)
-    Combo.Add(form, whatItems(pending.type), pending.what, function(v) pending.what = v end,
-        { disabled = pending.type ~= "level" and pending.type ~= "gear" })
-    Combo.Add(form, valueItems(pending.type), pending.value, function(v) pending.value = v end)
-    form:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
-        { disabled = #draft.requirements >= MAX_REQUIREMENTS })
+    local row = form:AddContainer({ direction = "row" })
+    Combo.Add(row, TYPES, pending.type, function(v) resetPending(v); redraw() end, { width = 190 })
+    Combo.Add(row, whatItems(pending.type), pending.what, function(v) pending.what = v end,
+        { width = 140, disabled = pending.type ~= "level" and pending.type ~= "gear" })
+    Combo.Add(row, valueItems(pending.type), pending.value, function(v) pending.value = v end, { width = 130 })
+    row:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
+        { width = 50, disabled = #draft.requirements >= MAX_REQUIREMENTS })
+    form:AddCheckboxButton({ { text = "Accept anyone who meets all of them", value = "auto", selected = draft.autoAccept } }, {
+        onChange = function(_, values) PostView.Set("autoAccept", #values > 0) end,
+    })
 end
 
 local function addForm(form)
     local b = boss()
-    labelled(form, "Boss")
-    Combo.Add(form, itemsOf(Bosses.list), draft.boss, function(v) PostView.Set("boss", v) end)
-    labelled(form, "Mode")
-    Combo.Add(form, strings(b.modes), draft.mode, function(v) PostView.Set("mode", v) end)
-    labelled(form, "Purpose")
-    Combo.Add(form, itemsOf(Choices.PURPOSES), draft.purpose, function(v) PostView.Set("purpose", v) end)
-    labelled(form, "Group size")
-    Combo.Add(form, range(minimumSize(), b.maxSize, 1), #draft.seats, function(v) PostView.Set("size", v) end)
-    labelled(form, "World")
-    local worlds = {}
-    for i, e in ipairs(Worlds.Entries()) do worlds[i] = { label = e.label, value = e.id } end
-    Combo.Add(form, worlds, draft.world, function(v) PostView.Set("world", v) end)
-    labelled(form, "Roles")
-    for i, seat in ipairs(draft.seats) do
-        local roles = {}
-        for _, role in ipairs(b.roles) do roles[#roles + 1] = role end
-        roles[#roles + 1] = Bosses.ANY_ROLE
-        local items = {}
-        for j, role in ipairs(roles) do items[j] = { label = i == 1 and role .. " (me)" or role, value = role } end
-        Combo.Add(form, items, seat.role, function(v) PostView.Set("role", v, i) end)
-    end
+    form:AddTitle("The group")
+    line(form, "Boss", function(row)
+        Combo.Add(row, itemsOf(Bosses.list), draft.boss, function(v) PostView.Set("boss", v) end, { width = 200 })
+        Combo.Add(row, strings(b.modes, " mode"), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
+    end)
+    line(form, "Purpose", function(row)
+        Combo.Add(row, itemsOf(Choices.PURPOSES), draft.purpose, function(v) PostView.Set("purpose", v) end, { width = 200 })
+    end)
+    line(form, "Group size", function(row)
+        Combo.Add(row, range(minimumSize(), b.maxSize, 1), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
+        row:AddText({ text = "World", width = 50, maxLines = 1 })
+        local worlds = {}
+        for i, e in ipairs(Worlds.Entries()) do worlds[i] = { label = e.label, value = e.id } end
+        Combo.Add(row, worlds, draft.world, function(v) PostView.Set("world", v) end, { width = 270 })
+    end)
+    addRoles(form, b)
     addStarts(form)
-    labelled(form, "Loot")
-    Combo.Add(form, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end)
+    line(form, "Loot", function(row)
+        Combo.Add(row, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end, { width = 150 })
+    end)
     addRequirements(form)
-    form:AddCheckboxButton({ { text = "Accept anyone who meets all of them", value = "auto", selected = draft.autoAccept } }, {
-        onChange = function(_, values) PostView.Set("autoAccept", #values > 0) end,
-    })
 end
 
 local function addPreview(column)
@@ -293,8 +316,8 @@ end
 local function build()
     if open.form then open.form:Destroy() end
     open.form = open.window:AddContainer({ direction = "row" })
-    addForm(open.form:AddContainer({ width = 300, grow = 1 }))
-    addPreview(open.form:AddContainer({ width = 230 }))
+    addForm(open.form:AddContainer({ width = PostView.FORM_WIDTH }))
+    addPreview(open.form:AddContainer({ width = 230, grow = 1 }))
 end
 
 redraw = function()
@@ -324,8 +347,8 @@ function PostView.Open(parent, notice)
     open = { editing = notice ~= nil }
     open.dialog = prettyui.Dialog.new(parent, {
         title = notice and "Edit your notice" or "Post a notice",
-        width = 780,
-        height = 540,
+        width = 860,
+        height = 640,
         modal = true,
         actions = {
             { label = "Cancel" },
