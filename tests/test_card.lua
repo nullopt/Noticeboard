@@ -86,13 +86,13 @@ end
 function T.every_boss_has_a_face()
     for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number", b.id) end
 end
--- A body model framed on the head (for bosses whose NPCs have no chat head): Nakatra for Sanctum of Rebirth.
-function T.sanctum_shows_nakatra_s_body_framed_on_her_head()
-    local B = require("data/bosses"); local sanctum = B.Get("sanctum")
+-- Sanctum of Rebirth: no NPC of it has a chat head (Beta), so it shows Roar of Awakening, Nakatra's wand.
+function T.sanctum_shows_roar_of_awakening()
     local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
-    local face = Fake.find(h, "Model")[1]
-    assert(face.modelType == ui.ModelType.NPC_MODEL and face.modelId == sanctum.body)
-    assert(face.worldOffset and face.worldOffset.y == sanctum.bodyOffset and face.viewDistance == sanctum.headDistance)
+    assert(#Fake.find(h, "Model") == 0 and Fake.find(h, "Sprite")[1].object == 57162)
+end
+function T.solak_and_vorago_have_their_own_heads()
+    local B = require("data/bosses"); assert(B.Get("solak").head == 25511 and B.Get("vorago").head == 23864)
 end
 function T.trophy_when_no_head()
     local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil

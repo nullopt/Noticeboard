@@ -44,22 +44,15 @@ local headsLogged = {}   -- boss id -> true once its head's settings are in the 
 local function logHead(boss, face)
     if headsLogged[boss.id] then return end
     headsLogged[boss.id] = true
-    UiLog.Write(string.format("head %s npc %s: type %s, view %s, model %sx%s", boss.id, tostring(boss.body or boss.head),
+    UiLog.Write(string.format("head %s npc %s: type %s, view %s, model %sx%s", boss.id, tostring(boss.head),
         tostring(face.modelType), tostring(face.viewDistance), tostring(face.modelWidth), tostring(face.modelHeight)))
 end
 
 local function icon(header, boss, muted)
-    if not boss or not (boss.body or boss.head or boss.icon) then return end
+    if not boss or not (boss.head or boss.icon) then return end
     local box = header:AddContainer({ width = ICON_SIZE, height = ICON_SIZE })
     local face
-    if boss.body then
-        -- The whole NPC, with the camera raised to its head: for bosses whose NPCs have no chat head.
-        face = prettyui.NewComponent(ui.Model, box.content)
-        face:SetModel(ui.ModelType.NPC_MODEL, boss.body)
-        face.viewDistance = boss.headDistance or Theme.HEAD_VIEW_DISTANCE
-        face.worldOffset = Vector3.new(0, boss.bodyOffset or 0, 0)
-        logHead(boss, face)
-    elseif boss.head then
+    if boss.head then
         face = prettyui.NewComponent(ui.Model, box.content)
         face:SetModel(ui.ModelType.NPC_HEAD, boss.head)
         face.viewDistance = boss.headDistance or Theme.HEAD_VIEW_DISTANCE
