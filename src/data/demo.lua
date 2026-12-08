@@ -1,0 +1,65 @@
+-- Demo state: the board, the player and the groups shown before there is a server.
+-- Only model/session reads this file.
+local Demo = {}
+
+Demo.now = 29938826   -- Thursday 20:26 game time
+
+-- Abyssal whip, dragon scimitar, dragonfire shield, Bandos chestplate, dragon platelegs, dragon boots,
+-- shark, rocktail, overload (4), prayer restore (4), prayer renewal (4), blood rune.
+local ITEMS = { 4151, 4587, 11283, 11724, 4087, 41212, 385, 15272, 15332, 2434, 21630, 565 }
+
+Demo.me = {
+    name = "You",
+    levels = { Necromancy = 99, Prayer = 99, Defence = 99, Magic = 99, Ranged = 99 },
+    kills = { amascut = 61, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
+    times = { amascut = 292 },
+    points = 1840,
+    gear = { Weapon = 95, Armour = 92, Shield = 90 },
+    items = ITEMS,
+}
+
+local function level(skill, min) return { type = "level", skill = skill, min = min } end
+local function kills(min) return { type = "kills", min = min } end
+local function points(min) return { type = "points", min = min } end
+local function gear(slot, tier) return { type = "gear", slot = slot, tier = tier } end
+
+-- seats: { "Role", "Member" } or { "Role" } for an open seat.
+local function notice(n)
+    local seats = {}
+    for i, s in ipairs(n.seats) do seats[i] = { role = s[1], member = s[2] } end
+    return {
+        id = n.id, boss = n.boss, mode = "Normal", purpose = n.purpose, host = n.host, seats = seats,
+        world = n.world, startAt = n.startAt, loot = "split", requirements = n.requirements,
+        autoAccept = n.autoAccept or false, postedAt = Demo.now - n.age,
+    }
+end
+
+Demo.notices = {
+    notice({ id = "n1", boss = "amascut", purpose = "experienced", host = "Harrow", world = 84, age = 2, autoAccept = true,
+        seats = { { "Base tank", "Harrow" }, { "DPS", "Tindra" }, { "DPS", "Mossgiant" }, { "DPS" }, { "Any role" } },
+        requirements = { level("Necromancy", 99), kills(25), gear("Weapon", 95) } }),
+    notice({ id = "n2", boss = "vorago", purpose = "learner", host = "Pellam", world = 52, age = 4,
+        seats = { { "Base tank" }, { "Bomb tank", "Pellam" }, { "DPS", "Orrin" }, { "DPS", "Wickett" }, { "DPS" }, { "DPS" }, { "DPS" } },
+        requirements = { level("Magic", 90), gear("Weapon", 90) } }),
+    notice({ id = "n3", boss = "solak", purpose = "experienced", host = "Olaf B", world = 84, age = 6, startAt = 29938830,
+        seats = { { "Base tank", "Olaf B" }, { "DPS", "Ferrin" }, { "DPS", "Juno" }, { "DPS" }, { "DPS" } },
+        requirements = { level("Prayer", 95), kills(50), gear("Armour", 92) } }),
+    notice({ id = "n4", boss = "zamorak", purpose = "learner", host = "Marrow", world = 68, age = 9,
+        seats = { { "Base tank", "Marrow" }, { "Witcher", "Tansy" }, { "Any role" }, { "Any role" }, { "Any role" } },
+        requirements = {} }),
+    notice({ id = "n5", boss = "aod", purpose = "speed", host = "Vex", world = 52, age = 11,
+        seats = { { "Base tank" }, { "Hammer", "Vex" }, { "Umbra", "Corbin" }, { "Glacies", "Ashby" }, { "Cruor", "Lune" },
+                  { "Fumus", "Rook" }, { "DPS" } },
+        requirements = { level("Necromancy", 99), kills(200), points(3000), gear("Weapon", 100) } }),
+    notice({ id = "n6", boss = "vorago", purpose = "achievements", host = "Brindle", world = 47, age = 14, startAt = 29941620,
+        seats = { { "Base tank", "Brindle" }, { "Bomb tank", "Stagshead" }, { "DPS" }, { "DPS" }, { "DPS" } },
+        requirements = { level("Necromancy", 99), kills(100), points(2000), gear("Weapon", 95) } }),
+    notice({ id = "n7", boss = "croesus", purpose = "hunt", host = "Dunmore", world = 58, age = 20,
+        seats = { { "Hunter", "Dunmore" }, { "Woodcutting", "Ilsa" }, { "Mining", "Bracken" }, { "Any role" } },
+        requirements = { kills(20) } }),
+    notice({ id = "n8", boss = "sanctum", purpose = "experienced", host = "Calder", world = 84, age = 26,
+        seats = { { "DPS", "Calder" }, { "DPS", "Wren" }, { "DPS" }, { "DPS" } },
+        requirements = { level("Necromancy", 95), kills(10) } }),
+}
+
+return Demo
