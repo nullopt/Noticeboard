@@ -3,6 +3,7 @@ local Session = require("model/session")
 local Format = require("model/format")
 local Notice = require("model/notice")
 local Check = require("model/check")
+local Loadout = require("model/loadout")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Presets = require("data/presets")
@@ -178,8 +179,7 @@ local function addApplicantCard(column, notice, applicant)
     end
     column:AddText({ text = "Checked by their plugin.", colour = Theme.MUTED })
     column:AddTitle("Wearing and carrying")
-    local objects = {}
-    for i, objectId in ipairs(values.items or {}) do objects[i] = config.Obj.FromID(objectId) end
+    local objects = values.loadout and Loadout.PackObjects(values.loadout) or {}
     column:AddItemGrid(objects, { columns = 9, rows = 2, tooltip = true })
 end
 

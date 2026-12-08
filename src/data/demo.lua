@@ -4,9 +4,17 @@ local Demo = {}
 
 Demo.now = 29938826   -- Thursday 20:26 game time
 
--- Abyssal whip, dragon scimitar, dragonfire shield, Bandos chestplate, dragon platelegs, dragon boots,
--- shark, rocktail, overload (4), prayer restore (4), prayer renewal (4), blood rune.
-local ITEMS = { 4151, 4587, 11283, 11724, 4087, 41212, 385, 15272, 15332, 2434, 21630, 565 }
+-- A snapshot of gear when applying (model/loadout shape). Worn: abyssal whip, dragonfire shield, Bandos
+-- chestplate, dragon platelegs, dragon boots. Pack: dragon scimitar, overloads, prayer restores, prayer
+-- renewals, rocktails, sharks, blood runes; the rest empty.
+local function loadout()
+    local function item(id, count) return { id = id, count = count or 1 } end
+    local pack = { item(4587), item(15332), item(15332), item(2434), item(2434), item(21630), item(565, 219),
+                   item(15272), item(15272), item(15272), item(15272), item(385), item(385), item(385) }
+    for i = #pack + 1, 28 do pack[i] = false end
+    return { at = Demo.now - 2, pack = pack,
+             worn = { weapon = item(4151), offhand = item(11283), body = item(11724), legs = item(4087), feet = item(41212) } }
+end
 
 Demo.me = {
     name = "You",
@@ -15,7 +23,7 @@ Demo.me = {
     times = { amascut = 292 },
     points = 1840,
     gear = { Weapon = 95, Armour = 92, Shield = 90 },
-    items = ITEMS,
+    loadout = loadout(),
 }
 
 local function level(skill, min) return { type = "level", skill = skill, min = min } end
@@ -68,21 +76,22 @@ Demo.applications = {
 }
 
 -- Players who apply to my notice once I pin one.
-local function applicant(id, name, role, amascutKills)
+-- shares: false for an applicant who turned gear sharing off.
+local function applicant(id, name, role, amascutKills, shares)
     local levels, kills = {}, {}
     for _, skill in ipairs(require("data/choices").SKILLS) do levels[skill] = 99 end
     for _, boss in ipairs(require("data/bosses").list) do kills[boss.id] = 61 end
     kills.amascut = amascutKills
     return { id = id, role = role, values = {
         name = name, levels = levels, kills = kills, times = { amascut = 292 }, points = 1840,
-        gear = { Weapon = 95, Armour = 92, Shield = 90 }, items = ITEMS,
+        gear = { Weapon = 95, Armour = 92, Shield = 90 }, loadout = shares ~= false and loadout() or nil,
     } }
 end
 
 Demo.applicants = {
     applicant("p1", "Mossgiant", "DPS", 61),
     applicant("p2", "Quillon", "DPS", 4),
-    applicant("p3", "Sedge", "Any role", 61),
+    applicant("p3", "Sedge", "Any role", 61, false),
 }
 
 -- The party I join when I open the n1 party. Message times are minutes relative to Demo.now.
