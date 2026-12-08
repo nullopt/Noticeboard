@@ -28,12 +28,18 @@ function T.backpack_is_four_by_seven_with_counts()
 end
 function T.worn_has_twelve_slots_in_the_body_layout()
     local w = open(1).window; assert(#Fake.find(w, "ItemSlot") == 12 and slotAt(w, 1, 1) == nil, "no aura slot")
-    local weapon, legs, body = slotAt(w, 3, 1), slotAt(w, 4, 2), slotAt(w, 3, 2)
-    assert(weapon and weapon.args[1].id == 4151 and legs and legs.args[1].id == 4087 and body and body.args[1].id == 11724)
-    local head = slotAt(w, 1, 2); assert(head and head.args[1] == nil, "an empty slot is still drawn")
+    -- the owner's own preset, as logged on Beta
+    local weapon, legs, body, head, pocket = slotAt(w, 3, 1), slotAt(w, 4, 2), slotAt(w, 3, 2), slotAt(w, 1, 2), slotAt(w, 1, 3)
+    assert(weapon.args[1].id == 57164 and legs.args[1].id == 56136 and body.args[1].id == 56118 and head.args[1].id == 1048
+        and pocket.args[1].id == 52494)
+end
+function T.an_empty_worn_slot_is_still_drawn_without_a_tooltip()
+    host(); local a = Session.Applicants()[1]; a.values.loadout.worn.head = nil
+    local w = GearView.Open({}, Session.MyNotice(), a).window
+    assert(#Fake.find(w, "ItemSlot") == 12 and slotAt(w, 1, 2).args[1] == nil and slotAt(w, 1, 2).options.tooltip == nil)
 end
 function T.worn_slot_tooltip_is_the_item_name()
-    local w = open(1).window; assert(slotAt(w, 3, 1).options.tooltip == "obj 4151" and slotAt(w, 1, 2).options.tooltip == nil)
+    assert(slotAt(open(1).window, 3, 1).options.tooltip == "obj 57164")
 end
 function T.required_slot_is_outlined()
     local rects = Fake.find(open(1).window, "Rectangle"); assert(#rects == 1 and rects[1].rgba == Theme.OUTLINE and rects[1].fill == true)

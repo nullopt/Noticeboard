@@ -4,16 +4,19 @@ local Demo = {}
 
 Demo.now = 29938826   -- Thursday 20:26 game time
 
--- A snapshot of gear when applying (model/loadout shape). Worn: abyssal whip, dragonfire shield, Bandos
--- chestplate, dragon platelegs, dragon boots. Pack: dragon scimitar, overloads, prayer restores, prayer
--- renewals, rocktails, sharks, blood runes; the rest empty.
+-- A snapshot of gear when applying (model/loadout shape). Worn: the owner's own preset, as logged on Beta
+-- (2026-12-08): white partyhat, flawless cape, ornate hydrix amulet, augmented T95 wand and orb, Vorkath T92
+-- body, legs, gloves and boots, Rex king's archer ring, black Pernix quiver, a book in the pocket.
+-- Pack: dragon scimitar, overloads, prayer restores, prayer renewals, rocktails, sharks, blood runes.
 local function loadout()
     local function item(id, count) return { id = id, count = count or 1 } end
     local pack = { item(4587), item(15332), item(15332), item(2434), item(2434), item(21630), item(565, 219),
                    item(15272), item(15272), item(15272), item(15272), item(385), item(385), item(385) }
     for i = #pack + 1, 28 do pack[i] = false end
     return { at = Demo.now - 2, pack = pack,
-             worn = { weapon = item(4151), offhand = item(11283), body = item(11724), legs = item(4087), feet = item(41212) } }
+             worn = { head = item(1048), cape = item(52504), neck = item(51073), weapon = item(57164), body = item(56118),
+                      offhand = item(57160), legs = item(56136), hands = item(56126), feet = item(56122), ring = item(51468),
+                      ammo = item(52586), pocket = item(52494) } }
 end
 
 Demo.me = {
