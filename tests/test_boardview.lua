@@ -79,4 +79,9 @@ function T.changing_boss_clears_the_role()
     Fake.choose(page, 1, "solak"); assert(#Fake.find(page, "Panel") == 1 and roleBox(page).options.selectedID == 1)
     Fake.choose(page, 1, "any"); assert(roleBox(page).disabled and #Fake.find(page, "Panel") == 8)
 end
+function T.empty_message_goes_without_a_trace()
+    local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed")
+    Fake.choose(page, 2, "any")
+    assert(#Fake.find(page, "Panel") == 1 and not Fake.has(page, "No notices match these filters."))
+end
 return T

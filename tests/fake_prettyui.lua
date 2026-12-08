@@ -87,8 +87,15 @@ local function markDestroyed(node)
     for _, child in ipairs(node.children) do markDestroyed(child) end
 end
 
+-- AddText and AddTitle return native text. PrettyUI removes only Lua components from the flow layout when
+-- they are destroyed (core/layout.lua Layout.manage), so destroying added text leaves its space behind.
+local NATIVE = { Text = true, Title = true }
+
 function methods.Destroy(self)
     if self.destroyed then return end
+    if NATIVE[self.kind] and self.parent and not self.parent.destroyed then
+        error("fake prettyui: destroying added " .. self.kind .. " leaves a gap in the layout; put it in a container", 2)
+    end
     markDestroyed(self)
     local parent = self.parent
     if not parent then return end

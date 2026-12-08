@@ -86,7 +86,7 @@ function BoardView.Build(page, actions)
     BoardView.Refresh()
 end
 
--- Diagnostic: where the filters, the grid and its first row sit after a refresh, as the client lays them out.
+-- Logged after each refresh: where the filters, the grid and its first row sit after a refresh, as the client lays them out.
 local function geometry(component)
     local root = component and component.root
     if not root then return "?" end
@@ -94,11 +94,8 @@ local function geometry(component)
 end
 
 local function logLayout(count)
-    local entries = built.grid._managedFlowEntries
-    local pageEntries = built.page and built.page._managedFlowEntries
-    UiLog.Write(string.format("board refresh: %d notices, filters %s, grid %s, row1 %s, grid entries %s, page entries %s",
-        count, geometry(built.filterRow), geometry(built.grid), geometry(built.rows[1]),
-        tostring(entries and #entries), tostring(pageEntries and #pageEntries)))
+    UiLog.Write(string.format("board refresh: %d notices, filters %s, grid %s, row1 %s",
+        count, geometry(built.filterRow), geometry(built.grid), geometry(built.rows[1])))
 end
 
 local function clearGrid()
@@ -112,7 +109,10 @@ function BoardView.Refresh()
     local me, now = Session.Me(), Session.Now()
     local notices = Board.Sort(Board.Filter(Session.Notices(), filters, me), me)
     if #notices == 0 then
-        built.rows[1] = built.grid:AddText("No notices match these filters.")
+        -- In a container: destroying added text directly would leave its space in the layout.
+        local empty = built.grid:AddContainer({})
+        empty:AddText("No notices match these filters.")
+        built.rows[1] = empty
     end
     for i = 1, #notices, CARDS_PER_ROW do
         local row = built.grid:AddContainer({ direction = "row" })
