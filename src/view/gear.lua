@@ -18,11 +18,14 @@ local REQUIREMENTS_PER_ROW = 4
 local open   -- { dialog, applicantId }
 
 -- Item icons are 36 x 32 in the game (seen on Beta), but PrettyUI's ItemSlot draws them in a 32 x 32
--- square, squashing them. Redraw the icon at its own shape, centred in the 40-unit slot.
+-- square, squashing them. Redraw the icon at its own shape. The art sits about a unit up and left inside
+-- its 36 x 32 box (measured on a Beta screenshot: average gaps 5.7 left / 8.2 right, 4.5 top / 6.0 bottom),
+-- so the box goes one unit right and down of the slot's centre for the art to look centred.
 local ICON_WIDTH, ICON_HEIGHT = 36, 32
+local ICON_NUDGE = 1
 local function unsquash(slot)
     if not slot or not slot.item then return end
-    slot.item:SetPos((SLOT - ICON_WIDTH) / 2, (SLOT - ICON_HEIGHT) / 2)
+    slot.item:SetPos((SLOT - ICON_WIDTH) / 2 + ICON_NUDGE, (SLOT - ICON_HEIGHT) / 2 + ICON_NUDGE)
     slot.item:SetSize(ICON_WIDTH, ICON_HEIGHT)
 end
 
