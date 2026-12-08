@@ -11,6 +11,20 @@ function T.apply_without_sharing_sends_no_gear()
     Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", {}, 19)
     local S = fresh(); S.Settings().shareGear = false; S.Apply("n2", "DPS"); assert(S.Me().loadout == nil)
 end
+-- The snapshot is optional: a game call that fails must not stop the application.
+function T.apply_works_when_reading_gear_fails()
+    Mock.setInv("INV", {}, 28); Mock.setInv("WORN", {}, 19)
+    Mock.invs.INV.GetSlot = function() error("slot read failed") end
+    local S = fresh(); local ok, app = pcall(S.Apply, "n2", "DPS"); Mock.invs = {}
+    assert(ok and app.status == "waiting" and S.Me().loadout == nil, tostring(app))
+    assert(tostring(Mock.db.ui_report):find("slot read failed", 1, true))
+end
+-- Accept says whether the applicant got a seat.
+function T.accept_reports_whether_they_were_seated()
+    local S = fresh(); S.Pin(S.FindNotice("n1")); assert(S.Accept(S.Applicants()[1].id) == true)
+    for _, seat in ipairs(S.MyNotice().seats) do seat.member = seat.member or "Filler" end
+    assert(S.Accept(S.Applicants()[1].id) == false and #S.Applicants() == 2)
+end
 function T.apply_works_when_inventories_are_missing()
     Mock.invs = {}
     local S = fresh(); assert(S.Apply("n2", "DPS").status == "waiting" and S.Me().loadout == nil)

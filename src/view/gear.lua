@@ -5,6 +5,7 @@ local Check = require("model/check")
 local Format = require("model/format")
 local Loadout = require("model/loadout")
 local Theme = require("view/theme")
+local UiLog = require("view/uilog")
 
 local GearView = {}
 
@@ -12,6 +13,7 @@ GearView.SLOT_GAP = 6
 local SLOT = 40        -- PrettyUI's ItemSlot size
 local OUTLINE = 2      -- the outline's width; slots sit this far in from the worn box's edge
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
+local REQUIREMENTS_PER_ROW = 4
 
 local open   -- { dialog, applicantId }
 
@@ -19,17 +21,20 @@ local function cell(n)
     return OUTLINE + (n - 1) * (SLOT + GearView.SLOT_GAP)
 end
 
+-- The requirement results, four to a table so up to 8 (the most Post allows) fit the window's width.
 local function addRequirements(window, notice, values)
-    local summary = Check.All(notice, values)
-    if summary.total == 0 then return end
-    local columns, row = {}, {}
-    for i, result in ipairs(summary.results) do
-        local key = "r" .. i
-        columns[i] = { key = key, label = Check.Label(result.req), width = 120 }
-        row[key] = Check.HaveText(result)
+    local tables = {}
+    for i, result in ipairs(Check.All(notice, values).results) do
+        if (i - 1) % REQUIREMENTS_PER_ROW == 0 then tables[#tables + 1] = { columns = {}, row = {} } end
+        local t, key = tables[#tables], "r" .. i
+        t.columns[#t.columns + 1] = { key = key, label = Check.Label(result.req), width = 120 }
+        t.row[key] = Check.HaveText(result)
     end
-    window:AddTable({ fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
-                      height = HEADER_HEIGHT + ROW_HEIGHT, columns = columns, rows = { row } })
+    -- PrettyUI reads a table's columns when it is built, so each is complete before it is added.
+    for _, t in ipairs(tables) do
+        window:AddTable({ fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
+                          height = HEADER_HEIGHT + ROW_HEIGHT, columns = t.columns, rows = { t.row } })
+    end
 end
 
 -- A filled rectangle behind the slot, showing past its edge: the slot a requirement is about.
@@ -80,11 +85,15 @@ function GearView.Showing()
 end
 
 -- Forgets the dialog before the session changes, so the refresh that follows does not close it again;
--- the dialog closes itself when the action returns true.
+-- the dialog closes itself when the action returns true. An Accept that finds no seat changes nothing,
+-- so the window stays. A failing action is logged, and the window closes.
 local function decide(fn, applicantId)
+    local keep = open
     open = nil
-    fn(applicantId)
-    return true
+    local done = true
+    UiLog.Safely(function() done = fn(applicantId) ~= false end)
+    if not done then open = keep end
+    return done
 end
 
 function GearView.Open(parent, notice, applicant)
@@ -95,7 +104,7 @@ function GearView.Open(parent, notice, applicant)
         categoryID = "auto",
         title = values.name .. Theme.SEP .. applicant.role,
         width = 560,
-        height = 560,
+        height = 620,   -- room for a second row of requirements without a scrollbar
         modal = true,
         actions = {
             { label = "Decline", onClick = function() return decide(Session.Decline, applicant.id) end },

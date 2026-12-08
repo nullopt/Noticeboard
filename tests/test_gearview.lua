@@ -1,6 +1,7 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, GearView, Theme, Loadout = require("model/session"), require("view/gear"), require("view/theme"), require("model/loadout")
+local Check = require("model/check")
 local T = {}
 -- My notice is a copy of n1 (it needs a Tier 95 weapon); the applicants are the demo ones.
 local function host(noticeId) Session.Reset(); Session.Pin(Session.FindNotice(noticeId or "n1")) end
@@ -56,6 +57,26 @@ function T.accept_seats_them_and_closes()
 end
 function T.decline_removes_them_and_closes()
     local d = open(2); Fake.click(d, "Decline"); assert(d.destroyed and GearView.Showing() == nil and #Session.Applicants() == 2)
+end
+-- With no seat for them, Accept does nothing, so the window stays open for the host to decline instead.
+function T.accept_without_a_seat_keeps_the_window()
+    local d = open(1); for _, seat in ipairs(Session.MyNotice().seats) do seat.member = seat.member or "Filler" end
+    Fake.click(d, "Accept"); assert(not d.destroyed and GearView.Showing() == "p1" and #Session.Applicants() == 3)
+end
+-- A failing action is logged, not raised, and the window still closes.
+function T.a_failing_decline_is_logged()
+    local d = open(1); local decline = Session.Decline
+    Session.Decline = function() error("decline failed") end
+    local ok = pcall(Fake.click, d, "Decline"); Session.Decline = decline
+    assert(ok and d.destroyed and tostring(require("mock_api").db.ui_report):find("decline failed", 1, true))
+end
+-- Up to 8 requirements (the most Post allows) all show: four to a row, so none run off the window's edge.
+function T.eight_requirements_all_show()
+    host(); local notice = Session.MyNotice(); notice.requirements = {}
+    for i = 1, 8 do notice.requirements[i] = { type = "level", skill = "Magic", min = 90 + i } end
+    local tables = Fake.find(GearView.Open({}, notice, Session.Applicants()[1]).window, "Table")
+    assert(#tables == 2 and #tables[1].options.columns == 4 and #tables[2].options.columns == 4)
+    assert(tables[2].options.columns[4].label == Check.Label(notice.requirements[8]) and tables[2].options.rows[1].r8 ~= nil)
 end
 function T.showing_names_the_applicant() open(2); assert(GearView.Showing() == "p2"); GearView.Close(); assert(GearView.Showing() == nil) end
 function T.opening_another_closes_the_first()

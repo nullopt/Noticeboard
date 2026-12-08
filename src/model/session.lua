@@ -3,6 +3,7 @@
 local Demo = require("data/demo")
 local Check = require("model/check")
 local Loadout = require("model/loadout")
+local UiLog = require("view/uilog")
 local Presets = require("data/presets")
 local Bosses = require("data/bosses")
 
@@ -96,8 +97,13 @@ function Session.Apply(noticeId, role)
         if app.noticeId == noticeId then return app end
     end
     local notice = Session.FindNotice(noticeId)
-    -- The host sees my gear as it is now, if I share it.
-    state.me.loadout = state.settings.shareGear and Loadout.Capture(state.now) or nil
+    -- The host sees my gear as it is now, if I share it. The snapshot is optional: a failing game call is
+    -- logged and the application goes ahead without it.
+    state.me.loadout = nil
+    if state.settings.shareGear then
+        local ok, loadout = pcall(Loadout.Capture, state.now)
+        if ok then state.me.loadout = loadout else UiLog.Write("gear snapshot failed: " .. tostring(loadout)) end
+    end
     local status = "waiting"
     if notice and notice.autoAccept then
         local _, tone = Check.Verdict(Check.All(notice, state.me))
@@ -201,14 +207,16 @@ function Session.TakeDown()
     changed()
 end
 
+-- Returns whether the applicant got a seat: one for their role, else an open "Any role" seat.
 function Session.Accept(applicantId)
     local i = indexOf(state.applicants, applicantId)
     local notice = Session.MyNotice()
-    if not i or not notice then return end
+    if not i or not notice then return false end
     local applicant = state.applicants[i]
-    if not seat(notice, applicant.role, applicant.values.name) then return end
+    if not seat(notice, applicant.role, applicant.values.name) then return false end
     table.remove(state.applicants, i)
     changed()
+    return true
 end
 
 function Session.Decline(applicantId)
