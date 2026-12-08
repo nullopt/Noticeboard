@@ -1,5 +1,7 @@
 -- A player's gear at the moment they apply: the 28 backpack slots and the worn equipment by slot.
 -- Shape: { at = minutes, pack = { [1..28] = { id, count } or false }, worn = { <key> = { id, count } } }.
+local UiLog = require("view/uilog")
+
 local Loadout = {}
 
 Loadout.PACK_SLOTS = 28
@@ -23,6 +25,36 @@ function Loadout.Highlights(notice)
     for _, req in ipairs(notice.requirements or {}) do
         if req.type == "gear" and GEAR_SLOT[req.slot] then out[GEAR_SLOT[req.slot]] = true end
     end
+    return out
+end
+
+-- The WORN inventory's 1-based slot for each worn key: the game's wear positions plus one. Checked on Beta
+-- through the "worn slot" log lines Capture writes.
+Loadout.WORN_INDEX = { head = 1, cape = 2, neck = 3, weapon = 4, body = 5, offhand = 6, legs = 8, hands = 10, feet = 11,
+                       ring = 13, ammo = 14, aura = 15, pocket = 18 }
+
+local function readable(inv)
+    return inv ~= nil and inv.isValid ~= false
+end
+
+-- A slot's item, or nil when it is empty (the slot itself nil, no object, or a negative object id).
+local function itemAt(inv, index)
+    local slot = inv:GetSlot(index)
+    if not slot or not slot.obj or (slot.obj.id or -1) < 0 then return nil end
+    return { id = slot.obj.id, count = slot.count or 1 }
+end
+
+-- My gear right now, or nil when the game has not loaded my backpack or worn inventory.
+function Loadout.Capture(now)
+    local pack, worn = Inventory.Find(config.Inv.INV), Inventory.Find(config.Inv.WORN)
+    if not readable(pack) or not readable(worn) then return nil end
+    local out = { at = now, pack = {}, worn = {} }
+    for i = 1, Loadout.PACK_SLOTS do out.pack[i] = itemAt(pack, i) or false end
+    for i = 1, worn.slotCount or 0 do
+        local item = itemAt(worn, i)
+        if item then UiLog.Write("worn slot " .. i .. ": " .. item.id) end
+    end
+    for key, index in pairs(Loadout.WORN_INDEX) do out.worn[key] = itemAt(worn, index) end
     return out
 end
 

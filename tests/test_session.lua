@@ -1,6 +1,20 @@
+local Mock = require("mock_api").install()
 local Session = require("model/session")
 local T = {}
 local function fresh() Session.Reset(); return Session end
+-- Applying snapshots my backpack and worn gear, if I share gear.
+function T.apply_snapshots_my_gear_when_sharing()
+    Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", { [4] = { 4151, 1 } }, 19)
+    local S = fresh(); S.Apply("n2", "DPS"); assert(S.Me().loadout.pack[1].id == 385 and S.Me().loadout.worn.weapon.id == 4151)
+end
+function T.apply_without_sharing_sends_no_gear()
+    Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", {}, 19)
+    local S = fresh(); S.Settings().shareGear = false; S.Apply("n2", "DPS"); assert(S.Me().loadout == nil)
+end
+function T.apply_works_when_inventories_are_missing()
+    Mock.invs = {}
+    local S = fresh(); assert(S.Apply("n2", "DPS").status == "waiting" and S.Me().loadout == nil)
+end
 function T.starts_with_two_applications() local S = fresh(); assert(S.Role() == "none" and #S.Applications() == 2) end
 function T.apply_auto_accepts_when_qualified() local a = fresh().Apply("n1", "DPS"); assert(a.status == "accepted") end
 function T.apply_waits_otherwise() assert(fresh().Apply("n2", "DPS").status == "waiting") end

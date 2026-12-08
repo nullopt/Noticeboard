@@ -22,7 +22,10 @@ function Mock.install()
     ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" },
            ModelType = selfNamed() }
     id = { Component = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
-    config = { Obj = { FromID = function(n) return { id = n } end } }
+    config = { Obj = { FromID = function(n) return { id = n } end }, Inv = selfNamed() }
+    -- Inventories by config name ("INV", "WORN"); fill with Mock.setInv.
+    Mock.invs = {}
+    Inventory = { Find = function(cfg) return Mock.invs[cfg] end }
     local events = {}
     Event = setmetatable({}, { __index = function(_, name)
         events[name] = events[name] or eventFor(name)
@@ -36,6 +39,13 @@ function Mock.install()
     function PersistentDB:Get(key) return Mock.db[key] end
     function PersistentDB:Delete(key) Mock.db[key] = nil return true end
     return Mock
+end
+
+-- items: { [slot] = { objectId, count } }; other slots up to slotCount are empty (GetSlot returns nil).
+function Mock.setInv(name, items, slotCount)
+    local slots = {}
+    for i, it in pairs(items) do slots[i] = { obj = { id = it[1] }, count = it[2] } end
+    Mock.invs[name] = { isValid = true, slotCount = slotCount, GetSlot = function(_, i) return slots[i] end }
 end
 
 function Mock.fire(eventName, payload)

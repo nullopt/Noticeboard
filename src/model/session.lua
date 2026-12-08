@@ -2,6 +2,7 @@
 -- views read and change state only through here, never through data/demo.
 local Demo = require("data/demo")
 local Check = require("model/check")
+local Loadout = require("model/loadout")
 local Presets = require("data/presets")
 local Bosses = require("data/bosses")
 
@@ -95,6 +96,8 @@ function Session.Apply(noticeId, role)
         if app.noticeId == noticeId then return app end
     end
     local notice = Session.FindNotice(noticeId)
+    -- The host sees my gear as it is now, if I share it.
+    state.me.loadout = state.settings.shareGear and Loadout.Capture(state.now) or nil
     local status = "waiting"
     if notice and notice.autoAccept then
         local _, tone = Check.Verdict(Check.All(notice, state.me))

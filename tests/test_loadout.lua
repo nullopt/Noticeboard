@@ -27,4 +27,28 @@ function T.demo_applicants_share_except_sedge()
     assert(Demo.applicants[1].values.loadout.worn.weapon.id == 4151 and #Demo.applicants[1].values.loadout.pack == L.PACK_SLOTS)
     assert(Demo.applicants[3].values.loadout == nil and Demo.me.loadout ~= nil and Demo.me.items == nil)
 end
+-- Capture reads the game's backpack (INV) and worn (WORN) inventories into a snapshot.
+function T.capture_reads_pack_and_worn()
+    Mock.setInv("INV", { [1] = { 385, 1 }, [3] = { 565, 219 } }, 28)
+    Mock.setInv("WORN", { [4] = { 4151, 1 }, [15] = { 20000, 1 } }, 19)
+    local l = L.Capture(100)
+    assert(l.at == 100 and l.pack[1].id == 385 and l.pack[2] == false and l.pack[3].count == 219 and #l.pack == 28)
+    assert(l.worn.weapon.id == 4151 and l.worn.aura.id == 20000 and l.worn.head == nil)
+end
+function T.capture_without_inventories_is_nil()
+    Mock.invs = {}; assert(L.Capture(1) == nil)
+    Mock.setInv("INV", {}, 28); Mock.setInv("WORN", {}, 19); Mock.invs.WORN.isValid = false; assert(L.Capture(1) == nil)
+end
+-- An empty slot can come back as nil, with no object, or with a negative object id.
+function T.capture_treats_odd_empty_slots_as_empty()
+    Mock.setInv("INV", {}, 28); Mock.setInv("WORN", {}, 19)
+    local slots = { [1] = { count = 0 }, [2] = { obj = { id = -1 }, count = 0 } }
+    Mock.invs.INV.GetSlot = function(_, i) return slots[i] end
+    local l = L.Capture(1); assert(l.pack[1] == false and l.pack[2] == false and l.pack[3] == false)
+end
+-- Each worn slot found is logged, so the slot order can be checked on Beta.
+function T.capture_logs_each_worn_slot()
+    Mock.setInv("INV", {}, 28); Mock.setInv("WORN", { [4] = { 4151, 1 } }, 19); L.Capture(1)
+    assert(tostring(Mock.db.ui_report):find("worn slot 4: 4151", 1, true), tostring(Mock.db.ui_report))
+end
 return T
