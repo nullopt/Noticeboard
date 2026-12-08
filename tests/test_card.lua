@@ -43,4 +43,17 @@ function T.boss_name_is_gold_and_bold()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local name = Fake.find(h, "Text")[1]; assert(name.options.colour == Theme.GOLD and name.options.font == id.Font.MUSEO_SANS_15PT_BOLD)
 end
+-- Like the mockup: a thin line under the header and another above the verdict.
+function T.lines_under_the_header_and_above_the_verdict()
+    local h = host(); local panel = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local kinds = {}
+    for i, child in ipairs(panel.children) do
+        if #Fake.find(child, "Rectangle") == 1 then kinds[i] = "line"
+        elseif child.kind == "Text" then kinds[i] = child.content
+        else kinds[i] = child.children[1] and child.children[1].content or "?" end
+    end
+    local text = table.concat(kinds, "|")
+    assert(text == "Amascut|line|Experienced|Seats|Needs|World|Starts|line|You qualify", text)
+    for _, r in ipairs(Fake.find(panel, "Rectangle")) do assert(r.rgba == Theme.RULE and r.fill == true) end
+end
 return T

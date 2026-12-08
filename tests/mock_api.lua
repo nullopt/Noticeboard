@@ -19,7 +19,7 @@ end
 
 function Mock.install()
     Mock.subscribers = {}
-    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed() }
+    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" } }
     id = { Component = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
     config = { Obj = { FromID = function(n) return { id = n } end } }
     local events = {}

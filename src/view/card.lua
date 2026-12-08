@@ -19,6 +19,17 @@ local function row(panel)
     return panel:AddContainer({ direction = "row", gap = 4, marginBottom = ROW_GAP })
 end
 
+-- A thin line across the card, as in the mockup. PrettyUI's Divider is a 60-unit sprite, so this is a
+-- 1-unit native rectangle (made through NewComponent, like PrettyUI's own list borders) in its own container.
+local function rule(panel)
+    local box = panel:AddContainer({ height = 1, marginBottom = 4 })
+    local line = prettyui.NewComponent(ui.Rectangle, box.content)
+    line:SetSize(0, 1, 1.0, 0)
+    line.fill = true
+    line.rgba = Theme.RULE
+    line.clickthrough = true
+end
+
 local function fact(panel, label, value)
     local r = row(panel)
     r:AddText({ text = label, colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
@@ -36,6 +47,7 @@ function Card.Add(host, notice, values, now, onOpen, layout)
     local header = row(panel)
     header:AddText({ text = boss and boss.name or tostring(notice.boss), colour = Theme.GOLD, font = bold(), grow = 1, maxLines = 1 })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
+    rule(panel)
     panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = Theme.PURPOSE[notice.purpose], font = bold(),
                     maxLines = 1, marginBottom = ROW_GAP })
     fact(panel, "Seats", Notice.SeatsText(notice))
@@ -43,6 +55,7 @@ function Card.Add(host, notice, values, now, onOpen, layout)
     fact(panel, "World", Worlds.ShortLabel(notice.world))
     fact(panel, "Starts", Format.Start(notice.startAt, now))
 
+    rule(panel)
     local footer = row(panel)
     footer:AddText({ text = verdict, colour = Theme.TONE[tone], font = bold(), grow = 1, maxLines = 1 })
     if onOpen then

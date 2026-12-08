@@ -25,7 +25,7 @@ local function newNode(kind, parent, args)
     local node = { kind = kind, args = args, children = {}, parent = parent, destroyed = false }
     node.options = lastTable(args)
     if HOSTS[kind] then
-        node.content = {}
+        node.content = { _owner = node }   -- raw children made with NewComponent land under this node
         node.root = { width = 900, height = 560 }
     end
     if parent then parent.children[#parent.children + 1] = node end
@@ -194,7 +194,11 @@ function Fake.install()
             return node
         end },
         AchievementPopup = { show = function(options) return root("AchievementPopup", nil, { options }) end },
-        NewComponent = function(nativeType, parent, options) return root("Component", parent, { nativeType, options }) end,
+        NewComponent = function(nativeType, parent, options)
+            local kind = nativeType == ui.Rectangle and "Rectangle" or "Component"
+            if type(parent) == "table" and parent._owner then return newNode(kind, parent._owner, { nativeType, options }) end
+            return root(kind, parent, { nativeType, options })
+        end,
     }
     return Fake
 end
