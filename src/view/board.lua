@@ -74,8 +74,23 @@ function BoardView.Build(page, actions)
         built.grid:Destroy()
     end
     filters = {}
-    built = { actions = actions, filterRow = addFilters(page, actions), grid = page:AddContainer({}), rows = {} }
+    built = { page = page, actions = actions, filterRow = addFilters(page, actions), grid = page:AddContainer({}), rows = {} }
     BoardView.Refresh()
+end
+
+-- Diagnostic: where the filters, the grid and its first row sit after a refresh, as the client lays them out.
+local function geometry(component)
+    local root = component and component.root
+    if not root then return "?" end
+    return tostring(root.y) .. "+" .. tostring(root.height)
+end
+
+local function logLayout(count)
+    local entries = built.grid._managedFlowEntries
+    local pageEntries = built.page and built.page._managedFlowEntries
+    UiLog.Write(string.format("board refresh: %d notices, filters %s, grid %s, row1 %s, grid entries %s, page entries %s",
+        count, geometry(built.filterRow), geometry(built.grid), geometry(built.rows[1]),
+        tostring(entries and #entries), tostring(pageEntries and #pageEntries)))
 end
 
 local function clearGrid()
@@ -104,6 +119,7 @@ function BoardView.Refresh()
         end
     end
     built.grid:RefreshLayout()
+    logLayout(#notices)
 end
 
 return BoardView
