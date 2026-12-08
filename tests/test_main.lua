@@ -1,0 +1,21 @@
+local Fake = require("fake_prettyui").install()
+local Mock = require("mock_api").install()
+require("main")
+local Window = require("view/window")
+local T = {}
+function T.launcher_opens_the_window()
+    Mock.fire("ContentLayerReady", { component = { width = 229, height = 243 } })
+    Fake.click(Fake.roots[1], "Open the board")
+    local windows = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then windows = windows + 1 end end
+    assert(windows == 1)
+end
+function T.open_twice_makes_one_window()
+    Window.Open(); Window.Open()
+    local windows = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then windows = windows + 1 end end
+    assert(windows == 1)
+end
+function T.window_has_three_tabs() local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" then w = r end end; assert(#Fake.find(w, "Tabs")[1].args[1] == 3) end
+function T.shutdown_destroys_everything()
+    PluginShutdown(); for _, r in ipairs(Fake.roots) do assert(r.destroyed, r.kind) end
+end
+return T
