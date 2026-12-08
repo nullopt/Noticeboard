@@ -1,0 +1,31 @@
+-- Usage (from repo root): lua tests/run.lua
+-- src/ is the plugin root.
+package.path = "src/?.lua;tests/?.lua;./?.lua;" .. package.path
+
+local FILES = { "test_worlds" }
+local passed, failed = 0, 0
+
+for _, file in ipairs(FILES) do
+    local ok, suite = pcall(require, file)
+    if not ok then
+        failed = failed + 1
+        print("FAIL " .. file .. " (load): " .. tostring(suite))
+    else
+        local names = {}
+        for name in pairs(suite) do names[#names + 1] = name end
+        table.sort(names)
+        for _, name in ipairs(names) do
+            local ok2, err = pcall(suite[name])
+            if ok2 then
+                passed = passed + 1
+                print("PASS " .. file .. "." .. name)
+            else
+                failed = failed + 1
+                print("FAIL " .. file .. "." .. name .. ": " .. tostring(err))
+            end
+        end
+    end
+end
+
+print(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)
