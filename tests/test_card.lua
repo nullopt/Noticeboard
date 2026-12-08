@@ -78,7 +78,8 @@ function T.boss_head_before_the_name()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local icon = Fake.find(h, "Model")[1]
     assert(icon and icon.modelType == ui.ModelType.NPC_HEAD and icon.modelId == require("data/bosses").Get("amascut").head)
-    assert(type(Theme.HEAD_VIEW_DISTANCE) == "number" and icon.viewDistance == Theme.HEAD_VIEW_DISTANCE, "the head needs a camera distance to be visible")
+    local boss = require("data/bosses").Get("amascut")
+    assert(type(Theme.HEAD_VIEW_DISTANCE) == "number" and icon.viewDistance == (boss.headDistance or Theme.HEAD_VIEW_DISTANCE), "the head needs a camera distance to be visible")
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and header.children[2].content == "Amascut")
 end
 function T.every_boss_has_a_head_and_a_fallback()
