@@ -6,10 +6,10 @@ local Loadout = {}
 
 Loadout.PACK_SLOTS = 28
 
--- The game's equipment tab, row by row: aura, head, pocket / cape, neck, ammo / weapon, body, off-hand /
--- legs / hands, feet, ring.
+-- The game's equipment tab, row by row: head, pocket / cape, neck, ammo / weapon, body, off-hand /
+-- legs / hands, feet, ring. Auras are gone from the game, so the top-left place stays empty.
 Loadout.WORN_LAYOUT = {
-    { key = "aura", row = 1, col = 1 }, { key = "head", row = 1, col = 2 }, { key = "pocket", row = 1, col = 3 },
+    { key = "head", row = 1, col = 2 }, { key = "pocket", row = 1, col = 3 },
     { key = "cape", row = 2, col = 1 }, { key = "neck", row = 2, col = 2 }, { key = "ammo", row = 2, col = 3 },
     { key = "weapon", row = 3, col = 1 }, { key = "body", row = 3, col = 2 }, { key = "offhand", row = 3, col = 3 },
     { key = "legs", row = 4, col = 2 },
@@ -31,7 +31,7 @@ end
 -- The WORN inventory's 1-based slot for each worn key: the game's wear positions plus one. Checked on Beta
 -- through the "worn slot" log lines Capture writes.
 Loadout.WORN_INDEX = { head = 1, cape = 2, neck = 3, weapon = 4, body = 5, offhand = 6, legs = 8, hands = 10, feet = 11,
-                       ring = 13, ammo = 14, aura = 15, pocket = 18 }
+                       ring = 13, ammo = 14, pocket = 18 }
 
 local function readable(inv)
     return inv ~= nil and inv.isValid ~= false

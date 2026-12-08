@@ -2,13 +2,13 @@ require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local L = require("model/loadout")
 local T = {}
--- The worn layout of the game's equipment tab: aura, head, pocket / cape, neck, ammo / weapon, body, off-hand /
--- legs / hands, feet, ring.
+-- The worn layout of the game's equipment tab: head, pocket / cape, neck, ammo / weapon, body, off-hand /
+-- legs / hands, feet, ring. Auras are gone from the game, so there is no aura slot.
 function T.worn_layout_is_the_rs3_body()
-    assert(#L.WORN_LAYOUT == 13)
+    assert(#L.WORN_LAYOUT == 12)
     local at = {}
     for _, s in ipairs(L.WORN_LAYOUT) do at[s.key] = s.row .. "/" .. s.col end
-    assert(at.aura == "1/1" and at.head == "1/2" and at.pocket == "1/3" and at.cape == "2/1" and at.neck == "2/2"
+    assert(at.aura == nil and L.WORN_INDEX.aura == nil and at.head == "1/2" and at.pocket == "1/3" and at.cape == "2/1" and at.neck == "2/2"
         and at.ammo == "2/3" and at.weapon == "3/1" and at.body == "3/2" and at.offhand == "3/3" and at.legs == "4/2"
         and at.hands == "5/1" and at.feet == "5/2" and at.ring == "5/3")
 end
@@ -30,10 +30,11 @@ end
 -- Capture reads the game's backpack (INV) and worn (WORN) inventories into a snapshot.
 function T.capture_reads_pack_and_worn()
     Mock.setInv("INV", { [1] = { 385, 1 }, [3] = { 565, 219 } }, 28)
-    Mock.setInv("WORN", { [4] = { 4151, 1 }, [15] = { 20000, 1 } }, 19)
+    Mock.setInv("WORN", { [4] = { 4151, 1 }, [15] = { 20000, 1 }, [18] = { 30000, 1 } }, 19)
     local l = L.Capture(100)
     assert(l.at == 100 and l.pack[1].id == 385 and l.pack[2] == false and l.pack[3].count == 219 and #l.pack == 28)
-    assert(l.worn.weapon.id == 4151 and l.worn.aura.id == 20000 and l.worn.head == nil)
+    assert(l.worn.weapon.id == 4151 and l.worn.pocket.id == 30000 and l.worn.head == nil)
+    for _, item in pairs(l.worn) do assert(item.id ~= 20000, "the old aura position is not shown") end
 end
 function T.capture_without_inventories_is_nil()
     Mock.invs = {}; assert(L.Capture(1) == nil)
