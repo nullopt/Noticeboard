@@ -156,6 +156,17 @@ function Session.Pin(notice)
     changed()
 end
 
+-- Replaces my notice's fields with the draft's, keeping its id, host and posting time.
+function Session.Edit(draft)
+    local mine = Session.MyNotice()
+    if not mine then return end
+    local keep = { id = mine.id, host = mine.host, postedAt = mine.postedAt }
+    for k in pairs(mine) do mine[k] = nil end
+    for k, v in pairs(copy(draft)) do mine[k] = v end
+    for k, v in pairs(keep) do mine[k] = v end
+    changed()
+end
+
 function Session.TakeDown()
     if state.role ~= "host" then return end
     local i = indexOf(state.notices, "mine")

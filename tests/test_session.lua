@@ -39,4 +39,11 @@ function T.leave() local S = fresh(); S.OpenParty(S.Apply("n1", "DPS").id); S.Le
 function T.reset_does_not_leak_into_demo() local S = fresh(); S.Pin(S.FindNotice("n1")); S.Reset(); assert(#S.Notices() == 8 and require("data/demo").notices[1].seats[4].member == nil) end
 function T.on_change_fires_once_per_action() local S = fresh(); local n = 0; S.OnChange(function() n = n + 1 end); S.Apply("n2", "DPS"); assert(n == 1) end
 function T.preset_text() local P = require("data/presets"); assert(P.Text(P.Get("hop"), 84) == "Hop to world 84" and P.Text(P.Get("ready")) == "Ready") end
+function T.edit_replaces_my_notice_and_keeps_its_identity()
+    local S = fresh(); S.Pin(S.FindNotice("n1")); local n = 0; S.OnChange(function() n = n + 1 end)
+    local draft = require("model/session").MyNotice(); local copy = {}; for k, v in pairs(draft) do copy[k] = v end
+    copy.world, copy.id, copy.host = 68, "draft", "Someone"; S.Edit(copy)
+    assert(S.MyNotice().world == 68 and S.MyNotice().id == "mine" and S.MyNotice().host == "You" and n == 1)
+end
+function T.edit_needs_a_notice() local S = fresh(); S.Edit({ world = 68 }); assert(S.MyNotice() == nil) end
 return T

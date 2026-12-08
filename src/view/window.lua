@@ -6,6 +6,7 @@ local UiLog = require("view/uilog")
 local NoticeView = require("view/notice")
 local ApplicationsView = require("view/applications")
 local GroupView = require("view/group")
+local PostView = require("view/post")
 
 local Window = {}
 
@@ -30,6 +31,10 @@ function Window.Init()
     Session.OnChange(Window.Refresh)
 end
 
+local function openPost(notice)
+    UiLog.Safely(PostView.Open, Window.Parent(), notice)
+end
+
 local function build()
     local size = Theme.WINDOW
     window = prettyui.Window.new(Window.Parent(), {
@@ -45,10 +50,10 @@ local function build()
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function(notice) UiLog.Safely(NoticeView.Open, Window.Parent(), notice) end,
-        post = function() end,
+        post = function() openPost() end,
     })
     UiLog.Write("board built")
-    GroupView.Build(tabs:GetPage(2), { post = function() end })
+    GroupView.Build(tabs:GetPage(2), { post = function() openPost() end, edit = openPost })
     UiLog.Write("group built")
     -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
@@ -89,6 +94,7 @@ end
 
 function Window.Shutdown()
     NoticeView.Close()
+    PostView.Close()
     if window then window:Destroy() end
     if launcher then launcher:Destroy() end
     window, tabs, launcher = nil, nil, nil
