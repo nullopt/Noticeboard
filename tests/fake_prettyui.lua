@@ -110,6 +110,7 @@ for _, name in ipairs(NOOPS) do methods[name] = function() end end
 function methods.SetSize(self, ...) self.size = { ... } end
 function methods.SetPos(self, ...) self.pos = { ... } end
 function methods.SetAssociatedObject(self, objectId) self.object = objectId end
+function methods.SetModel(self, modelType, modelId) self.modelType, self.modelId = modelType, modelId end
 function methods.Close(self) self.hidden = true end
 function methods.SetTitle(self, title) self.title = title end
 function methods.SetHidden(self, hidden) self.hidden = hidden end
@@ -198,7 +199,7 @@ function Fake.install()
         end },
         AchievementPopup = { show = function(options) return root("AchievementPopup", nil, { options }) end },
         NewComponent = function(nativeType, parent, options)
-            local kind = nativeType == ui.Rectangle and "Rectangle" or nativeType == ui.Sprite and "Sprite" or "Component"
+            local kind = nativeType == ui.Rectangle and "Rectangle" or nativeType == ui.Sprite and "Sprite" or nativeType == ui.Model and "Model" or "Component"
             if type(parent) == "table" and parent._owner then return newNode(kind, parent._owner, { nativeType, options }) end
             return root(kind, parent, { nativeType, options })
         end,

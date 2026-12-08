@@ -73,16 +73,23 @@ function T.my_group_is_greyed_out()
     for _, t in ipairs(texts) do assert(t.options.colour == Theme.MUTED, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
 end
--- Each boss has an icon before its name: the boss's trophy item, drawn as a small item sprite.
-function T.boss_icon_before_the_name()
+-- Each boss has its chat head before its name, drawn as the NPC's head model.
+function T.boss_head_before_the_name()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
-    local icon = Fake.find(h, "Sprite")[1]
-    assert(icon and icon.object == require("data/bosses").Get("amascut").icon)
+    local icon = Fake.find(h, "Model")[1]
+    assert(icon and icon.modelType == ui.ModelType.NPC_HEAD and icon.modelId == require("data/bosses").Get("amascut").head)
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and header.children[2].content == "Amascut")
 end
-function T.every_boss_has_an_icon() for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number", b.id) end end
+function T.every_boss_has_a_head_and_a_fallback()
+    for _, b in ipairs(require("data/bosses").list) do assert(type(b.head) == "number" and type(b.icon) == "number", b.id) end
+end
+function T.trophy_when_no_head()
+    local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now); b.head = head
+    assert(#Fake.find(h, "Model") == 0 and Fake.find(h, "Sprite")[1].object == b.icon)
+end
 function T.unknown_boss_has_no_icon()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
-    assert(#Fake.find(h, "Sprite") == 0)
+    assert(#Fake.find(h, "Sprite") == 0 and #Fake.find(h, "Model") == 0)
 end
 return T

@@ -3,17 +3,19 @@ local Bosses = {}
 
 Bosses.ANY_ROLE = "Any role"
 
--- icon: the boss's house trophy item (Obj.csv CONSTRUCTION_HOUSE_FURNITURE_TROPHY_BOSS_*), the one set that
--- covers every boss here. Drawn as a small item sprite before the boss's name on a card.
+-- head: an NPC whose chat head shows the boss (NPC.csv), drawn before the boss's name on a card:
+--   AMASCUT_BOSS, QUEST_ENDGAME_VORAGO, NATURE_BOSS_SOLAK_FIGHT_END, EGWD_ZAMORAK_BOSS_START, NEX2,
+--   TRH182_CROESUS_CHARACTER, JMOD_NAKATRA (no Sanctum boss NPC is named; Nakatra is its final boss).
+-- icon: fallback when there is no head, the boss's house trophy item (Obj.csv ..._TROPHY_BOSS_*).
 Bosses.list = {
-    { id = "amascut", name = "Amascut", icon = 63084, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "DPS" } },
-    { id = "vorago", name = "Vorago", icon = 63101, modes = { "Normal", "Hard" }, maxSize = 7, roles = { "Base tank", "Bomb tank", "DPS" } },
-    { id = "solak", name = "Solak", icon = 63095, modes = { "Normal" }, maxSize = 7, roles = { "Base tank", "DPS" } },
-    { id = "zamorak", name = "Zamorak", icon = 63081, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "Witcher", "DPS" } },
-    { id = "aod", name = "Angel of Death", icon = 63088, modes = { "Normal" }, maxSize = 7,
+    { id = "amascut", name = "Amascut", head = 18879, icon = 63084, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "DPS" } },
+    { id = "vorago", name = "Vorago", head = 23864, icon = 63101, modes = { "Normal", "Hard" }, maxSize = 7, roles = { "Base tank", "Bomb tank", "DPS" } },
+    { id = "solak", name = "Solak", head = 25511, icon = 63095, modes = { "Normal" }, maxSize = 7, roles = { "Base tank", "DPS" } },
+    { id = "zamorak", name = "Zamorak", head = 23164, icon = 63081, modes = { "Normal" }, maxSize = 5, roles = { "Base tank", "Witcher", "DPS" } },
+    { id = "aod", name = "Angel of Death", head = 24004, icon = 63088, modes = { "Normal" }, maxSize = 7,
       roles = { "Base tank", "Hammer", "Umbra", "Glacies", "Cruor", "Fumus", "DPS" } },
-    { id = "croesus", name = "Croesus", icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
-    { id = "sanctum", name = "Sanctum of Rebirth", icon = 63791, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
+    { id = "croesus", name = "Croesus", head = 24727, icon = 63047, modes = { "Normal" }, maxSize = 4, roles = { "Hunter", "Woodcutting", "Mining", "Fishing" } },
+    { id = "sanctum", name = "Sanctum of Rebirth", head = 31111, icon = 63791, modes = { "Normal", "Hard" }, maxSize = 4, roles = { "DPS" } },
 }
 
 local byId = {}
