@@ -13,4 +13,11 @@ function T.post_opens_a_new_notice_or_edits_mine_or_shows_my_party()
     assert(Fake.find(w, "Tabs")[1]:GetActiveIndex() == 2)
     Window.Shutdown()
 end
+function T.title_bar_names_my_group()
+    Session.Reset(); Window.Open(); local w
+    for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    Session.Pin(Session.FindNotice("n1")); Window.Refresh(); assert(w.title == "Noticeboard - Amascut - Experienced - World 84", w.title)
+    Session.TakeDown(); Window.Refresh(); assert(w.title == "Noticeboard", w.title)
+    Window.Shutdown()
+end
 return T

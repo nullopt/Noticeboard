@@ -19,7 +19,15 @@ function Window.Parent()
     return ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
 end
 
+-- The title bar carries my group's name, like the mockups, so the page itself needs no heading row.
+local function refreshTitle()
+    if not window then return end
+    local group = GroupView.Title()
+    window:SetTitle(group and ("Noticeboard" .. Theme.SEP .. group) or "Noticeboard")
+end
+
 function Window.Refresh()
+    UiLog.Safely(refreshTitle)
     UiLog.Safely(BoardView.Refresh)
     UiLog.Safely(ApplicationsView.Refresh)
     UiLog.Safely(GroupView.Refresh)
