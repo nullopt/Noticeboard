@@ -1,6 +1,6 @@
 ![Noticeboard: post your boss group, requirements checked for you](listing/banner.png)
 
-# Noticeboard
+# Noticeboard - Grouping Reimagined
 
 A RuneScape 3 plugin for forming boss groups. A host pins a notice with the requirements they want,
 other players see at a glance whether they qualify, and a party forms.
