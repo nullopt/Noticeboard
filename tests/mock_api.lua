@@ -29,6 +29,7 @@ function Mock.install()
         return events[name]
     end })
     log = function() end
+    Vector3 = { new = function(x, y, z) return { x = x, y = y, z = z } end }
     Mock.db = {}
     PersistentDB = {}
     function PersistentDB:Set(key, value) Mock.db[key] = value return true end

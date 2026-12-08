@@ -82,10 +82,17 @@ function T.boss_head_before_the_name()
     assert(type(Theme.HEAD_VIEW_DISTANCE) == "number" and icon.viewDistance == (boss.headDistance or Theme.HEAD_VIEW_DISTANCE), "the head needs a camera distance to be visible")
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and Fake.find(header.children[2], "Text")[1].content == "Amascut")
 end
-function T.every_boss_has_a_head_and_a_fallback()
-    -- Sanctum of Rebirth tries its pet's head (its Nakatra NPCs had none); its fallback is Nakatra's trophy.
-    for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number" and type(b.head) == "number", b.id) end
-    assert(require("data/bosses").Get("sanctum").icon == 63793)
+-- Every boss has a face: a chat head, a framed body, or at least its trophy icon.
+function T.every_boss_has_a_face()
+    for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number", b.id) end
+end
+-- A body model framed on the head (for bosses whose NPCs have no chat head): Nakatra for Sanctum of Rebirth.
+function T.sanctum_shows_nakatra_s_body_framed_on_her_head()
+    local B = require("data/bosses"); local sanctum = B.Get("sanctum")
+    local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
+    local face = Fake.find(h, "Model")[1]
+    assert(face.modelType == ui.ModelType.NPC_MODEL and face.modelId == sanctum.body)
+    assert(face.worldOffset and face.worldOffset.y == sanctum.bodyOffset and face.viewDistance == sanctum.headDistance)
 end
 function T.trophy_when_no_head()
     local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil
