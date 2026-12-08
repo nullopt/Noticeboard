@@ -55,7 +55,6 @@ local function icon(header, boss, muted)
         face = prettyui.NewComponent(ui.Model, box.content)
         face:SetModel(ui.ModelType.NPC_HEAD, boss.head)
         face.viewDistance = boss.headDistance or Theme.HEAD_VIEW_DISTANCE
-        if boss.headAnim ~= false then face.animID = boss.headAnim or Theme.HEAD_ANIM end
         logHead(boss, face)
     else
         face = prettyui.NewComponent(ui.Sprite, box.content)
