@@ -26,7 +26,8 @@ local function items(first, list)
 end
 
 local function roleEntries()
-    local list, seen = { { label = Bosses.ANY_ROLE, value = Bosses.ANY_ROLE } }, { [Bosses.ANY_ROLE] = true }
+    -- "Any role" is the first entry of the box itself (no filter), so it is not listed again here.
+    local list, seen = {}, { [Bosses.ANY_ROLE] = true }
     for _, boss in ipairs(Bosses.list) do
         for _, role in ipairs(boss.roles) do
             if not seen[role] then

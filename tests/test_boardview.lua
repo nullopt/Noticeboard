@@ -44,4 +44,13 @@ end
 function T.cards_share_a_row_equally()
     for _, p in ipairs(Fake.find(build(), "Panel")) do assert(p.options.grow == 1, "card panels grow") end
 end
+-- The native combo box sorts by label; entries with an `order` keep it (17-field-controls-api.md).
+function T.all_and_any_stay_first()
+    local firsts = {}
+    for i, c in ipairs(Fake.find(build(), "ComboBox")) do
+        for j, e in ipairs(c.options.entries) do assert(e.order == j, "combo " .. i .. " entry " .. j .. " has no order") end
+        firsts[i] = c.options.entries[1].label
+    end
+    assert(table.concat(firsts, ",") == "All bosses,Any purpose,Any role,Any region", table.concat(firsts, ","))
+end
 return T
