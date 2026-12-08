@@ -15,6 +15,10 @@ function T.open_twice_makes_one_window()
     assert(windows == 1)
 end
 function T.window_has_three_tabs() local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" then w = r end end; assert(#Fake.find(w, "Tabs")[1].args[1] == 3) end
+function T.open_applications_tab()
+    Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    local page = Fake.find(w, "Tabs")[1]:GetPage(3); assert(#Fake.find(page, "Table") == 1)
+end
 -- Runs after open_twice_makes_one_window (tests run in name order) and before shutdown.
 function T.open_view_dialog()
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end

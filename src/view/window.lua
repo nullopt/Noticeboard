@@ -4,6 +4,7 @@ local Theme = require("view/theme")
 local BoardView = require("view/board")
 local UiLog = require("view/uilog")
 local NoticeView = require("view/notice")
+local ApplicationsView = require("view/applications")
 
 local Window = {}
 
@@ -18,6 +19,7 @@ end
 
 function Window.Refresh()
     UiLog.Safely(BoardView.Refresh)
+    UiLog.Safely(ApplicationsView.Refresh)
 end
 
 function Window.Init()
@@ -45,7 +47,9 @@ local function build()
     })
     UiLog.Write("board built")
     tabs:GetPage(2):AddText("Your group will show here.")
-    tabs:GetPage(3):AddText("Your applications will show here.")
+    -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
+    ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
+    UiLog.Write("applications built")
 end
 
 -- A build that fails is logged and torn down, so the next Open tries again.
