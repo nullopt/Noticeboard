@@ -1,5 +1,5 @@
 local Fake = require("fake_prettyui").install()
-require("mock_api").install()
+local Mock = require("mock_api").install()
 local Session, PostView = require("model/session"), require("view/post")
 local function open() Session.Reset(); return PostView.Open({}) end
 local T = {}
@@ -56,5 +56,20 @@ function T.form_rows_fit_the_form()
             assert(total <= limit, "a form row needs " .. total .. " of " .. limit)
         end
     end
+end
+-- Picking redraws the form on the next game tick, never inside the pick itself.
+function T.picking_a_boss_redraws_on_the_next_tick()
+    local dlg = open(); Fake.choose(dlg, 1, "croesus")
+    assert(PostView.Draft().boss == "croesus")
+    Mock.fire("Logic", {})
+    local found = false
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do
+        for _, e in ipairs(c.options.entries) do if e.label == "Hunter (me)" then found = true end end
+    end
+    assert(found, "roles redrawn for Croesus")
+end
+function T.closing_cancels_a_pending_redraw()
+    local dlg = open(); Fake.choose(dlg, 1, "croesus"); Fake.click(dlg, "Pin it to the board")
+    local before = #dlg.window.children; Mock.fire("Logic", {}); assert(#dlg.window.children == before and dlg.destroyed)
 end
 return T

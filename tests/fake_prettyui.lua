@@ -265,6 +265,9 @@ function Fake.choose(node, index, id)
     if not entry then error("fake prettyui: no entry " .. tostring(id), 2) end
     combo.options.selectedID = entry.id
     if combo.options.onChange then combo.options.onChange(combo, entry.id, entry.label) end
+    -- PrettyUI's ordered combo box closes its dropdown after onChange returns (ordered_combo_box.lua), so a
+    -- box destroyed by its own onChange raises on the client.
+    if combo.destroyed then error("fake prettyui: combo box " .. index .. " was destroyed by its own onChange", 2) end
 end
 
 return Fake

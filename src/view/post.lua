@@ -320,18 +320,41 @@ local function build()
     addPreview(open.form:AddContainer({ width = 230, grow = 1 }))
 end
 
+-- The form is rebuilt on the next game tick, never inside a pick: PrettyUI's combo box still uses itself
+-- after its onChange returns (it closes its dropdown), so destroying it there raises in the client.
+local REDRAW_KEY = "noticeboard-post-redraw"
+local redrawPending = false
+
+local function cancelRedraw()
+    if redrawPending then Event.Logic.Unsubscribe(REDRAW_KEY) end
+    redrawPending = false
+end
+
 redraw = function()
-    if open then UiLog.Safely(build) end
+    if not open or redrawPending then return end
+    redrawPending = true
+    Event.Logic.Subscribe(REDRAW_KEY, function()
+        cancelRedraw()
+        if open then UiLog.Safely(build) end
+    end)
 end
 
 function PostView.Close()
+    cancelRedraw()
     if open then open.dialog:Destroy() end
     open = nil
 end
 
+-- The dialog is closing: forget it, so a pending redraw has nothing to rebuild.
+local function finish()
+    cancelRedraw()
+    open = nil
+    return true
+end
+
 local function save()
     if open.editing then Session.Edit(draft) else Session.Pin(draft) end
-    return true
+    return finish()
 end
 
 -- notice: my notice to edit, or nil to post a new one.
@@ -350,8 +373,9 @@ function PostView.Open(parent, notice)
         width = 860,
         height = 640,
         modal = true,
+        onDismiss = finish,
         actions = {
-            { label = "Cancel" },
+            { label = "Cancel", onClick = finish },
             { label = notice and "Save changes" or "Pin it to the board", variant = "positive", onClick = save },
         },
         content = function(window)
