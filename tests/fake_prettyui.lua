@@ -142,7 +142,13 @@ function methods.SetValue(self, value) self.value = value end
 function methods.GetValue(self) return self.value end
 function methods.SetText(self, text) self.content = text end
 
+-- Every root needs categoryID = "auto": separately constructed roots do not inherit it (05-component-ids.md).
+local AUTO_ROOTS = { Window = true, SimpleView = true, Panel = true, Dialog = true, Confirm = true }
+
 local function root(kind, parent, args)
+    if AUTO_ROOTS[kind] and lastTable(args).categoryID ~= "auto" then
+        error("fake prettyui: " .. kind .. " root needs categoryID = \"auto\"", 3)
+    end
     local node = newNode(kind, nil, args)
     node.parentComponent = parent
     Fake.roots[#Fake.roots + 1] = node

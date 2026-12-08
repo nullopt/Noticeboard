@@ -369,6 +369,7 @@ function PostView.Open(parent, notice)
     resetPending("level")
     open = { editing = notice ~= nil }
     open.dialog = prettyui.Dialog.new(parent, {
+        categoryID = "auto",
         title = notice and "Edit your notice" or "Post a notice",
         width = 860,
         height = 640,

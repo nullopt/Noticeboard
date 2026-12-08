@@ -54,6 +54,7 @@ local function addSharing(page)
     page:AddDivider()
     page:AddSimpleButton("Delete everything stored about me", function()
         prettyui.Confirm.new(layer, {
+            categoryID = "auto",
             title = "Delete everything?",
             body = "This clears your applications, your notice, your group and these settings.",
             cancelLabel = "Cancel",

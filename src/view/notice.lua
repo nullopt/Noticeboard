@@ -105,6 +105,7 @@ function NoticeView.Open(parent, notice)
     end
 
     open = prettyui.Dialog.new(parent, {
+        categoryID = "auto",
         title = bossName(notice) .. Theme.SEP .. Choices.PurposeName(notice.purpose),
         width = 520,
         height = 460,
