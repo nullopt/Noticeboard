@@ -47,9 +47,9 @@ function T.capture_treats_odd_empty_slots_as_empty()
     Mock.invs.INV.GetSlot = function(_, i) return slots[i] end
     local l = L.Capture(1); assert(l.pack[1] == false and l.pack[2] == false and l.pack[3] == false)
 end
--- Each worn slot found is logged, so the slot order can be checked on Beta.
-function T.capture_logs_each_worn_slot()
-    Mock.setInv("INV", {}, 28); Mock.setInv("WORN", { [4] = { 4151, 1 } }, 19); L.Capture(1)
-    assert(tostring(Mock.db.ui_report):find("worn slot 4: 4151", 1, true), tostring(Mock.db.ui_report))
+-- The slot order was checked on Beta (2026-12-08), so capture no longer logs each worn slot.
+function T.capture_does_not_log_worn_slots()
+    Mock.db = {}; Mock.setInv("INV", {}, 28); Mock.setInv("WORN", { [4] = { 4151, 1 } }, 19); L.Capture(1)
+    assert(not tostring(Mock.db.ui_report):find("worn slot", 1, true), tostring(Mock.db.ui_report))
 end
 return T
