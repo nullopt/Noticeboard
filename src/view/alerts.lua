@@ -38,7 +38,7 @@ function Alerts.Show(kind, data)
     local settings = Session.Settings()
     if not settings.alerts then return end
     local title, text = Alerts.Text(kind, data)
-    local popup = prettyui.AchievementPopup.show({ title = title, text = text, sound = settings.alertSound })
+    local popup = prettyui.AchievementPopup.show({ categoryID = "auto", title = title, text = text, sound = settings.alertSound })
     if popup then shown[#shown + 1] = popup end
     if #shown > 10 then table.remove(shown, 1) end   -- a popup fades after four seconds
 end

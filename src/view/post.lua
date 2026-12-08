@@ -247,7 +247,7 @@ end
 
 local function renderRemove(cell, row, width, height)
     return prettyui.SimpleButton.new(cell, "remove", function() UiLog.Safely(PostView.RemoveRequirement, row.index) end,
-        { x = 4, y = 2, width = width - 8, height = height - 4 })
+        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
 local function pendingRequirement()

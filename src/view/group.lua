@@ -152,7 +152,7 @@ local function renderShow(cell, row, width, height)
     return prettyui.SimpleButton.new(cell, "Show", function()
         selected = row.id
         act(GroupView.Refresh)
-    end, { x = 6, y = 4, width = width - 12, height = height - 8 })
+    end, { categoryID = "auto", x = 6, y = 4, width = width - 12, height = height - 8 })
 end
 
 local function decide(fn, applicantId)

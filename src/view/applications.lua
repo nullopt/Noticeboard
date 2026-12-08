@@ -58,7 +58,7 @@ end
 local function renderButton(cell, row, width, height)
     if not row.action then return nil end
     return prettyui.SimpleButton.new(cell, BUTTON[row.action], function() UiLog.Safely(ApplicationsView.Act, row) end,
-        { x = 6, y = 6, width = width - 12, height = height - 12 })
+        { categoryID = "auto", x = 6, y = 6, width = width - 12, height = height - 12 })
 end
 
 function ApplicationsView.Build(page, actions)
