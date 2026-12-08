@@ -28,6 +28,10 @@ local function changed()
     for _, fn in ipairs(changeListeners) do fn() end
 end
 
+local function alert(kind, data)
+    for _, fn in ipairs(alertListeners) do fn(kind, data) end
+end
+
 local function indexOf(list, id)
     for i, item in ipairs(list) do
         if item.id == id then return i end
@@ -97,6 +101,7 @@ function Session.Apply(noticeId, role)
     state.nextId = state.nextId + 1
     state.applications[#state.applications + 1] = app
     changed()
+    if status == "accepted" then alert("accepted", { notice = notice, role = role }) end
     return app
 end
 
@@ -154,6 +159,11 @@ function Session.Pin(notice)
     state.applicants = copy(Demo.applicants)
     state.statuses, state.messages = {}, {}
     changed()
+    local first = state.applicants[1]
+    if first then
+        alert("applicant", { name = first.values.name, role = first.role,
+                             line = (Check.HostLine(Check.All(mine, first.values))) })
+    end
 end
 
 -- Replaces my notice's fields with the draft's, keeping its id, host and posting time.
