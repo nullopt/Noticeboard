@@ -6,6 +6,7 @@ local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Worlds = require("model/worlds")
 local UiLog = require("view/uilog")
+local Combo = require("view/combo")
 
 local BoardView = {}
 
@@ -15,19 +16,19 @@ local ANY = "any"
 local built        -- { filterRow, grid, actions }
 local filters = {}
 
-local function entries(first, list)
-    local out = { { label = first, id = ANY } }
+local function items(first, list)
+    local out = { { label = first, value = ANY } }
     for _, e in ipairs(list) do out[#out + 1] = e end
     return out
 end
 
 local function roleEntries()
-    local list, seen = { { label = Bosses.ANY_ROLE, id = Bosses.ANY_ROLE } }, { [Bosses.ANY_ROLE] = true }
+    local list, seen = { { label = Bosses.ANY_ROLE, value = Bosses.ANY_ROLE } }, { [Bosses.ANY_ROLE] = true }
     for _, boss in ipairs(Bosses.list) do
         for _, role in ipairs(boss.roles) do
             if not seen[role] then
                 seen[role] = true
-                list[#list + 1] = { label = role, id = role }
+                list[#list + 1] = { label = role, value = role }
             end
         end
     end
@@ -35,22 +36,18 @@ local function roleEntries()
 end
 
 local function filterBox(row, first, list, key)
-    row:AddComboBox({
-        entries = entries(first, list),
-        selectedID = filters[key] or ANY,
-        onChange = function(_, id)
-            if id == ANY then filters[key] = nil else filters[key] = id end
-            UiLog.Safely(BoardView.Refresh)
-        end,
-    })
+    Combo.Add(row, items(first, list), filters[key] or ANY, function(value)
+        if value == ANY then filters[key] = nil else filters[key] = value end
+        UiLog.Safely(BoardView.Refresh)
+    end)
 end
 
 local function addFilters(page, actions)
     local row = page:AddContainer({ direction = "row" })
     local bosses, purposes, regions = {}, {}, {}
-    for _, b in ipairs(Bosses.list) do bosses[#bosses + 1] = { label = b.name, id = b.id } end
-    for _, p in ipairs(Choices.PURPOSES) do purposes[#purposes + 1] = { label = p.name, id = p.id } end
-    for _, r in ipairs(Worlds.REGIONS) do regions[#regions + 1] = { label = r, id = r } end
+    for _, b in ipairs(Bosses.list) do bosses[#bosses + 1] = { label = b.name, value = b.id } end
+    for _, p in ipairs(Choices.PURPOSES) do purposes[#purposes + 1] = { label = p.name, value = p.id } end
+    for _, r in ipairs(Worlds.REGIONS) do regions[#regions + 1] = { label = r, value = r } end
     filterBox(row, "All bosses", bosses, "boss")
     filterBox(row, "Any purpose", purposes, "purpose")
     filterBox(row, "Any role", roleEntries(), "role")

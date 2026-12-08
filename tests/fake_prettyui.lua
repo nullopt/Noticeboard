@@ -52,11 +52,22 @@ local function initContent(node, kind, args)
     end
 end
 
+-- The native combo box takes whole-number entry IDs only ("Invalid value type, expected int" on Beta).
+local function checkEntryIDs(entries)
+    for _, e in ipairs(entries or {}) do
+        local entryID = type(e) == "table" and (e.id or e.value) or nil
+        if entryID ~= nil and (type(entryID) ~= "number" or entryID ~= math.floor(entryID)) then
+            error("fake prettyui: combo box entry id must be an integer, got " .. tostring(entryID), 3)
+        end
+    end
+end
+
 local function addChild(kind)
     return function(self, ...)
         local args = { ... }
         local node = newNode(kind, self, args)
         initContent(node, kind, args)
+        if kind == "ComboBox" then checkEntryIDs(node.options.entries) end
         if kind == "Tabs" then
             node.pages = {}
             for i = 1, #(args[1] or {}) do node.pages[i] = newNode("TabPage", node, {}) end
@@ -98,7 +109,7 @@ function methods.SetDisabled(self, a, b)
 end
 function methods.SetRows(self, rows) self.options.rows = rows end
 function methods.GetRows(self) return self.options.rows end
-function methods.SetEntries(self, entries) self.options.entries = entries end
+function methods.SetEntries(self, entries) checkEntryIDs(entries); self.options.entries = entries end
 function methods.Select(self, id) self.options.selectedID = id end
 function methods.SetSelected(self, id, selected) self.options.selectedID = id; self.selectedValue = selected end
 function methods.GetSelectedValues(self)
@@ -234,12 +245,13 @@ end
 function Fake.choose(node, index, id)
     local combo = Fake.find(node, "ComboBox")[index]
     if not combo then error("fake prettyui: no combo box " .. index, 2) end
-    local label
+    local entry
     for _, e in ipairs(combo.options.entries or {}) do
-        if type(e) == "table" and e.id == id then label = e.label end
+        if type(e) == "table" and (e.id == id or e.value == id) then entry = e end
     end
-    combo.options.selectedID = id
-    if combo.options.onChange then combo.options.onChange(combo, id, label) end
+    if not entry then error("fake prettyui: no entry " .. tostring(id), 2) end
+    combo.options.selectedID = entry.id
+    if combo.options.onChange then combo.options.onChange(combo, entry.id, entry.label) end
 end
 
 return Fake
