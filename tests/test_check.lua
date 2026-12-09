@@ -19,6 +19,17 @@ function T.time_must_be_strictly_under()
     assert(Check.One({ type = "time", max = 360 }, me, "solak").state == "missed")
     assert(Check.One({ type = "time", max = 361 }, me, "solak").state == "met")
 end
+-- A Hard or enrage group asks for the hard-mode kills and time; any other group asks for the boss's own.
+function T.a_hard_or_enrage_notice_checks_the_hard_mode_values()
+    local values = { kills = { vorago = 420, ["vorago:hard"] = 297 }, times = { vorago = 300, ["vorago:hard"] = 566 } }
+    local reqs = { { type = "kills", min = 300 }, { type = "time", max = 400 } }
+    local normal = Check.All({ boss = "vorago", mode = "Normal", requirements = reqs }, values)
+    local hard = Check.All({ boss = "vorago", mode = "Hard", requirements = reqs }, values)
+    assert(normal.met == 2 and hard.missed == 2, normal.met .. " met, " .. hard.missed .. " missed")
+    assert(Check.HaveText(hard.results[1]) == "297" and Check.HaveText(hard.results[2]) == "9:26")
+    local enrage = Check.All({ boss = "amascut", mode = "Enrage 500%", requirements = { { type = "kills", min = 1 } } }, { kills = { amascut = 34 } })
+    assert(enrage.unchecked == 1, "normal kills must not answer for an enrage group")
+end
 function T.unread_value_is_not_checked()
     local s = Check.All(notice({ { type = "level", skill = "Prayer", min = 95 }, { type = "gear", slot = "Armour", tier = 92 }, { type = "level", skill = "Herblore", min = 96 } }), me)
     assert(s.met == 2 and s.missed == 0 and s.unchecked == 1)

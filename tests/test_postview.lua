@@ -19,6 +19,18 @@ function T.world_starts_on_the_one_you_are_on()
     Mock.friendsWorld = "World 68"; Session.Reset(); local dlg = PostView.Open({})
     assert(PostView.Draft().world == 68 and selected(worldCombo(dlg)).value == 68)
 end
+-- The highest combat score in the game is 2,208: a host must not be able to ask for more.
+function T.achievement_points_stop_at_the_highest_score()
+    local dlg = open(); local kinds, amounts
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do
+        for _, e in ipairs(c.options.entries) do if e.label == "Achievement points" then kinds = c end end
+    end
+    for _, e in ipairs(kinds.options.entries) do if e.label == "Achievement points" then kinds.options.onChange(kinds, e.id) end end
+    Mock.fire("Logic", {})   -- the form redraws on the next tick
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if c.options.entries[1].label == "500" then amounts = c end end
+    local last = amounts.options.entries[#amounts.options.entries]
+    assert(last.value == 2208 and last.label == "2,208" and #amounts.options.entries == 8, last.label .. " of " .. #amounts.options.entries)
+end
 function T.you_can_pick_another_world() open(); PostView.Set("world", 68); assert(PostView.Draft().world == 68) end
 function T.a_world_missing_from_the_list_goes_first()
     Mock.friendsWorld = "World 999"; Session.Reset(); local combo = worldCombo(PostView.Open({}))

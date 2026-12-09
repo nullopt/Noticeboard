@@ -13,6 +13,12 @@ function T.post_opens_a_new_notice_or_edits_mine_or_shows_my_party()
     assert(Fake.find(w, "Tabs")[1]:GetActiveIndex() == 2)
     Window.Shutdown()
 end
+-- A kill made while the window was shut shows the next time it opens.
+function T.opening_reads_my_kills_again()
+    local Mock = require("mock_api"); Session.Reset(); Mock.vars.BSLAY_KILLS_SOLAK = 13; Window.Open()
+    local kills = Session.Me().kills.solak; Mock.vars.BSLAY_KILLS_SOLAK = 12; Window.Shutdown()
+    assert(kills == 13, tostring(kills))
+end
 function T.title_bar_names_my_group()
     Session.Reset(); Window.Open(); local w
     for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end

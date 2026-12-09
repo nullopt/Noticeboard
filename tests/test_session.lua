@@ -19,6 +19,18 @@ function T.apply_works_when_reading_gear_fails()
     assert(ok and app.status == "waiting" and S.Me().loadout == nil, tostring(app))
     assert(tostring(Mock.db.ui_report):find("slot read failed", 1, true))
 end
+-- My kill counts, best times and points are the game's, never the demo's.
+function T.my_kills_times_and_points_come_from_the_game()
+    Mock.install(); Mock.vars = { BSLAY_KILLS_SOLAK = 475, BOSS_INSTANCE_SCORES_SOLAK = 245, COMBAT_MASTERY_COMBATSCORE = 1500 }
+    local me = fresh().Me(); Mock.install()
+    assert(me.kills.solak == 475 and me.times.solak == 147 and me.points == 1500 and me.kills.amascut == nil)
+end
+-- A kill made since the plugin loaded counts when I apply.
+function T.applying_reads_my_values_again()
+    Mock.install(); local S = fresh(); Mock.vars.BSLAY_KILLS_SOLAK = 13; S.Apply("n4", "Any role")
+    local kills = S.Me().kills.solak; Mock.install()
+    assert(kills == 13, tostring(kills))
+end
 -- Accept says whether the applicant got a seat.
 function T.accept_reports_whether_they_were_seated()
     local S = fresh(); S.Pin(S.FindNotice("n1")); assert(S.Accept(S.Applicants()[1].id) == true)

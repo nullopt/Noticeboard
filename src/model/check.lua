@@ -1,6 +1,7 @@
 -- Requirement labels, checks against a player's values, and the verdict lines built from them.
 -- A value the player has not shared, or the plugin cannot read, is "unchecked": never met, never missed.
 local Format = require("model/format")
+local Bosses = require("data/bosses")
 
 local Check = {}
 
@@ -19,10 +20,11 @@ local function field(values, name, key)
     return t[key]
 end
 
-local function haveFor(req, values, bossId)
+-- statKey: the name the group's kill count and best time go under (Bosses.StatKey).
+local function haveFor(req, values, statKey)
     if req.type == "level" then return field(values, "levels", req.skill) end
-    if req.type == "kills" then return field(values, "kills", bossId) end
-    if req.type == "time" then return field(values, "times", bossId) end
+    if req.type == "kills" then return field(values, "kills", statKey) end
+    if req.type == "time" then return field(values, "times", statKey) end
     if req.type == "points" then return values.points end
     if req.type == "gear" then return field(values, "gear", req.slot) end
     return nil
@@ -34,16 +36,17 @@ local function isMet(req, have)
     return have >= req.min
 end
 
-function Check.One(req, values, bossId)
-    local have = haveFor(req, values, bossId)
+function Check.One(req, values, statKey)
+    local have = haveFor(req, values, statKey)
     if have == nil then return { req = req, state = "unchecked" } end
     return { req = req, state = isMet(req, have) and "met" or "missed", have = have }
 end
 
 function Check.All(notice, values)
     local summary = { results = {}, met = 0, missed = 0, unchecked = 0, total = 0 }
+    local statKey = Bosses.StatKey(notice.boss, notice.mode)
     for i, req in ipairs(notice.requirements or {}) do
-        local result = Check.One(req, values, notice.boss)
+        local result = Check.One(req, values, statKey)
         summary.results[i] = result
         summary[result.state] = summary[result.state] + 1
         summary.total = summary.total + 1

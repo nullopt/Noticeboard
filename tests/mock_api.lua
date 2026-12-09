@@ -34,6 +34,19 @@ function Mock.install()
     -- Inventories by config name ("INV", "WORN"); fill with Mock.setInv.
     Mock.invs = {}
     Inventory = { Find = function(cfg) return Mock.invs[cfg] end }
+    -- Player variables by name (var.VarPlayer.<NAME>.value); a name not listed is a variable the client lacks.
+    -- These start as the kill counts, best time and points of the demo player: Amascut 1,034 kills (all on
+    -- enrage) with a best of 487 ticks (4:52), and a combat score of 1,840.
+    Mock.vars = {
+        BSLAY_KILLS_AMASCUT_BOSS = 0, BSLAY_KILLS_AMASCUT_BOSS_HARDMODE = 1034,
+        BOSS_INSTANCE_SCORES_AMASCUT_BOSS = 487, BOSS_INSTANCE_SCORES_AMASCUT_BOSS_HARD = 487,
+        BSLAY_KILLS_VORAGO = 140, BSLAY_KILLS_SOLAK = 12, BSLAY_KILLS_EGWD_ZAMORAK_BOSS = 0, BSLAY_KILLS_NEX2 = 3,
+        BSLAY_KILLS_EGWD_BIK_BOSS = 40, BSLAY_KILLS_RAID_REBIRTH1_SLAYER_MASTER_BOSS = 18,
+        COMBAT_MASTERY_COMBATSCORE = 1840,
+    }
+    var = { VarPlayer = setmetatable({}, { __index = function(_, name)
+        if Mock.vars[name] ~= nil then return { value = Mock.vars[name] } end
+    end }) }
     local events = {}
     Event = setmetatable({}, { __index = function(_, name)
         events[name] = events[name] or eventFor(name)

@@ -3,6 +3,7 @@
 local Demo = require("data/demo")
 local Check = require("model/check")
 local Loadout = require("model/loadout")
+local Stats = require("model/stats")
 local UiLog = require("view/uilog")
 local Presets = require("data/presets")
 local Bosses = require("data/bosses")
@@ -60,12 +61,19 @@ local function defaultSettings()
              alertBeforeStart = true, hidden = { "Brindle", "Stagshead" } }
 end
 
+-- Reads my kill counts, best times and combat achievement points from the game again.
+function Session.RefreshMe()
+    local stats = Stats.Read()
+    state.me.kills, state.me.times, state.me.points = stats.kills, stats.times, stats.points
+end
+
 function Session.Reset()
     state = {
         now = Demo.now, me = copy(Demo.me), notices = copy(Demo.notices), applications = copy(Demo.applications),
         applicants = {}, role = "none", partyId = nil, statuses = {}, messages = {}, settings = defaultSettings(),
         nextId = #Demo.applications + 1,
     }
+    Session.RefreshMe()
     changed()
 end
 
@@ -98,6 +106,7 @@ function Session.Apply(noticeId, role)
         if app.noticeId == noticeId then return app end
     end
     local notice = Session.FindNotice(noticeId)
+    Session.RefreshMe()
     -- The host sees my gear as it is now, if I share it. The snapshot is optional: a failing game call is
     -- logged and the application goes ahead without it.
     state.me.loadout = nil

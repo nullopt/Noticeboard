@@ -24,6 +24,8 @@ local draft
 local start     -- { mode = "now"|"15"|"30"|"set", day = 0..7, slot = 0..47 }
 local pending   -- the requirement being built: { type, what, value }
 
+local MAX_POINTS = 2208   -- the highest combat score in the game, from the owner on 2026-12-09
+
 local TYPES = {
     { label = "Level", value = "level" },
     { label = "Kill count", value = "kills" },
@@ -53,7 +55,11 @@ local function valueItems(kind)
         return out
     end
     if kind == "time" then return range(60, 1800, 30, function(v) return "Under " .. Format.Duration(v) end) end
-    if kind == "points" then return range(500, 5000, 250, Format.Number) end
+    if kind == "points" then
+        local out = range(500, 2000, 250, Format.Number)
+        out[#out + 1] = { label = Format.Number(MAX_POINTS), value = MAX_POINTS }
+        return out
+    end
     local tiers = range(60, 100, 5, function(v) return "Tier " .. v end)
     table.insert(tiers, 8, { label = "Tier 92", value = 92 })   -- between 90 and 95
     return tiers

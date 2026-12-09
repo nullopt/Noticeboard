@@ -88,6 +88,7 @@ end
 -- A build that fails is logged and torn down, so the next Open tries again.
 function Window.Open()
     UiLog.Write("open")
+    UiLog.Safely(Session.RefreshMe)   -- a kill made while the window was shut
     if not window and not UiLog.Safely(build) then
         if window then pcall(window.Destroy, window) end
         window, tabs = nil, nil

@@ -38,8 +38,10 @@ end
 Demo.me = {
     name = "You",
     levels = { Necromancy = 99, Prayer = 99, Defence = 99, Magic = 99, Ranged = 120 },
-    kills = { amascut = 1034, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
-    times = { amascut = 292 },
+    -- Kill counts and best times go under Bosses.StatKey names: "<boss>:hard" is what a Hard or enrage group asks for.
+    -- The session replaces these three with what the game says.
+    kills = { amascut = 1034, ["amascut:hard"] = 1034, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
+    times = { amascut = 292, ["amascut:hard"] = 292 },
     points = 1840,
     gear = { Weapon = 100, Armour = 92, Shield = 90 },
     loadout = loadout(),
@@ -124,7 +126,7 @@ Demo.notices = {
         age = 11,
         seats = { { "Base tank" }, { "Hammer", "Vex" }, { "Umbra", "Corbin" }, { "Glacies", "Ashby" }, { "Cruor", "Lune" },
             { "Fumus",    "Rook" }, { "DPS" } },
-        requirements = { level("Necromancy", 99), kills(200), points(3000), gear("Weapon", 100) }
+        requirements = { level("Necromancy", 99), kills(200), points(2000), gear("Weapon", 100) }
     }),
     notice({
         id = "n6",
@@ -169,8 +171,9 @@ Demo.applications = {
 local function applicant(id, name, role, amascutKills, shares)
     local levels, kills = {}, {}
     for _, skill in ipairs(require("data/choices").SKILLS) do levels[skill] = 99 end
-    for _, boss in ipairs(require("data/bosses").list) do kills[boss.id] = 61 end
-    kills.amascut = amascutKills
+    local Bosses = require("data/bosses")
+    for _, boss in ipairs(Bosses.list) do kills[boss.id], kills[Bosses.StatKey(boss.id, "Hard")] = 61, 61 end
+    kills.amascut, kills[Bosses.StatKey("amascut", "Hard")] = amascutKills, amascutKills
     return {
         id = id,
         role = role,
@@ -178,7 +181,7 @@ local function applicant(id, name, role, amascutKills, shares)
             name = name,
             levels = levels,
             kills = kills,
-            times = { amascut = 292 },
+            times = { amascut = 292, ["amascut:hard"] = 292 },
             points = 1840,
             gear = { Weapon = 100, Armour = 92, Shield = 90 },
             loadout = shares ~= false and loadout() or nil,
