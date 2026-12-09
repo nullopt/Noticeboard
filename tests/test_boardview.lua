@@ -6,23 +6,32 @@ local function build()
     local seen = {}; BoardView.Build(page, { openNotice = function(n) seen.notice = n end, post = function() seen.post = true end })
     return page, seen
 end
+-- A card is the notice drawn on parchment: the parent of each parchment sprite.
+local function cards(page)
+    local out = {}
+    for _, s in ipairs(Fake.find(page, "Sprite")) do
+        if s.sprite == Plugin.resources.parchment and not s.destroyed then out[#out + 1] = s.parent end
+    end
+    return out
+end
+local function isCard(node) return node.children[1] ~= nil and node.children[1].sprite == Plugin.resources.parchment end
 local T = {}
-function T.eight_cards_in_two_rows() local page = build(); assert(#Fake.find(page, "Panel") == 8) end
-function T.best_match_first() local page = build(); assert(Fake.texts(Fake.find(page, "Panel")[1])[1] == "Croesus") end
+function T.eight_cards_in_two_rows() local page = build(); assert(#cards(page) == 8) end
+function T.best_match_first() local page = build(); assert(Fake.texts(cards(page)[1])[1] == "Croesus") end
 function T.filtering_rebuilds_the_grid()
     local page = build(); Fake.choose(page, 1, "vorago")
-    assert(#Fake.find(page, "Panel") == 2); Fake.choose(page, 1, "any"); assert(#Fake.find(page, "Panel") == 8)
+    assert(#cards(page) == 2); Fake.choose(page, 1, "any"); assert(#cards(page) == 8)
 end
-function T.part_filled_last_row() local page = build(); Fake.choose(page, 2, "learner"); assert(#Fake.find(page, "Panel") == 2) end
+function T.part_filled_last_row() local page = build(); Fake.choose(page, 2, "learner"); assert(#cards(page) == 2) end
 function T.empty_state()
     local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed")
-    assert(#Fake.find(page, "Panel") == 0 and Fake.has(page, "No notices match these filters."))
+    assert(#cards(page) == 0 and Fake.has(page, "No notices match these filters."))
 end
 function T.view_and_post_call_back()
-    local page, seen = build(); Fake.click(Fake.find(page, "Panel")[1], "View"); Fake.click(page, "Post a notice")
+    local page, seen = build(); Fake.click(cards(page)[1], "View"); Fake.click(page, "Post a notice")
     assert(seen.notice.id == "n7" and seen.post)
 end
-function T.refresh_shows_a_new_notice() local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh(); assert(#Fake.find(page, "Panel") == 9) end
+function T.refresh_shows_a_new_notice() local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh(); assert(#cards(page) == 9) end
 -- PrettyUI never shrinks a row child below its own width (36-container-api.md), so every row must fit the
 -- narrowest window. Own widths when none is given: panel 300, combo box 240 (panel.lua, combo_box.lua).
 local DEFAULT_WIDTH = { Panel = 300, ComboBox = 240, Container = 0 }
@@ -34,7 +43,7 @@ end
 local function insideCard(node)
     node = node.parent
     while node do
-        if node.kind == "Panel" then return true end
+        if isCard(node) then return true end
         node = node.parent
     end
     return false
@@ -51,7 +60,7 @@ function T.rows_fit_the_narrowest_window()
     end
 end
 function T.cards_share_a_row_equally()
-    for _, p in ipairs(Fake.find(build(), "Panel")) do assert(p.options.grow == 1, "card panels grow") end
+    for _, p in ipairs(cards(build())) do assert(p.options.grow == 1, "cards grow") end
 end
 -- The native combo box sorts by label; entries with an `order` keep it (17-field-controls-api.md).
 function T.all_and_any_stay_first()
@@ -84,17 +93,17 @@ function T.role_filter_lists_the_chosen_boss_roles()
 end
 function T.changing_boss_clears_the_role()
     local page = build(); Fake.choose(page, 1, "vorago"); Fake.choose(page, 3, "Base tank")
-    assert(#Fake.find(page, "Panel") == 1)                       -- n2 has an open Base tank seat; n6 has none
-    Fake.choose(page, 1, "solak"); assert(#Fake.find(page, "Panel") == 1 and roleBox(page).options.selectedID == 1)
-    Fake.choose(page, 1, "any"); assert(roleBox(page).disabled and #Fake.find(page, "Panel") == 8)
+    assert(#cards(page) == 1)                       -- n2 has an open Base tank seat; n6 has none
+    Fake.choose(page, 1, "solak"); assert(#cards(page) == 1 and roleBox(page).options.selectedID == 1)
+    Fake.choose(page, 1, "any"); assert(roleBox(page).disabled and #cards(page) == 8)
 end
 function T.empty_message_goes_without_a_trace()
     local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed")
     Fake.choose(page, 2, "any")
-    assert(#Fake.find(page, "Panel") == 1 and not Fake.has(page, "No notices match these filters."))
+    assert(#cards(page) == 1 and not Fake.has(page, "No notices match these filters."))
 end
 local function cardSaying(page, text)
-    for _, p in ipairs(Fake.find(page, "Panel")) do if Fake.has(p, text) then return p end end
+    for _, p in ipairs(cards(page)) do if Fake.has(p, text) then return p end end
 end
 function T.my_notice_and_my_party_are_marked()
     local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh()

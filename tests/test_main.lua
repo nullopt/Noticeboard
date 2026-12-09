@@ -42,7 +42,7 @@ end
 -- Runs after open_twice_makes_one_window (tests run in name order) and before shutdown.
 function T.open_view_dialog()
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
-    Fake.click(Fake.find(w, "Panel")[1], "View")
+    Fake.click(w, "View")   -- the first card's View button
     local dialogs = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then dialogs = dialogs + 1 end end
     assert(dialogs == 1)
 end

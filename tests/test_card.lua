@@ -2,6 +2,18 @@ local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Card, Demo, Theme = require("view/card"), require("data/demo"), require("view/theme")
 local function host() return prettyui.SimpleView.new({}, { categoryID = "auto", width = 220, height = 200 }) end
+-- The column the card's rows go in: inside the parchment's inset, or the Panel itself in the fallback.
+local function bodyOf(card)
+    if card.kind == "Panel" then return card end
+    for _, c in ipairs(card.children) do if c.options.direction == "row" then return c.children[2] end end
+end
+local function spriteOf(node, image) for _, s in ipairs(Fake.find(node, "Sprite")) do if s.sprite == image then return s end end end
+-- Runs fn with only the named resources loaded, as when the client started before the others existed.
+local function withResources(list, fn)
+    local saved = Plugin.resources; Plugin.resources = {}
+    for _, k in ipairs(list) do Plugin.resources[k] = saved[k] end
+    local ok, err = pcall(fn); Plugin.resources = saved; assert(ok, err)
+end
 local T = {}
 function T.lines()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
@@ -18,7 +30,7 @@ function T.normal_mode_is_not_shown()
 end
 function T.verdict_colour()
     local h = host(); Card.Add(h, Demo.notices[5], Demo.me, Demo.now)
-    local texts = Fake.find(h, "Text"); assert(texts[#texts].options.colour == Theme.TONE.bad)
+    local texts = Fake.find(h, "Text"); assert(texts[#texts].options.colour == Theme.PAPER.tone.bad)
 end
 function T.view_button_opens_the_notice()
     local h, opened = host(), nil; Card.Add(h, Demo.notices[3], Demo.me, Demo.now, function(n) opened = n end)
@@ -64,13 +76,13 @@ function T.needs_scrolls_and_shows_the_whole_list_on_hover()
     end
     error("no Needs row")
 end
-function T.boss_name_is_gold_and_bold()
+function T.boss_name_is_ink_and_bold()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
-    local name = Fake.find(h, "Text")[1]; assert(name.content == "Amascut" and name.rgba == Theme.GOLD and name.font == id.Font.MUSEO_SANS_15PT_BOLD)
+    local name = Fake.find(h, "Text")[1]; assert(name.content == "Amascut" and name.rgba == Theme.PAPER.name and name.font == id.Font.MUSEO_SANS_15PT_BOLD)
 end
 -- Like the mockup: a thin line under the header and another above the verdict.
 function T.lines_under_the_header_and_above_the_verdict()
-    local h = host(); local panel = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local h = host(); local panel = bodyOf(Card.Add(h, Demo.notices[1], Demo.me, Demo.now))
     local kinds = {}
     for i, child in ipairs(panel.children) do
         if #Fake.find(child, "Rectangle") == 1 then kinds[i] = "line"
@@ -79,12 +91,12 @@ function T.lines_under_the_header_and_above_the_verdict()
     end
     local text = table.concat(kinds, "|")
     assert(text == "Amascut|line|Experienced - Enrage 1000%|Seats|Needs|World|Starts|line|You qualify", text)
-    for _, r in ipairs(Fake.find(panel, "Rectangle")) do assert(r.rgba == Theme.RULE and r.fill == true) end
+    for _, r in ipairs(Fake.find(panel, "Rectangle")) do assert(r.rgba == Theme.PAPER.rule and r.fill == true) end
 end
 -- The line under the header runs edge to edge: its container starts at x = 0 and spans the panel's full
 -- inner width (a native rectangle is clipped by its parent, so the container itself has to be that wide).
 function T.top_line_runs_edge_to_edge()
-    local h = host(); local panel = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local h = host(); local panel = bodyOf(Card.Add(h, Demo.notices[1], Demo.me, Demo.now))
     local lines = Fake.find(panel, "Rectangle")
     local top, bottom = lines[1].parent.options, lines[2].parent.options
     assert(top.x == 0 and top.width == 0 and top.widthAnchor == 1.0)
@@ -95,14 +107,15 @@ end
 function T.my_group_is_greyed_out()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your group")
     local texts = Fake.find(h, "Text")
-    for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.MUTED, t.content) end
+    for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.PAPER.muted, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
+    for _, name in ipairs({ "parchment", "pin", "boss_amascut" }) do assert(spriteOf(h, Plugin.resources[name]).alpha == 0.5, name) end
 end
 -- Each boss has its picture before its name: the plugin's own resources/boss_<id>.png (from the wiki's
 -- Bosses page, cropped by tools/make-boss-icons.py), drawn at the icon's size.
 function T.boss_picture_before_the_name()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
-    local icon = Fake.find(h, "Sprite")[1]
+    local icon = spriteOf(h, Plugin.resources.boss_amascut)
     assert(icon and icon.sprite == Plugin.resources.boss_amascut and icon.size[1] == 28 and icon.size[2] == 28)
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and Fake.find(header.children[2], "Text")[1].content == "Amascut")
 end
@@ -128,7 +141,7 @@ function T.no_head_models()
 end
 function T.unknown_boss_has_no_icon()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
-    assert(#Fake.find(h, "Sprite") == 0 and #Fake.find(h, "Model") == 0)
+    assert(#Fake.find(h, "Sprite") == 2 and #Fake.find(h, "Model") == 0)   -- parchment and pin only
 end
 -- A long boss name scrolls in its own box; the age keeps its own width, so it always fits.
 function T.long_names_scroll_and_the_age_still_fits()
@@ -141,5 +154,36 @@ function T.board_art_files_exist()
     for _, name in ipairs({ "parchment", "cork", "pin" }) do
         local f = io.open("src/resources/" .. name .. ".png", "rb"); assert(f, name .. ".png missing"); f:close()
     end
+end
+-- The notice is a parchment sheet: a 3 x 3 sliced picture under the rows, letting clicks through to View.
+function T.notice_is_drawn_on_parchment()
+    local h = host(); local card = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    local paper = card.children[1]
+    assert(card.kind == "Container" and #Fake.find(h, "Panel") == 0)
+    assert(paper.sprite == Plugin.resources.parchment and paper.visualMargins[1] == 16 and paper.clickthrough)
+    assert(card.options.height == Theme.CARD_HEIGHT)
+end
+function T.pin_is_tinted_with_the_purpose()
+    local card = Card.Add(host(), Demo.notices[1], Demo.me, Demo.now)   -- n1 is experienced
+    local pin = spriteOf(card, Plugin.resources.pin)
+    assert(pin and pin.rgba == Theme.PAPER.purpose.experienced and pin.size[1] == 16 and pin.clickthrough)
+end
+function T.unknown_purpose_uses_ink()
+    local card = Card.Add(host(), { id = "x", boss = "vorago", purpose = "mystery", seats = {}, world = 84, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
+    assert(spriteOf(card, Plugin.resources.pin).rgba == Theme.PAPER.text)
+end
+-- The client only sees files present when it started: a missing pin leaves the card without one.
+function T.no_pin_when_it_is_not_loaded()
+    withResources({ "parchment", "boss_amascut" }, function()
+        local card = Card.Add(host(), Demo.notices[1], Demo.me, Demo.now)
+        assert(card.kind == "Container" and #Fake.find(card, "Sprite") == 2)   -- parchment and boss icon
+    end)
+end
+-- Without the parchment, the card is drawn as before: a panel in the window's own colours.
+function T.panel_when_parchment_is_not_loaded()
+    withResources({ "pin", "boss_amascut" }, function()
+        local h = host(); local card = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+        assert(card.kind == "Panel" and Fake.find(h, "Text")[1].rgba == Theme.PANEL.name)
+    end)
 end
 return T

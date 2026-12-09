@@ -1,5 +1,6 @@
 -- Draws one notice. The only module that knows how a notice looks (spec 6.2), laid out like the mockup:
--- the boss in gold with the age at the right, the purpose, label/value rows, then the verdict.
+-- a parchment sheet pinned to the board, with the boss and the age at the right, the purpose, label/value
+-- rows, then the verdict. Without the parchment picture it is a panel in the window's own colours.
 local Theme = require("view/theme")
 local Check = require("model/check")
 local Format = require("model/format")
@@ -13,6 +14,11 @@ local Art = require("view/art")
 local Card = {}
 
 local LABEL_WIDTH = 64
+-- Must match tools/make-board-art.py: the parchment's 3 x 3 slice width and the pin's size.
+local PARCHMENT_MARGIN = 16
+local PIN_SIZE = 16
+-- The card's rows sit this far in from the parchment's sides and top, as a panel's padding would put them.
+local INSET = { side = 14, top = 16, gap = 8 }
 local ROW_GAP = 2   -- the space after a row, as between plain text lines
 
 local function bold() return id.Font.MUSEO_SANS_15PT_BOLD end
@@ -25,14 +31,14 @@ end
 -- 1-unit native rectangle (made through NewComponent, like PrettyUI's own list borders) in its own container.
 -- edgeToEdge: the line's container starts at x = 0 and spans the panel's whole inner width, past the flow
 -- padding. A native rectangle is clipped by its parent, so the container itself must be that wide.
-local function rule(panel, edgeToEdge)
+local function rule(panel, palette, edgeToEdge)
     local options = { height = 1, marginBottom = 4 }
     if edgeToEdge then options.x, options.width, options.widthAnchor = 0, 0, 1.0 end
     local box = panel:AddContainer(options)
     local line = prettyui.NewComponent(ui.Rectangle, box.content)
     line:SetSize(0, 1, 1.0, 0)
     line.fill = true
-    line.rgba = Theme.RULE
+    line.rgba = palette.rule
     line.clickthrough = true
 end
 
@@ -56,15 +62,42 @@ local function icon(header, boss, muted)
 end
 
 -- scrolls: a value that can be wider than the card scrolls side to side, and shows in full on hover.
-local function fact(panel, label, value, muted, scrolls)
+local function fact(panel, palette, label, value, muted, scrolls)
     local r = row(panel)
-    r:AddText({ text = label, colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
-    local colour = muted and Theme.MUTED or Theme.TEXT
+    r:AddText({ text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1 })
+    local colour = muted and palette.muted or palette.text
     if scrolls then
         Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value })
     else
         r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
     end
+end
+
+-- The pin at the top centre, in the purpose's colour. No pin when its picture is not loaded.
+local function pin(card, palette, purpose, muted)
+    local image = Art.Image("pin")
+    if not image then return end
+    local head = prettyui.NewComponent(ui.Sprite, card.content)
+    head.sprite = image
+    head:SetSize(PIN_SIZE, PIN_SIZE, 0, 0)
+    head:SetPos(-PIN_SIZE / 2, 2, 0.5, 0)
+    head.rgba = palette.purpose[purpose] or palette.text
+    head.clickthrough = true
+    if muted then head.alpha = 0.5 end
+end
+
+-- The card itself and the column its rows go in: parchment with a pin, or a panel without the picture.
+local function sheet(host, options, notice, mine)
+    local paper = Art.Image("parchment")
+    if not paper then
+        local panel = host:AddPanel(options)
+        return panel, panel, Theme.PANEL
+    end
+    options.scrollable = nil
+    local card = host:AddContainer(options)
+    Art.Backdrop(card, paper, { margins = PARCHMENT_MARGIN, alpha = mine and 0.5 or nil })
+    pin(card, Theme.PAPER, notice.purpose, mine)
+    return card, Art.Inset(card, INSET), Theme.PAPER
 end
 
 -- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
@@ -73,34 +106,34 @@ end
 function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local options = { height = Theme.CARD_HEIGHT, scrollable = false }
     for k, v in pairs(layout or {}) do options[k] = v end
-    local panel = host:AddPanel(options)
+    local card, body, palette = sheet(host, options, notice, mine)
     local boss = Bosses.Get(notice.boss)
     local verdict, tone = Check.Verdict(Check.All(notice, values))
-    local function colour(c) return mine and Theme.MUTED or c end
+    local function colour(c) return mine and palette.muted or c end
 
-    local header = row(panel)
+    local header = row(body)
     icon(header, boss, mine)
     -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
-    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(Theme.GOLD), font = bold() })
-    header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
-    rule(panel, true)
+    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(palette.name), font = bold() })
+    header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1 })
+    rule(body, palette, true)
     -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%".
     local purpose = Choices.PurposeName(notice.purpose)
     if notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
-    panel:AddText({ text = purpose, colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),
-                    maxLines = 1, marginBottom = ROW_GAP })
-    fact(panel, "Seats", Notice.SeatsText(notice), mine)
-    fact(panel, "Needs", Notice.NeedsText(notice), mine, true)
-    fact(panel, "World", Worlds.ShortLabel(notice.world), mine)
-    fact(panel, "Starts", Format.Start(notice.startAt, now), mine)
+    body:AddText({ text = purpose, colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
+                   maxLines = 1, marginBottom = ROW_GAP })
+    fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
+    fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
+    fact(body, palette, "World", Worlds.ShortLabel(notice.world), mine)
+    fact(body, palette, "Starts", Format.Start(notice.startAt, now), mine)
 
-    rule(panel)
-    local footer = row(panel)
-    footer:AddText({ text = mine or verdict, colour = colour(Theme.TONE[tone]), font = bold(), grow = 1, maxLines = 1 })
+    rule(body, palette)
+    local footer = row(body)
+    footer:AddText({ text = mine or verdict, colour = colour(palette.tone[tone]), font = bold(), grow = 1, maxLines = 1 })
     if onOpen then
         footer:AddSimpleButton("View", function() onOpen(notice) end, { width = 56 })
     end
-    return panel
+    return card
 end
 
 return Card
