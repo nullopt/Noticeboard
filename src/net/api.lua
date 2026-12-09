@@ -1,0 +1,116 @@
+-- One function per server endpoint. This is the single place that enforces "no request before consent"
+-- and that holds the player's key: register on demand, one registration at a time, repeat once on no_key.
+-- The key is never logged, printed or put in an error message.
+local Http = require("net/http")
+
+local Api = {}
+
+local HEADER = "X-Noticeboard-Key"
+
+local cfg = { allowed = function() return false end, name = function() return "" end, key = function() return nil end, saveKey = function() end }
+local registering = false   -- a POST /register is in flight
+local waiting = {}          -- functions(result) waiting for that registration
+local generation = 0        -- bumped by Use
+
+function Api.Use(config)
+    generation = generation + 1
+    registering = false     -- Http.Reset calls nobody back: forget the registration and what waited on it
+    waiting = {}
+    cfg = {
+        allowed = config.allowed or cfg.allowed, name = config.name or cfg.name,
+        key = config.key or cfg.key, saveKey = config.saveKey or cfg.saveKey,
+    }
+end
+
+local function consent() return { ok = false, status = 0, error = "consent" } end
+
+local function currentKey()
+    local key = cfg.key()
+    if type(key) == "string" and key ~= "" then return key end
+    return nil
+end
+
+-- Runs resume(result) once a registration has answered; starts one unless one is in flight.
+local function register(resume)
+    waiting[#waiting + 1] = resume
+    if registering then return end
+    registering = true
+    local mine = generation
+    Http.Send("POST", "/register", { name = cfg.name() }, nil, function(result)
+        if mine ~= generation then return end
+        registering = false
+        if result.ok then
+            local body = result.body
+            if type(body) == "table" and type(body.key) == "string" and body.key ~= "" then
+                cfg.saveKey(body.key, body.playerId)
+            else
+                result = { ok = false, status = result.status, error = "bad_answer" }
+            end
+        end
+        local list = waiting
+        waiting = {}
+        for _, fn in ipairs(list) do fn(result) end
+    end)
+end
+
+-- noRegister: never registers (Api.Delete): with no key there is nothing to delete.
+local function keyed(method, path, body, onDone, noRegister)
+    if not cfg.allowed() then onDone(consent()); return end
+    local function send(retried)
+        local key = currentKey()
+        if not key then
+            if noRegister then onDone({ ok = true, status = 0 }); return end
+            register(function(result)
+                if result.ok then send(retried) else onDone(result) end
+            end)
+            return
+        end
+        local mine = generation
+        Http.Send(method, path, body, { [HEADER] = key }, function(result)
+            if result.error ~= "no_key" or retried or noRegister or mine ~= generation then onDone(result); return end
+            if registering or currentKey() ~= key then
+                -- another call is already replacing the key, or has: wait for it, then repeat with the new key
+                if registering then
+                    register(function(r) if r.ok then send(true) else onDone(r) end end)
+                else
+                    send(true)
+                end
+            else
+                register(function(r) if r.ok then send(true) else onDone(r) end end)
+            end
+        end)
+    end
+    send(false)
+end
+
+local function encode(text)
+    return (tostring(text or ""):gsub("[^A-Za-z0-9._%-]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+function Api.Board(onDone)
+    if not cfg.allowed() then onDone(consent()); return end
+    Http.Send("GET", "/board", nil, nil, onDone)
+end
+function Api.Sync(cursor, onDone) keyed("GET", "/sync?cursor=" .. encode(cursor), nil, onDone) end
+function Api.Post(input, onDone) keyed("POST", "/notices", input, onDone) end
+function Api.Edit(noticeId, input, onDone) keyed("POST", "/notices/" .. noticeId .. "/edit", input, onDone) end
+function Api.Close(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/close", nil, onDone) end
+function Api.Complete(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/complete", nil, onDone) end
+function Api.Apply(noticeId, role, values, onDone)
+    keyed("POST", "/notices/" .. noticeId .. "/apply", { role = role, values = values }, onDone)
+end
+function Api.Message(noticeId, preset, number, onDone)
+    keyed("POST", "/notices/" .. noticeId .. "/messages", { preset = preset, number = number }, onDone)
+end
+function Api.Leave(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/leave", nil, onDone) end
+function Api.Remove(noticeId, playerId, onDone)
+    keyed("POST", "/notices/" .. noticeId .. "/remove", { playerId = playerId }, onDone)
+end
+function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. appId .. "/accept", nil, onDone) end
+function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. appId .. "/decline", nil, onDone) end
+function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. appId .. "/withdraw", nil, onDone) end
+function Api.Values(appId, values, onDone) keyed("POST", "/applications/" .. appId .. "/values", { values = values }, onDone) end
+function Api.Card(appId, onDone) keyed("GET", "/applications/" .. appId, nil, onDone) end
+function Api.Delete(onDone) keyed("POST", "/me/delete", nil, onDone, true) end
+
+return Api
