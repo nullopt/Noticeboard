@@ -73,6 +73,7 @@ local function start(entry)
         end
     end)
     if not ok and current == entry then
+        current = nil   -- let go first: a callback fired by Cancel is dropped
         if entry.request then pcall(entry.request.Cancel, entry.request) end
         finish(entry, { ok = false, status = 0, error = "network" })
     end
@@ -100,7 +101,8 @@ function Http.Tick(logicTick)
     if not entry then return end
     if not entry.startTick then entry.startTick = logicTick; return end
     if logicTick - entry.startTick > Http.GIVE_UP then
-        if entry.request then entry.request:Cancel() end
+        current = nil   -- let go first: a callback fired by Cancel is dropped
+        if entry.request then pcall(entry.request.Cancel, entry.request) end
         finish(entry, networkError())
     end
 end
@@ -111,7 +113,7 @@ function Http.Reset()
     local entry = current
     current = nil
     queue = {}
-    if entry and entry.request then entry.request:Cancel() end
+    if entry and entry.request then pcall(entry.request.Cancel, entry.request) end
 end
 
 return Http

@@ -75,4 +75,18 @@ function T.a_nil_data_and_header_count_as_empty()
     local h = send("GET", "/b"); local r = Mock.requests[2]; r.active, r.finished, r.responseCode, r.data, r.header = false, true, 429, nil, nil
     r.callback(r); assert(h.r.error == "bad_answer" and h.r.retryAfter == nil)
 end
+function T.a_cancel_that_calls_back_does_not_report_twice()
+    fresh(); local calls = 0; Http.Send("GET", "/a", nil, nil, function() calls = calls + 1 end); send("GET", "/b")
+    local r = Mock.requests[1]; local cancel = r.Cancel
+    r.Cancel = function(self) cancel(self); Mock.answer(self, { status = 200, data = "{}" }) end
+    Http.Tick(1); Http.Tick(1502)
+    assert(calls == 1 and #Mock.requests == 2 and Mock.requests[2].path == "/b")
+end
+function T.a_cancel_that_raises_still_gives_up_and_the_queue_moves_on()
+    fresh(); local g = send("GET", "/a"); send("GET", "/b")
+    Mock.requests[1].Cancel = function() error("cancel failed") end
+    Http.Tick(1); Http.Tick(1502)
+    assert(g.r.error == "network" and #Mock.requests == 2 and Mock.requests[2].path == "/b")
+    Http.Reset(); assert(not Http.Busy())
+end
 return T
