@@ -25,6 +25,11 @@ function T.my_kills_times_and_points_come_from_the_game()
     local me = fresh().Me(); Mock.install()
     assert(me.kills.solak == 475 and me.times.solak == 147 and me.points == 1500 and me.kills.amascut == nil)
 end
+function T.my_levels_come_from_the_game()
+    Mock.install(); Mock.player = { name = "You", levels = { MAGIC = 77 } }
+    local levels = fresh().Me().levels; Mock.install()
+    assert(levels.Magic == 77 and levels.Ranged == 1)
+end
 -- A kill made since the plugin loaded counts when I apply.
 function T.applying_reads_my_values_again()
     Mock.install(); local S = fresh(); Mock.vars.BSLAY_KILLS_SOLAK = 13; S.Apply("n4", "Any role")

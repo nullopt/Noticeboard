@@ -49,6 +49,25 @@ function T.a_variable_the_client_lacks_reads_as_nothing()
     assert(s.kills.vorago == nil and s.kills["vorago:hard"] == 297, "all kills are unknown without the normal count")
 end
 function T.a_value_that_is_not_a_number_reads_as_nothing() assert(read({ BSLAY_KILLS_SOLAK = "12" }).kills.solak == nil) end
+-- Every skill on the form has a level. Constitution is the game's HITPOINTS. The server takes 1 to 120.
+function T.levels_for_every_skill()
+    Mock.install(); Mock.player = { name = "You", levels = { RANGED = 99, HITPOINTS = 95, NECROMANCY = 130, ATTACK = 0 } }
+    local levels = Stats.Read().levels; Mock.install()
+    assert(levels.Ranged == 99 and levels.Constitution == 95 and levels.Necromancy == 120 and levels.Attack == 1 and levels.Magic == 1)
+    local n = 0; for _ in pairs(levels) do n = n + 1 end; assert(n == 29, n)
+end
+-- In the lobby the game has no player: a level of 1 or a count of 0 there would read as a missed requirement.
+function T.logged_out_reads_nothing()
+    Mock.install(); Mock.player = nil
+    local s = Stats.Read(); Mock.install()
+    assert(next(s.levels) == nil and next(s.kills) == nil and next(s.times) == nil and s.points == nil)
+end
+function T.a_level_the_game_will_not_give_is_left_out()
+    Mock.install(); local real = Player.GetLevelUncapped
+    Player.GetLevelUncapped = function(skill) if skill == "MAGIC" then error("no such skill") end return real(skill) end
+    local levels = Stats.Read().levels; Mock.install()
+    assert(levels.Magic == nil and levels.Ranged == 120)
+end
 function T.a_game_call_that_fails_reads_as_nothing()
     local real = var; var = nil
     local ok, s = pcall(Stats.Read); var = real

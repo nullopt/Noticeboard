@@ -61,10 +61,10 @@ local function defaultSettings()
              alertBeforeStart = true, hidden = { "Brindle", "Stagshead" } }
 end
 
--- Reads my kill counts, best times and combat achievement points from the game again.
+-- Reads my levels, kill counts, best times and combat achievement points from the game again.
 function Session.RefreshMe()
     local stats = Stats.Read()
-    state.me.kills, state.me.times, state.me.points = stats.kills, stats.times, stats.points
+    state.me.levels, state.me.kills, state.me.times, state.me.points = stats.levels, stats.kills, stats.times, stats.points
 end
 
 function Session.Reset()

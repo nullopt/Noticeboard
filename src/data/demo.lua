@@ -39,7 +39,7 @@ Demo.me = {
     name = "You",
     levels = { Necromancy = 99, Prayer = 99, Defence = 99, Magic = 99, Ranged = 120 },
     -- Kill counts and best times go under Bosses.StatKey names: "<boss>:hard" is what a Hard or enrage group asks for.
-    -- The session replaces these three with what the game says.
+    -- The session replaces the levels and these three with what the game says.
     kills = { amascut = 1034, ["amascut:hard"] = 1034, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
     times = { amascut = 292, ["amascut:hard"] = 292 },
     points = 1840,

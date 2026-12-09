@@ -1,12 +1,16 @@
--- The player's own kill counts, best kill times and combat achievement points, read from the game's player
--- variables. A probe on Beta on 2026-12-09 showed the client receives them, with no permission needed.
--- Values go under Bosses.StatKey names. A value the game does not give is left out, so its requirement
--- shows as not checked.
+-- The player's own values that requirements are checked against, read from the game: skill levels, kill
+-- counts, best kill times and combat achievement points. The last three come from the game's player
+-- variables; a probe on Beta on 2026-12-09 showed the client receives them, with no permission needed.
+-- Kill counts and times go under Bosses.StatKey names. A value the game does not give is left out, so its
+-- requirement shows as not checked.
 local Bosses = require("data/bosses")
+local Choices = require("data/choices")
 
 local Stats = {}
 
 local POINTS = "COMBAT_MASTERY_COMBATSCORE"
+local SKILL_TYPE = { Constitution = "HITPOINTS" }   -- the others are the skill's name in capitals
+local MAX_LEVEL = 120                               -- the highest level a requirement can ask for
 
 local function read(name)
     if name == nil then return nil end
@@ -21,10 +25,24 @@ local function seconds(ticks)
     return math.floor(ticks * 3 / 5)
 end
 
--- { kills = { [key] = count }, times = { [key] = seconds }, points = number or nil }
--- A Normal group counts every kill of the boss, hard mode included.
+-- The level the player's XP gives, held to 1..120.
+local function level(skill)
+    local ok, value = pcall(function() return Player.GetLevelUncapped(SkillType[SKILL_TYPE[skill] or string.upper(skill)]) end)
+    if not ok or type(value) ~= "number" then return nil end
+    return math.max(1, math.min(MAX_LEVEL, value))
+end
+
+local function loggedOut()
+    local ok, available = pcall(function() return Player.IsAvailable() end)
+    return ok and available == false
+end
+
+-- { levels = { [skill] = level }, kills = { [key] = count }, times = { [key] = seconds }, points = number or nil }
+-- A Normal group counts every kill of the boss, hard mode included. Logged out, everything is left out.
 function Stats.Read()
-    local kills, times = {}, {}
+    local levels, kills, times = {}, {}, {}
+    if loggedOut() then return { levels = levels, kills = kills, times = times } end
+    for _, skill in ipairs(Choices.SKILLS) do levels[skill] = level(skill) end
     for _, boss in ipairs(Bosses.list) do
         local names = boss.stats or {}
         local hardKey = Bosses.StatKey(boss.id, "Hard")
@@ -34,7 +52,7 @@ function Stats.Read()
         times[boss.id] = seconds(read(names.time))
         times[hardKey] = seconds(read(names.hardTime))
     end
-    return { kills = kills, times = times, points = read(POINTS) }
+    return { levels = levels, kills = kills, times = times, points = read(POINTS) }
 end
 
 return Stats

@@ -47,6 +47,13 @@ function Mock.install()
     var = { VarPlayer = setmetatable({}, { __index = function(_, name)
         if Mock.vars[name] ~= nil then return { value = Mock.vars[name] } end
     end }) }
+    -- The logged-in player, or nil for logged out. A level not listed is 1. These start as the demo player's.
+    Mock.player = { name = "You", levels = { NECROMANCY = 99, PRAYER = 99, DEFENCE = 99, MAGIC = 99, RANGED = 120 } }
+    SkillType = selfNamed()
+    Player = {
+        IsAvailable = function() return Mock.player ~= nil end,
+        GetLevelUncapped = function(skill) return Mock.player.levels[skill] or 1 end,
+    }
     local events = {}
     Event = setmetatable({}, { __index = function(_, name)
         events[name] = events[name] or eventFor(name)
