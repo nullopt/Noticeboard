@@ -81,6 +81,46 @@ function T.picking_a_boss_redraws_on_the_next_tick()
     end
     assert(found, "roles redrawn for Croesus")
 end
+-- A pick redraws only what it changed: every combo box builds its whole dropdown up front, so rebuilding the
+-- form on each pick stalled the game.
+local function liveCombos(dlg)
+    local out = {}
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do out[#out + 1] = c end
+    return out
+end
+local function noneDestroyed(list) for _, c in ipairs(list) do if c.destroyed then return false end end; return true end
+function T.a_plain_pick_keeps_every_combo_box()
+    local dlg = open(); local before = liveCombos(dlg)
+    PostView.Set("mode", "Hard"); Mock.fire("Logic", {})
+    assert(noneDestroyed(before) and #liveCombos(dlg) == #before)
+end
+function T.a_new_boss_updates_the_lists_in_place()
+    local dlg = open(); local boxes = liveCombos(dlg); local reqs = Fake.find(dlg, "Table")[1]
+    Fake.choose(dlg, 1, "croesus"); Mock.fire("Logic", {})
+    assert(not boxes[1].destroyed and not boxes[2].destroyed and not reqs.destroyed)
+    assert(#boxes[2].options.entries == #require("data/bosses").Get("croesus").modes and #reqs.options.rows == 0)
+end
+function T.group_size_redraws_only_the_roles()
+    local dlg = open(); local world
+    for _, c in ipairs(liveCombos(dlg)) do if #c.options.entries == 137 then world = c end end
+    PostView.Set("size", 3); Mock.fire("Logic", {})
+    local roles = 0
+    for _, c in ipairs(liveCombos(dlg)) do
+        for _, e in ipairs(c.options.entries) do if e.label == "Base tank (me)" then roles = roles + 1 end end
+    end
+    assert(not world.destroyed and roles == 1 and #rowsWith(dlg, "ComboBox", 2) >= 2)
+end
+function T.requirements_update_in_place()
+    local dlg = open(); local reqs = Fake.find(dlg, "Table")[1]
+    PostView.AddRequirement({ type = "kills", min = 5 }); Mock.fire("Logic", {})
+    assert(not reqs.destroyed and #reqs.options.rows == 4)
+    for _ = 1, 4 do PostView.AddRequirement({ type = "kills", min = 5 }) end; Mock.fire("Logic", {})
+    local add; for _, b in ipairs(Fake.find(dlg, "SimpleButton")) do if b.content == "Add" then add = b end end
+    assert(add.disabled and #reqs.options.rows == 8)
+end
+function T.the_preview_follows_each_pick()
+    local dlg = open(); PostView.Set("size", 3); Mock.fire("Logic", {}); assert(Fake.has(dlg, "1 / 3"))
+end
 function T.closing_cancels_a_pending_redraw()
     local dlg = open(); Fake.choose(dlg, 1, "croesus"); Fake.click(dlg, "Pin it to the board")
     local before = #dlg.window.children; Mock.fire("Logic", {}); assert(#dlg.window.children == before and dlg.destroyed)

@@ -156,23 +156,26 @@ local SETTERS = {
     end,
 }
 
+-- The part of the form a field's change makes stale, besides the preview (which every change redraws).
+local STALE = { boss = "boss", size = "roles", start = "starts" }
+
 -- Fields: boss, mode, purpose, size, world, start ("now", "15", "30" or minutes), loot, autoAccept, role (with a seat index).
 function PostView.Set(field, value, index)
     local setter = SETTERS[field]
     if not setter then return end
     setter(value, index)
-    if redraw then redraw() end
+    if redraw then redraw(STALE[field]) end
 end
 
 function PostView.AddRequirement(req)
     if #draft.requirements >= MAX_REQUIREMENTS then return end
     draft.requirements[#draft.requirements + 1] = req
-    if redraw then redraw() end
+    if redraw then redraw("requirements") end
 end
 
 function PostView.RemoveRequirement(index)
     table.remove(draft.requirements, index)
-    if redraw then redraw() end
+    if redraw then redraw("requirements") end
 end
 
 -- Layout, after the mockup: a label column on the left with related controls side by side, the preview on
@@ -181,6 +184,22 @@ PostView.FORM_WIDTH = 540
 local LABEL_WIDTH = 100
 local ROLES_PER_ROW = 3
 local REQUIREMENT_ROWS = 3   -- rows shown before the table scrolls
+
+-- A part of the form drawn again on its own: a holder that keeps its place in the form, around the content
+-- fill(inner) adds, which each redraw replaces.
+local function section(host, fill)
+    local s = { holder = host:AddContainer({}), fill = fill }
+    s.inner = s.holder:AddContainer({})
+    fill(s.inner)
+    return s
+end
+
+local function redrawSection(s)
+    s.inner:Destroy()
+    s.inner = s.holder:AddContainer({})
+    s.fill(s.inner)
+    s.holder:RefreshLayout()
+end
 
 -- A row of the form: the label, then the controls added by fill(row).
 local function line(form, label, fill)
@@ -260,7 +279,8 @@ end
 
 local function addRequirements(form)
     form:AddTitle("Requirements")
-    form:AddTable({
+    local parts = open.parts
+    parts.requirements = form:AddTable({
         fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
         height = HEADER_HEIGHT + ROW_HEIGHT * REQUIREMENT_ROWS, emptyText = "No requirements", rows = requirementRows(),
         columns = {
@@ -271,36 +291,39 @@ local function addRequirements(form)
         },
     })
     local row = form:AddContainer({ direction = "row" })
-    Combo.Add(row, TYPES, pending.type, function(v) resetPending(v); redraw() end, { width = 190 })
-    Combo.Add(row, whatItems(pending.type), pending.what, function(v) pending.what = v end,
+    Combo.Add(row, TYPES, pending.type, function(v) resetPending(v); redraw("pending") end, { width = 190 })
+    parts.what = Combo.Add(row, whatItems(pending.type), pending.what, function(v) pending.what = v end,
         { width = 140, disabled = pending.type ~= "level" and pending.type ~= "gear" })
-    Combo.Add(row, valueItems(pending.type), pending.value, function(v) pending.value = v end, { width = 130 })
-    row:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
+    parts.value = Combo.Add(row, valueItems(pending.type), pending.value, function(v) pending.value = v end, { width = 130 })
+    parts.add = row:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
         { width = 50, disabled = #draft.requirements >= MAX_REQUIREMENTS })
     form:AddCheckboxButton({ { text = "Accept anyone who meets all of them", value = "auto", selected = draft.autoAccept } }, {
         onChange = function(_, values) PostView.Set("autoAccept", #values > 0) end,
     })
 end
 
+local function modeItems() return strings(boss().modes, " mode") end
+local function sizeItems() return range(minimumSize(), boss().maxSize, 1) end
+
 local function addForm(form)
-    local b = boss()
+    local parts = open.parts
     form:AddTitle("The group")
     line(form, "Boss", function(row)
         Combo.Add(row, itemsOf(Bosses.list), draft.boss, function(v) PostView.Set("boss", v) end, { width = 200 })
-        Combo.Add(row, strings(b.modes, " mode"), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
+        parts.mode = Combo.Add(row, modeItems(), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
     end)
     line(form, "Purpose", function(row)
         Combo.Add(row, itemsOf(Choices.PURPOSES), draft.purpose, function(v) PostView.Set("purpose", v) end, { width = 200 })
     end)
     line(form, "Group size", function(row)
-        Combo.Add(row, range(minimumSize(), b.maxSize, 1), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
+        parts.size = Combo.Add(row, sizeItems(), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
         row:AddText({ text = "World", width = 50, maxLines = 1 })
         local worlds = {}
         for i, e in ipairs(Worlds.Entries()) do worlds[i] = { label = e.label, value = e.id } end
         Combo.Add(row, worlds, draft.world, function(v) PostView.Set("world", v) end, { width = 270 })
     end)
-    addRoles(form, b)
-    addStarts(form)
+    parts.roles = section(form, function(host) addRoles(host, boss()) end)
+    parts.starts = section(form, addStarts)
     line(form, "Loot", function(row)
         Combo.Add(row, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end, { width = 150 })
     end)
@@ -309,7 +332,7 @@ end
 
 local function addPreview(column)
     column:AddTitle("How it will look")
-    Card.Add(column, draft, Session.Me(), Session.Now())
+    open.parts.preview = section(column, function(host) Card.Add(host, draft, Session.Me(), Session.Now()) end)
     column:AddText({ text = "Your notice comes down by itself when the group is full or you log out.", colour = Theme.MUTED })
 end
 
@@ -326,8 +349,10 @@ local function addActions(host)
         { variant = "positive" })
 end
 
+-- Built once per Open. Picks then redraw only the parts they change (see refresh): every combo box builds
+-- its whole dropdown up front, so rebuilding the form on each pick stalled the game for a moment.
 local function build()
-    if open.form then open.form:Destroy() end
+    open.parts = {}
     open.form = open.window:AddContainer({})
     local columns = open.form:AddContainer({ direction = "row" })
     addForm(columns:AddContainer({ width = PostView.FORM_WIDTH }))
@@ -335,22 +360,53 @@ local function build()
     addActions(open.form)
 end
 
--- The form is rebuilt on the next game tick, never inside a pick: PrettyUI's combo box still uses itself
--- after its onChange returns (it closes its dropdown), so destroying it there raises in the client.
+-- The parts of the form made stale since the last redraw: boss, roles, starts, requirements, pending.
+local stale = {}
+
+-- Draws the stale parts again in place, and the preview, which every change touches.
+local function refresh()
+    local parts, p = stale, open.parts
+    stale = {}
+    if parts.boss then
+        Combo.SetItems(p.mode, modeItems(), draft.mode)
+        Combo.SetItems(p.size, sizeItems(), #draft.seats)
+        parts.roles, parts.requirements = true, true
+    end
+    if parts.roles then redrawSection(p.roles) end
+    if parts.starts then redrawSection(p.starts) end
+    if parts.requirements then
+        p.requirements:SetRows(requirementRows())
+        p.add:SetDisabled(#draft.requirements >= MAX_REQUIREMENTS)
+    end
+    if parts.pending then
+        Combo.SetItems(p.what, whatItems(pending.type), pending.what)
+        p.what:SetDisabled(pending.type ~= "level" and pending.type ~= "gear")
+        Combo.SetItems(p.value, valueItems(pending.type), pending.value)
+    end
+    redrawSection(p.preview)
+end
+
+-- Redraws happen on the next game tick, never inside a pick: PrettyUI's combo box still uses itself after its
+-- onChange returns (it closes its dropdown), so destroying it there raises in the client.
 local REDRAW_KEY = "noticeboard-post-redraw"
 local redrawPending = false
 
 local function cancelRedraw()
     if redrawPending then Event.Logic.Unsubscribe(REDRAW_KEY) end
     redrawPending = false
+    stale = {}
 end
 
-redraw = function()
-    if not open or redrawPending then return end
+-- part: what the change made stale besides the preview, or nil for the preview alone.
+redraw = function(part)
+    if not open then return end
+    if part then stale[part] = true end
+    if redrawPending then return end
     redrawPending = true
     Event.Logic.Subscribe(REDRAW_KEY, function()
-        cancelRedraw()
-        if open then UiLog.Safely(build) end
+        redrawPending = false
+        Event.Logic.Unsubscribe(REDRAW_KEY)
+        if open then UiLog.Safely(refresh) end
     end)
 end
 
