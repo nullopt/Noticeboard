@@ -9,6 +9,11 @@ function T.backdrop_fills_its_host_and_lets_clicks_through()
     assert(s.parent == h and s.sprite == Plugin.resources.cork and s.isTiling == true and s.clickthrough == true)
     assert(s.size[1] == 0 and s.size[2] == 0 and s.size[3] == 1.0 and s.size[4] == 1.0)
 end
+-- Made with NewComponent, the sprite would draw over the content laid out on top of it unless moved to the
+-- back (PrettyUI does the same for its own backgrounds: list.lua, panel_surface.lua).
+function T.backdrop_is_moved_behind_the_content()
+    assert(Art.Backdrop(host(), Plugin.resources.cork).movedToBack == true)
+end
 function T.backdrop_slices_and_fades_when_asked()
     local s = Art.Backdrop(host(), Plugin.resources.parchment, { margins = 16, alpha = 0.5 })
     assert(s.visualMargins[1] == 16 and s.alpha == 0.5 and s.isTiling == false)

@@ -119,6 +119,9 @@ local NOOPS = { "Show", "Hide", "RefreshLayout", "RefreshRowBackgrounds", "Refre
 for _, name in ipairs(NOOPS) do methods[name] = function() end end
 
 function methods.SetSize(self, ...) self.size = { ... } end
+-- The real client draws nonzero-category components (made with NewComponent) over category-zero content
+-- whatever the construction order, so artwork meant to sit underneath has to be moved to the back.
+function methods.MoveToBack(self) self.movedToBack = true end
 function methods.SetPos(self, ...) self.pos = { ... } end
 function methods.SetAssociatedObject(self, objectId) self.object = objectId end
 function methods.SetModel(self, modelType, modelId) self.modelType, self.modelId = modelType, modelId end

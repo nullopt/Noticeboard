@@ -21,7 +21,9 @@ function Art.Image(name)
     return image
 end
 
--- A raw sprite filling the host, under everything added to the host after it (so call this first).
+-- A raw sprite filling the host, behind the host's content. Made with NewComponent it gets a nonzero category,
+-- which the client draws over category-zero content whatever the construction order, so it is moved to the
+-- back (as PrettyUI does for its own backgrounds: list.lua, panel_surface.lua).
 -- Clicks pass through it to the buttons on top. options: tiling (repeat the image instead of stretching
 -- it), margins (3 x 3 slice: edges this wide keep their size), alpha.
 function Art.Backdrop(host, image, options)
@@ -33,6 +35,7 @@ function Art.Backdrop(host, image, options)
     sprite.isTiling = options.tiling == true
     if options.margins then sprite.visualMargins = ui.Margin.new(options.margins) end
     if options.alpha then sprite.alpha = options.alpha end
+    sprite:MoveToBack()
     return sprite
 end
 
