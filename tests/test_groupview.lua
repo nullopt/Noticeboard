@@ -48,6 +48,14 @@ function T.messages_scroll_to_the_last()
     local page = join(build()); assert(tableOf(page, "time").scrollView.scrollY == 5 * 24)
     Fake.click(page, "Banking"); assert(tableOf(page, "time").scrollView.scrollY == 6 * 24)
 end
+-- A chat button changes only the messages and the statuses, so the tab updates those two tables in place
+-- instead of rebuilding itself.
+function T.a_chat_button_updates_the_tab_in_place()
+    local page = join(build()); local log, party = tableOf(page, "time"), tableOf(page, "role")
+    Fake.click(page, "Ready")
+    assert(tableOf(page, "time") == log and not log.destroyed and not party.destroyed)
+    assert(#log.options.rows == 6 and party.options.rows[4].status == "Ready" and log.scrollView.scrollY == 6 * 24)
+end
 -- A rebuild with no new message (an applicant, a status) keeps where I had scrolled to.
 function T.messages_keep_their_place_without_a_new_one()
     local page = join(build()); tableOf(page, "time").scrollView.scrollY = 24

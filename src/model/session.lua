@@ -26,8 +26,9 @@ local function copy(value)
     return out
 end
 
-local function changed()
-    for _, fn in ipairs(changeListeners) do fn() end
+-- Listeners get what changed: "chat" when only my party's messages and statuses did, else nil (anything).
+local function changed(what)
+    for _, fn in ipairs(changeListeners) do fn(what) end
 end
 
 local function alert(kind, data)
@@ -247,7 +248,7 @@ function Session.Send(presetId, number)
     state.messages[#state.messages + 1] = { at = state.now, from = state.me.name, preset = presetId, number = number,
                                             text = Presets.Text(preset, number) }
     if preset.status then state.statuses[state.me.name] = preset.status end
-    changed()
+    changed("chat")
 end
 
 function Session.Steps()

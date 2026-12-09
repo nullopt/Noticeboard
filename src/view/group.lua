@@ -21,7 +21,7 @@ local MESSAGE_ROWS = 5
 local SAY_PER_ROW, HOST_PER_ROW = 4, 3
 local CELL_PADDING = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
 local FRAME = 0x716B61FF -- the thin line around the messages
--- The tab is rebuilt on every change, so the message list's place is kept here: the last message it showed
+-- The tab is rebuilt on most changes, so the message list's place is kept here: the last message it showed
 -- and where it was scrolled to.
 local chat = { last = nil, scrollY = 0 }
 
@@ -142,7 +142,7 @@ end
 local function addParty(column, party)
     title(column, "Party" .. Theme.SEP .. Notice.SeatsText(party.notice))
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
-    table_(column, {
+    built.party = table_(column, {
         { key = "role", label = "Role", width = 90, render = colouredCell("role", plain) },
         { key = "player", label = "Player", width = 130, render = colouredCell("player", plain) },
         { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
@@ -155,6 +155,20 @@ local function messageRows(party)
         rows[i] = { time = Format.Clock(m.at), from = m.from, message = m.text }
     end
     return rows
+end
+
+-- On the last message when it is new (one came in, or I pressed a chat button), else where I left it.
+-- PrettyUI's Table has no scroll method; its scroll view has (Table:Rebuild uses it), and clamps.
+local function placeMessages(list, party)
+    local last = party.messages[#party.messages]
+    local view = list.scrollView
+    if view then view:SetScrollPosition(last ~= chat.last and #party.messages * ROW_HEIGHT or chat.scrollY) end
+    chat.last = last
+end
+
+local function keepScroll()
+    local view = built.messages and built.messages.scrollView
+    if view then chat.scrollY = view.scrollY or 0 end
 end
 
 -- Messages as the mockup's framed list: no header, the time dimmed, the sender in gold.
@@ -170,12 +184,7 @@ local function addMessages(column, party)
     }, rows, { height = height, headerHeight = 0, emptyText = "No messages yet.",
                colours = { rowOdd = 0x181613FF, rowEven = 0x181613FF } })
     frame(box)
-    -- On the last message when it is new (one came in, or I pressed a chat button), else where I left it.
-    -- PrettyUI's Table has no scroll method; its scroll view has (Table:Rebuild uses it), and clamps.
-    local last = party.messages[#party.messages]
-    local view = list.scrollView
-    if view then view:SetScrollPosition(last ~= chat.last and #rows * ROW_HEIGHT or chat.scrollY) end
-    chat.last = last
+    placeMessages(list, party)
     built.messages = list
 end
 
@@ -286,11 +295,25 @@ function GroupView.Build(page, actions)
     GroupView.Refresh()
 end
 
-function GroupView.Refresh()
+-- A chat change (my own message) changes only the messages and the statuses, and my own message is never a
+-- step (steps come from the host, who has no steps list), so the two tables take their new rows in place:
+-- rebuilding the tab's buttons and tables stalls the game for a moment. False when there are no tables.
+local function refreshChat()
+    local party = Session.Party()
+    if not (party and built.party and built.messages) then return false end
+    keepScroll()
+    built.party:SetRows(partyRows(party))
+    built.messages:SetRows(messageRows(party), true)
+    placeMessages(built.messages, party)
+    return true
+end
+
+-- what is Session's change: "chat" updates the tables in place, anything else rebuilds the tab.
+function GroupView.Refresh(what)
     if not built then return end
-    local view = built.messages and built.messages.scrollView
-    if view then chat.scrollY = view.scrollY or 0 end
-    built.messages = nil
+    if what == "chat" and refreshChat() then return end
+    keepScroll()
+    built.messages, built.party = nil, nil
     if built.root then built.root:Destroy() end
     built.root = built.page:AddContainer({})
     local role = Session.Role()

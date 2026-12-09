@@ -66,6 +66,12 @@ function T.take_down() local S = fresh(); S.Pin(S.FindNotice("n1")); S.TakeDown(
 function T.leave() local S = fresh(); S.OpenParty(S.Apply("n1", "DPS").id); S.Leave(); assert(S.Role() == "none" and S.Party() == nil) end
 function T.reset_does_not_leak_into_demo() local S = fresh(); S.Pin(S.FindNotice("n1")); S.Reset(); assert(#S.Notices() == 8 and require("data/demo").notices[1].seats[4].member == nil) end
 function T.on_change_fires_once_per_action() local S = fresh(); local n = 0; S.OnChange(function() n = n + 1 end); S.Apply("n2", "DPS"); assert(n == 1) end
+-- Saying something changes only my party's chat, and says so, so the views can skip the rest.
+function T.send_reports_a_chat_change()
+    local S = fresh(); S.OpenParty(S.Apply("n1", "DPS").id); local seen = {}
+    S.OnChange(function(what) seen[#seen + 1] = what or "all" end); S.Send("ready"); S.Leave()
+    assert(table.concat(seen, ",") == "chat,all", table.concat(seen, ","))
+end
 function T.preset_text() local P = require("data/presets"); assert(P.Text(P.Get("hop"), 84) == "Hop to world 84" and P.Text(P.Get("ready")) == "Ready") end
 function T.edit_replaces_my_notice_and_keeps_its_identity()
     local S = fresh(); S.Pin(S.FindNotice("n1")); local n = 0; S.OnChange(function() n = n + 1 end)

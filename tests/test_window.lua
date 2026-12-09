@@ -20,4 +20,14 @@ function T.title_bar_names_my_group()
     Session.TakeDown(); Window.Refresh(); assert(w.title == "Noticeboard", w.title)
     Window.Shutdown()
 end
+-- A chat button changes only the My group tab: the board and my applications keep what they built.
+function T.a_chat_change_leaves_the_other_tabs_alone()
+    Session.Reset(); Window.Open(); Session.OpenParty(Session.Apply("n1", "DPS").id); Window.Refresh(); local w
+    for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    local tabs = Fake.find(w, "Tabs")[1]; local kept = {}
+    for _, i in ipairs({ 1, 3 }) do for _, c in ipairs(Fake.find(tabs:GetPage(i), "Container")) do kept[#kept + 1] = c end end
+    Session.Send("ready"); Window.Refresh("chat")
+    for _, c in ipairs(kept) do assert(not c.destroyed, c.kind) end
+    Window.Shutdown()
+end
 return T
