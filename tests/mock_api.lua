@@ -96,7 +96,8 @@ function Mock.install()
     SkillType = selfNamed()
     Player = {
         IsAvailable = function() return Mock.player ~= nil end,
-        GetLevelUncapped = function(skill) return Mock.player.levels[skill] or 1 end,
+        GetEntity = function() return Mock.player and { displayName = Mock.player.name } end,
+        GetLevelUncapped = function(skill) return Mock.player and Mock.player.levels[skill] or 1 end,
     }
     local events = {}
     Event = setmetatable({}, { __index = function(_, name)
@@ -131,14 +132,6 @@ function Mock.install()
             return request
         end,
     }
-    -- The player: nil means logged out.
-    Mock.player = { name = "You", levels = {} }
-    Player = {
-        IsAvailable = function() return Mock.player ~= nil end,
-        GetEntity = function() return Mock.player and { displayName = Mock.player.name } end,
-        GetLevelUncapped = function(skill) return Mock.player and Mock.player.levels[skill] or 1 end,
-    }
-    SkillType = selfNamed()
     return Mock
 end
 
