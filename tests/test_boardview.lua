@@ -8,7 +8,7 @@ local function build()
 end
 local T = {}
 function T.eight_cards_in_two_rows() local page = build(); assert(#Fake.find(page, "Panel") == 8) end
-function T.best_match_first() local page = build(); assert(Fake.texts(Fake.find(page, "Panel")[1])[1] == "Amascut") end
+function T.best_match_first() local page = build(); assert(Fake.texts(Fake.find(page, "Panel")[1])[1] == "Croesus") end
 function T.filtering_rebuilds_the_grid()
     local page = build(); Fake.choose(page, 1, "vorago")
     assert(#Fake.find(page, "Panel") == 2); Fake.choose(page, 1, "any"); assert(#Fake.find(page, "Panel") == 8)
@@ -20,7 +20,7 @@ function T.empty_state()
 end
 function T.view_and_post_call_back()
     local page, seen = build(); Fake.click(Fake.find(page, "Panel")[1], "View"); Fake.click(page, "Post a notice")
-    assert(seen.notice.id == "n1" and seen.post)
+    assert(seen.notice.id == "n7" and seen.post)
 end
 function T.refresh_shows_a_new_notice() local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh(); assert(#Fake.find(page, "Panel") == 9) end
 -- PrettyUI never shrinks a row child below its own width (36-container-api.md), so every row must fit the

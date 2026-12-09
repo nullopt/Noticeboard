@@ -43,12 +43,15 @@ function Board.Sort(notices, values)
     for i, notice in ipairs(notices) do
         local summary = Check.All(notice, values)
         local _, tone = Check.Verdict(summary)
-        keyed[i] = { notice = notice, good = tone == "good", missed = summary.missed, index = i }
+        keyed[i] = { notice = notice, good = tone == "good", missed = summary.missed, index = i,
+                     free = #notice.seats - Notice.Filled(notice) }
     end
+    -- Within a match level, the groups nearest full and then the oldest come first, so they fill first.
     table.sort(keyed, function(a, b)
         if a.good ~= b.good then return a.good end
         if a.missed ~= b.missed then return a.missed < b.missed end
-        if a.notice.postedAt ~= b.notice.postedAt then return a.notice.postedAt > b.notice.postedAt end
+        if a.free ~= b.free then return a.free < b.free end
+        if a.notice.postedAt ~= b.notice.postedAt then return a.notice.postedAt < b.notice.postedAt end
         return a.index < b.index
     end)
     local out = {}

@@ -20,7 +20,7 @@ function T.title_snapshot_line_and_both_sections()
 end
 function T.requirement_results_are_shown()
     local d = open(1); local tbl = Fake.find(d.window, "Table")[1]
-    assert(tbl and #tbl.options.columns == 3 and tbl.options.columns[3].label == "Tier 95 weapon" and tbl.options.rows[1].r3 == "Tier 95")
+    assert(tbl and #tbl.options.columns == 4 and tbl.options.columns[2].label == "Tier 100 weapon" and tbl.options.rows[1].r2 == "Tier 100")
 end
 function T.backpack_is_four_by_seven_with_counts()
     local g = Fake.find(open(1).window, "ItemGrid")[1]; assert(g.options.columns == 4 and g.options.rows == 7)

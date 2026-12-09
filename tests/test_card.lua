@@ -6,7 +6,15 @@ local T = {}
 function T.lines()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local t = Fake.texts(h)
-    assert(table.concat(t, "|") == "Amascut|2m|Experienced|Seats|3 / 5|Needs|DPS, Any role|World|84 - UK|Starts|Now|You qualify", table.concat(t, "|"))
+    assert(table.concat(t, "|") == "Amascut|2m|Experienced - Enrage 1000%|Seats|3 / 5|Needs|DPS, Any role|World|84 - UK|Starts|Now|You qualify", table.concat(t, "|"))
+end
+-- Amascut's modes: Normal and the six enrage levels. The mode shows beside the purpose only when it is not Normal.
+function T.amascut_enrage_modes()
+    local modes = table.concat(require("data/bosses").Get("amascut").modes, ",")
+    assert(modes == "Normal,Enrage 100%,Enrage 500%,Enrage 750%,Enrage 1000%,Enrage 2000%,Enrage 4000%", modes)
+end
+function T.normal_mode_is_not_shown()
+    local h = host(); Card.Add(h, Demo.notices[2], Demo.me, Demo.now); assert(Fake.texts(h)[3] == "Learner", Fake.texts(h)[3])
 end
 function T.verdict_colour()
     local h = host(); Card.Add(h, Demo.notices[5], Demo.me, Demo.now)
@@ -70,7 +78,7 @@ function T.lines_under_the_header_and_above_the_verdict()
         else local t = Fake.find(child, "Text")[1]; kinds[i] = t and t.content or "?" end
     end
     local text = table.concat(kinds, "|")
-    assert(text == "Amascut|line|Experienced|Seats|Needs|World|Starts|line|You qualify", text)
+    assert(text == "Amascut|line|Experienced - Enrage 1000%|Seats|Needs|World|Starts|line|You qualify", text)
     for _, r in ipairs(Fake.find(panel, "Rectangle")) do assert(r.rgba == Theme.RULE and r.fill == true) end
 end
 -- The line under the header runs edge to edge: its container starts at x = 0 and spans the panel's full
@@ -90,58 +98,38 @@ function T.my_group_is_greyed_out()
     for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.MUTED, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
 end
--- Each boss has its chat head before its name, drawn as the NPC's head model.
-function T.boss_head_before_the_name()
+-- Each boss has its picture before its name: the plugin's own resources/boss_<id>.png (from the wiki's
+-- Bosses page, cropped by tools/make-boss-icons.py), drawn at the icon's size.
+function T.boss_picture_before_the_name()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
-    local icon = Fake.find(h, "Model")[1]
-    assert(icon and icon.modelType == ui.ModelType.NPC_HEAD and icon.modelId == require("data/bosses").Get("amascut").head)
-    local boss = require("data/bosses").Get("amascut")
-    assert(type(Theme.HEAD_VIEW_DISTANCE) == "number" and icon.viewDistance == (boss.headDistance or Theme.HEAD_VIEW_DISTANCE), "the head needs a camera distance to be visible")
+    local icon = Fake.find(h, "Sprite")[1]
+    assert(icon and icon.sprite == Plugin.resources.boss_amascut and icon.size[1] == 28 and icon.size[2] == 28)
     local header = icon.parent.parent; assert(header.children[1] == icon.parent and Fake.find(header.children[2], "Text")[1].content == "Amascut")
 end
--- Every boss has a face: a chat head, a framed body, or at least its trophy icon.
-function T.every_boss_has_a_face()
-    for _, b in ipairs(require("data/bosses").list) do assert(type(b.icon) == "number", b.id) end
+-- Every boss has a picture file, and a trophy item for when the client has not loaded it.
+function T.every_boss_has_a_picture_and_a_trophy()
+    for _, b in ipairs(require("data/bosses").list) do
+        local f = io.open("src/resources/boss_" .. b.id .. ".png", "rb"); assert(f, "boss_" .. b.id .. ".png missing"); f:close()
+        assert(type(b.icon) == "number", b.id)
+    end
 end
--- Sanctum of Rebirth: no NPC of it has a chat head (Beta), so it shows Roar of Awakening, Nakatra's wand.
-function T.sanctum_shows_roar_of_awakening()
-    local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
-    assert(#Fake.find(h, "Model") == 0 and Fake.find(h, "Sprite")[1].object == 57162)
+-- The client only sees resource files present when it started: without the picture, the trophy shows.
+function T.trophy_when_the_picture_is_not_loaded()
+    local saved = Plugin.resources; Plugin.resources = { ribbon = {} }
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now); Plugin.resources = saved
+    local icon = Fake.find(h, "Sprite")[1]
+    assert(icon.sprite == nil and icon.object == require("data/bosses").Get("amascut").icon and icon.size[1] == 28)
+    -- The log says which resources the client does see, so a report shows why the picture is missing.
+    assert(PersistentDB:Get("ui_report"):find("no picture boss_amascut; resources: ribbon", 1, true))
 end
--- An item icon can be drawn larger than its box, centred: the wand reads small at the box's size.
-function T.sanctum_icon_is_drawn_a_little_larger()
-    local scale = require("data/bosses").Get("sanctum").iconScale; assert(type(scale) == "number" and scale > 1)
-    local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
-    local sprite = Fake.find(h, "Sprite")[1]; local size = sprite.size[1]
-    assert(size > 28 and sprite.pos[1] == -math.floor((size - 28) / 2))
-end
-function T.solak_and_vorago_have_their_own_heads()
-    local B = require("data/bosses"); assert(B.Get("solak").head == 25511 and B.Get("vorago").head == 23864)
-end
-function T.trophy_when_no_head()
-    local Bosses = require("data/bosses"); local b = Bosses.Get("amascut"); local head = b.head; b.head = nil
-    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now); b.head = head
-    assert(#Fake.find(h, "Model") == 0 and Fake.find(h, "Sprite")[1].object == b.icon)
+function T.no_head_models()
+    local h = host(); for _, notice in ipairs(Demo.notices) do Card.Add(h, notice, Demo.me, Demo.now) end
+    assert(#Fake.find(h, "Model") == 0)
 end
 function T.unknown_boss_has_no_icon()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
     assert(#Fake.find(h, "Sprite") == 0 and #Fake.find(h, "Model") == 0)
 end
--- A boss whose head model is small gets its own, closer camera (Solak looked tiny at the default).
-function T.a_boss_can_have_its_own_camera_distance()
-    local B = require("data/bosses"); local solak = B.Get("solak")
-    assert(type(solak.headDistance) == "number" and solak.headDistance < Theme.HEAD_VIEW_DISTANCE)
-    local h = host(); Card.Add(h, Demo.notices[3], Demo.me, Demo.now)
-    assert(Fake.find(h, "Model")[1].viewDistance == solak.headDistance)
-end
--- Heads are not animated: no animation is set (animID = -1 did not stop an NPC's own idle on Beta, so a
--- head whose NPC animates is swapped for another NPC instead).
-function T.heads_are_not_animated()
-    local h = host(); for _, notice in ipairs(Demo.notices) do Card.Add(h, notice, Demo.me, Demo.now) end
-    for _, m in ipairs(Fake.find(h, "Model")) do assert(m.animID == nil, m.modelId) end
-    assert(Theme.HEAD_ANIM == nil)
-end
-function T.amascut_uses_her_quest_avatar() assert(require("data/bosses").Get("amascut").head == 25317) end
 -- A long boss name scrolls in its own box; the age keeps its own width, so it always fits.
 function T.long_names_scroll_and_the_age_still_fits()
     local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)

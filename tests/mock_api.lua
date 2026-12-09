@@ -33,6 +33,12 @@ function Mock.install()
     end })
     log = function() end
     Vector3 = { new = function(x, y, z) return { x = x, y = y, z = z } end }
+    -- Plugin.resources mirrors src/resources: files are keyed by name without extension.
+    local resources = {}
+    for _, b in ipairs({ "amascut", "vorago", "solak", "zamorak", "aod", "croesus", "sanctum" }) do
+        resources["boss_" .. b] = { imageResource = true, path = "resources/boss_" .. b .. ".png" }
+    end
+    Plugin = { resources = resources }
     Mock.db = {}
     PersistentDB = {}
     function PersistentDB:Set(key, value) Mock.db[key] = value return true end

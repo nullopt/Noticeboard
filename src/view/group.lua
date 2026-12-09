@@ -14,8 +14,16 @@ local GroupView = {}
 
 local built          -- { page, actions, root }
 local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
-local BUTTONS_PER_ROW = 3
-local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
+-- Sizes from the mockup (screen 5): table rows 24 high under a 30-unit header, messages five rows deep, the
+-- say buttons four to a row and the host's three.
+local ROW_HEIGHT, HEADER_HEIGHT = 24, 30
+local MESSAGE_ROWS = 5
+local SAY_PER_ROW, HOST_PER_ROW = 4, 3
+local CELL_PADDING = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
+local FRAME = 0x716B61FF -- the thin line around the messages
+-- The tab is rebuilt on every change, so the message list's place is kept here: the last message it showed
+-- and where it was scrolled to.
+local chat = { last = nil, scrollY = 0 }
 
 local function bossName(notice)
     local boss = Bosses.Get(notice.boss)
@@ -32,13 +40,48 @@ local function act(fn, ...)
     return UiLog.Safely(fn, ...)
 end
 
--- Buttons in rows of three, so a row never runs past the narrowest window.
+-- A section heading as in the mockup: gold, in the bold body font.
+local function title(host, text)
+    host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
+end
+
+local function rect(box, rgba)
+    local r = prettyui.NewComponent(ui.Rectangle, box.content)
+    r.fill = true
+    r.rgba = rgba
+    r.clickthrough = true
+    return r
+end
+
+-- A thin frame on the box's edges, drawn over what is in it.
+local function frame(box)
+    rect(box, FRAME):SetSize(0, 1, 1.0, 0)
+    local bottom = rect(box, FRAME); bottom:SetPos(0, -1, 0, 1.0); bottom:SetSize(0, 1, 1.0, 0)
+    rect(box, FRAME):SetSize(1, 0, 0, 1.0)
+    local right = rect(box, FRAME); right:SetPos(-1, 0, 1.0, 0); right:SetSize(1, 0, 0, 1.0)
+end
+
+-- The line above the bottom buttons: light over dark, as in the mockup.
+local function divider(host)
+    local box = host:AddContainer({ height = 2 })
+    rect(box, 0x665A3AFF):SetSize(0, 1, 1.0, 0)
+    local dark = rect(box, 0x12100DFF); dark:SetPos(0, 1); dark:SetSize(0, 1, 1.0, 0)
+end
+
+-- Buttons in rows of perRow; PrettyUI rows do not wrap.
 local function buttonRows(host, buttons, perRow)
     local row
     for i, b in ipairs(buttons) do
-        if (i - 1) % (perRow or BUTTONS_PER_ROW) == 0 then row = host:AddContainer({ direction = "row" }) end
+        if (i - 1) % perRow == 0 then row = host:AddContainer({ direction = "row" }) end
         row:AddSimpleButton(b.text, b.action, { disabled = b.disabled })
     end
+end
+
+-- Buttons at the right of their row.
+local function rightButtons(host, buttons)
+    local row = host:AddContainer({ direction = "row" })
+    row:AddContainer({ grow = 1, height = 1 })
+    for _, b in ipairs(buttons) do row:AddSimpleButton(b.text, b.action) end
 end
 
 local function presetButtons(host, hostOnly, enabled, world, perRow)
@@ -56,18 +99,54 @@ end
 local function table_(host, columns, rows, options)
     local opts = { fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns, rows = rows }
     for k, v in pairs(options or {}) do opts[k] = v end
-    opts.height = opts.height or HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows)
+    opts.height = opts.height or opts.headerHeight + ROW_HEIGHT * math.max(1, #rows)
     return host:AddTable(opts)
+end
+
+-- A table cell whose text colour comes from its row (a table colours by column): colourOf(row) picks it.
+local function colouredCell(key, colourOf)
+    return function(cell, row, width, height)
+        local text = prettyui.NewComponent(ui.Text, cell)
+        text:SetPos(CELL_PADDING, 0)
+        text:SetSize(width - 2 * CELL_PADDING, height)
+        text.content = tostring(row[key] or "")
+        text.font = id.Font.MUSEO_SANS_13PT_REGULAR
+        text.rgba = colourOf(row)
+        text.maxLines = 1
+        text.alignVertical = ui.AlignMode.CENTRE
+        text.clickthrough = true
+        return nil
+    end
+end
+
+local function statusColour(status)
+    if status == "Ready" then return Theme.STATUS.ready end
+    if status == "Not ready" then return Theme.MUTED end
+    return Theme.STATUS.soon   -- "5 minutes", "10 minutes"
 end
 
 local function partyRows(party)
     local rows = {}
     for i, m in ipairs(party.members) do
-        local player = m.name or "open"
-        if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
-        rows[i] = { role = m.role, player = player, status = m.name and m.status or "on the board" }
+        if m.name then
+            local player = m.name
+            if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
+            rows[i] = { role = m.role, player = player, status = m.status, statusColour = statusColour(m.status) }
+        else
+            rows[i] = { role = m.role, player = "open on the board", status = "", muted = true }
+        end
     end
     return rows
+end
+
+local function addParty(column, party)
+    title(column, "Party" .. Theme.SEP .. Notice.SeatsText(party.notice))
+    local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
+    table_(column, {
+        { key = "role", label = "Role", width = 90, render = colouredCell("role", plain) },
+        { key = "player", label = "Player", width = 130, render = colouredCell("player", plain) },
+        { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
+    }, partyRows(party))
 end
 
 local function messageRows(party)
@@ -78,17 +157,42 @@ local function messageRows(party)
     return rows
 end
 
-local function addMessages(root, party)
-    root:AddTitle("Messages")
-    table_(root, {
-        { key = "time", label = "Time", width = 70, stretch = false },
-        { key = "from", label = "From", width = 120, stretch = false },
-        { key = "message", label = "Message", width = 300 },
-    }, messageRows(party), { height = HEADER_HEIGHT + ROW_HEIGHT * 5, emptyText = "No messages yet." })
+-- Messages as the mockup's framed list: no header, the time dimmed, the sender in gold.
+local function addMessages(column, party)
+    title(column, "Messages")
+    local height = ROW_HEIGHT * MESSAGE_ROWS
+    local box = column:AddContainer({ height = height })
+    local rows = messageRows(party)
+    local list = table_(box, {
+        { key = "time", label = "", width = 60, stretch = false, colour = Theme.MUTED },
+        { key = "from", label = "", width = 90, stretch = false, colour = Theme.GOLD },
+        { key = "message", label = "", width = 300 },
+    }, rows, { height = height, headerHeight = 0, emptyText = "No messages yet.",
+               colours = { rowOdd = 0x181613FF, rowEven = 0x181613FF } })
+    frame(box)
+    -- On the last message when it is new (one came in, or I pressed a chat button), else where I left it.
+    -- PrettyUI's Table has no scroll method; its scroll view has (Table:Rebuild uses it), and clamps.
+    local last = party.messages[#party.messages]
+    local view = list.scrollView
+    if view then view:SetScrollPosition(last ~= chat.last and #rows * ROW_HEIGHT or chat.scrollY) end
+    chat.last = last
+    built.messages = list
+end
+
+-- The right column, the same for host and member: messages, the say buttons, the host's buttons (greyed for a
+-- member), a line, then the buttons for leaving.
+local function addTalk(column, party, isHost, bottomButtons)
+    addMessages(column, party)
+    title(column, "Say something")
+    presetButtons(column, false, true, nil, SAY_PER_ROW)
+    column:AddText({ text = "Host only", colour = Theme.MUTED, maxLines = 1 })
+    presetButtons(column, true, isHost, party.notice.world, HOST_PER_ROW)
+    divider(column)
+    rightButtons(column, bottomButtons)
 end
 
 local function addSteps(column)
-    column:AddTitle("What to do now")
+    title(column, "What to do now")
     local steps = Session.Steps()
     if #steps == 0 then
         column:AddText("Nothing yet. The host will say what to do.")
@@ -111,26 +215,17 @@ local function buildNone(root)
     root:AddSimpleButton("Post a notice", function() built.actions.post() end)
 end
 
--- Landscape, like the mockup: party and steps on the left, messages and buttons on the right.
-local function buildMember(root, party)
-    local notice = party.notice
-    local row = root:AddContainer({ direction = "row" })
-    local left = row:AddContainer({ width = 300, grow = 1 })
-    local right = row:AddContainer({ width = 360, grow = 1.2 })
-    left:AddTitle("Party" .. Theme.SEP .. Notice.SeatsText(notice))
-    table_(left, {
-        { key = "role", label = "Role", width = 90 },
-        { key = "player", label = "Player", width = 120 },
-        { key = "status", label = "Status", width = 100 },
-    }, partyRows(party))
-    addSteps(left)
+-- Two columns, like the mockup (screen 5): the party on the left, the talk on the right, 1 : 1.2.
+local function columns(root)
+    local row = root:AddContainer({ direction = "row", gap = 16 })
+    return row:AddContainer({ width = 300, grow = 1 }), row:AddContainer({ width = 360, grow = 1.2 })
+end
 
-    addMessages(right, party)
-    right:AddTitle("Say something")
-    presetButtons(right, false, true)
-    right:AddTitle("Host only")
-    presetButtons(right, true, false, notice.world, 2)
-    right:AddSimpleButton("Leave group", function() act(Session.Leave) end, { marginTop = 12 })
+local function buildMember(root, party)
+    local left, right = columns(root)
+    addParty(left, party)
+    addSteps(left)
+    addTalk(right, party, false, { { text = "Leave group", action = function() act(Session.Leave) end } })
 end
 
 local function findApplicant(id)
@@ -153,41 +248,28 @@ local function renderShow(cell, row, width, height)
     return prettyui.SimpleButton.new(cell, "Show", function()
         local applicant = findApplicant(row.id)
         if applicant and built.actions.gear then act(built.actions.gear, Session.MyNotice(), applicant) end
-    end, { categoryID = "auto", x = 6, y = 4, width = width - 12, height = height - 8 })
+    end, { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
--- Landscape, like the mockup: my group on the left (a third), applicants on the right (two thirds).
-local function buildHost(root, notice)
-    local row = root:AddContainer({ direction = "row" })
-    local left = row:AddContainer({ width = 230, grow = 1 })
-    local right = row:AddContainer({ width = 440, grow = 2 })
-    left:AddTitle("Your group" .. Theme.SEP .. Notice.SeatsText(notice))
-    local seats = {}
-    for i, seat in ipairs(notice.seats) do
-        local player = seat.member or "open"
-        if seat.member == Session.Me().name then player = "You" end
-        seats[i] = { role = seat.role, player = player }
-    end
-    table_(left, { { key = "role", label = "Role", width = 100 }, { key = "player", label = "Player", width = 110 } }, seats)
-    buttonRows(left, {
+-- The member's layout, with the applicants where a member has "What to do now", and the host's own buttons
+-- where a member has Leave group.
+local function buildHost(root, notice, party)
+    local left, right = columns(root)
+    addParty(left, party)
+    local applicants = Session.Applicants()
+    title(left, "Applicants" .. Theme.SEP .. #applicants .. " waiting")
+    table_(left, {
+        { key = "player", label = "Player", width = 85 },
+        { key = "wants", label = "Wants", width = 70 },
+        { key = "check", label = "Check", width = 180 },
+        { label = "", width = 64, stretch = false, render = renderShow },
+    }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
+    addTalk(right, party, true, {
         { text = "Edit notice", action = function()
             if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
         end },
         { text = "Take it down", action = function() act(Session.TakeDown) end },
-    }, 2)
-    left:AddTitle("Host only")
-    presetButtons(left, true, true, notice.world, 1)
-
-    local applicants = Session.Applicants()
-    right:AddTitle("Applicants" .. Theme.SEP .. #applicants .. " waiting")
-    table_(right, {
-        { key = "player", label = "Player", width = 110 },
-        { key = "wants", label = "Wants", width = 90 },
-        { key = "check", label = "Check", width = 220 },
-        { label = "", width = 80, stretch = false, render = renderShow },
-    }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
-    local party = Session.Party()
-    if party then addMessages(right, party) end
+    })
 end
 
 -- The window title while I am in a group: "Amascut - Experienced - World 84", plus the loot rule as a member.
@@ -206,6 +288,9 @@ end
 
 function GroupView.Refresh()
     if not built then return end
+    local view = built.messages and built.messages.scrollView
+    if view then chat.scrollY = view.scrollY or 0 end
+    built.messages = nil
     if built.root then built.root:Destroy() end
     built.root = built.page:AddContainer({})
     local role = Session.Role()
@@ -216,8 +301,8 @@ function GroupView.Refresh()
     local party = Session.Party()
     if role == "member" and party then
         buildMember(built.root, party)
-    elseif role == "host" and Session.MyNotice() then
-        buildHost(built.root, Session.MyNotice())
+    elseif role == "host" and Session.MyNotice() and party then
+        buildHost(built.root, Session.MyNotice(), party)
     else
         buildNone(built.root)
     end

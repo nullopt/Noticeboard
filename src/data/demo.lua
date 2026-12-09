@@ -2,7 +2,7 @@
 -- Only model/session reads this file.
 local Demo = {}
 
-Demo.now = 29938826   -- Thursday 20:26 game time
+Demo.now = 29938826 -- Thursday 20:26 game time
 
 -- A snapshot of gear when applying (model/loadout shape). Worn: the owner's own preset, as logged on Beta
 -- (2026-12-08): white partyhat, flawless cape, ornate hydrix amulet, augmented T95 wand and orb, Vorkath T92
@@ -11,21 +11,35 @@ Demo.now = 29938826   -- Thursday 20:26 game time
 local function loadout()
     local function item(id, count) return { id = id, count = count or 1 } end
     local pack = { item(4587), item(15332), item(15332), item(2434), item(2434), item(21630), item(565, 219),
-                   item(15272), item(15272), item(15272), item(15272), item(385), item(385), item(385) }
+        item(15272), item(15272), item(15272), item(15272), item(385), item(385), item(385) }
     for i = #pack + 1, 28 do pack[i] = false end
-    return { at = Demo.now - 2, pack = pack,
-             worn = { head = item(1048), cape = item(52504), neck = item(51073), weapon = item(57164), body = item(56118),
-                      offhand = item(57160), legs = item(56136), hands = item(56126), feet = item(56122), ring = item(51468),
-                      ammo = item(52586), pocket = item(52494) } }
+    return {
+        at = Demo.now - 2,
+        pack = pack,
+        worn = {
+            head = item(1048),
+            cape = item(52504),
+            neck = item(51073),
+            weapon = item(57164),
+            body = item(56118),
+            offhand = item(57160),
+            legs = item(56136),
+            hands = item(56126),
+            feet = item(56122),
+            ring = item(51468),
+            ammo = item(52586),
+            pocket = item(52494)
+        }
+    }
 end
 
 Demo.me = {
     name = "You",
-    levels = { Necromancy = 99, Prayer = 99, Defence = 99, Magic = 99, Ranged = 99 },
-    kills = { amascut = 61, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
+    levels = { Necromancy = 99, Prayer = 99, Defence = 99, Magic = 99, Ranged = 120 },
+    kills = { amascut = 1034, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
     times = { amascut = 292 },
     points = 1840,
-    gear = { Weapon = 95, Armour = 92, Shield = 90 },
+    gear = { Weapon = 100, Armour = 92, Shield = 90 },
     loadout = loadout(),
 }
 
@@ -33,44 +47,114 @@ local function level(skill, min) return { type = "level", skill = skill, min = m
 local function kills(min) return { type = "kills", min = min } end
 local function points(min) return { type = "points", min = min } end
 local function gear(slot, tier) return { type = "gear", slot = slot, tier = tier } end
+local function time(max) return { type = "time", max = max } end -- best time, in seconds
 
 -- seats: { "Role", "Member" } or { "Role" } for an open seat.
 local function notice(n)
     local seats = {}
     for i, s in ipairs(n.seats) do seats[i] = { role = s[1], member = s[2] } end
     return {
-        id = n.id, boss = n.boss, mode = "Normal", purpose = n.purpose, host = n.host, seats = seats,
-        world = n.world, startAt = n.startAt, loot = "split", requirements = n.requirements,
-        autoAccept = n.autoAccept or false, postedAt = Demo.now - n.age,
+        id = n.id,
+        boss = n.boss,
+        mode = n.mode or "Normal",
+        purpose = n.purpose,
+        host = n.host,
+        seats = seats,
+        world = n.world,
+        startAt = n.startAt,
+        loot = "split",
+        requirements = n.requirements,
+        autoAccept = n.autoAccept or false,
+        postedAt = Demo.now - n.age,
     }
 end
 
 Demo.notices = {
-    notice({ id = "n1", boss = "amascut", purpose = "experienced", host = "Harrow", world = 84, age = 2, autoAccept = true,
+    notice({
+        id = "n1",
+        boss = "amascut",
+        mode = "Enrage 1000%",
+        purpose = "experienced",
+        host = "Harrow",
+        world = 84,
+        age = 2,
+        autoAccept = true,
         seats = { { "Base tank", "Harrow" }, { "DPS", "Tindra" }, { "DPS", "Mossgiant" }, { "DPS" }, { "Any role" } },
-        requirements = { level("Necromancy", 99), kills(25), gear("Weapon", 95) } }),
-    notice({ id = "n2", boss = "vorago", purpose = "learner", host = "Pellam", world = 52, age = 4,
+        requirements = { level("Ranged", 99), gear("Weapon", 100), kills(200), time(300) }
+    }),
+    notice({
+        id = "n2",
+        boss = "vorago",
+        purpose = "learner",
+        host = "Pellam",
+        world = 52,
+        age = 4,
         seats = { { "Base tank" }, { "Bomb tank", "Pellam" }, { "DPS", "Orrin" }, { "DPS", "Wickett" }, { "DPS" }, { "DPS" }, { "DPS" } },
-        requirements = { level("Magic", 90), gear("Weapon", 90) } }),
-    notice({ id = "n3", boss = "solak", purpose = "experienced", host = "Olaf B", world = 84, age = 6, startAt = 29938830,
+        requirements = { level("Magic", 90), gear("Weapon", 90) }
+    }),
+    notice({
+        id = "n3",
+        boss = "solak",
+        purpose = "experienced",
+        host = "Olaf B",
+        world = 84,
+        age = 6,
+        startAt = 29938830,
         seats = { { "Base tank", "Olaf B" }, { "DPS", "Ferrin" }, { "DPS", "Juno" }, { "DPS" }, { "DPS" } },
-        requirements = { level("Prayer", 95), kills(50), gear("Armour", 92) } }),
-    notice({ id = "n4", boss = "zamorak", purpose = "learner", host = "Marrow", world = 68, age = 9,
+        requirements = { level("Prayer", 95), kills(50), gear("Armour", 92) }
+    }),
+    notice({
+        id = "n4",
+        boss = "zamorak",
+        purpose = "learner",
+        host = "Marrow",
+        world = 68,
+        age = 9,
         seats = { { "Base tank", "Marrow" }, { "Witcher", "Tansy" }, { "Any role" }, { "Any role" }, { "Any role" } },
-        requirements = {} }),
-    notice({ id = "n5", boss = "aod", purpose = "speed", host = "Vex", world = 52, age = 11,
+        requirements = {}
+    }),
+    notice({
+        id = "n5",
+        boss = "aod",
+        purpose = "speed",
+        host = "Vex",
+        world = 52,
+        age = 11,
         seats = { { "Base tank" }, { "Hammer", "Vex" }, { "Umbra", "Corbin" }, { "Glacies", "Ashby" }, { "Cruor", "Lune" },
-                  { "Fumus", "Rook" }, { "DPS" } },
-        requirements = { level("Necromancy", 99), kills(200), points(3000), gear("Weapon", 100) } }),
-    notice({ id = "n6", boss = "vorago", purpose = "achievements", host = "Brindle", world = 47, age = 14, startAt = 29941620,
+            { "Fumus",    "Rook" }, { "DPS" } },
+        requirements = { level("Necromancy", 99), kills(200), points(3000), gear("Weapon", 100) }
+    }),
+    notice({
+        id = "n6",
+        boss = "vorago",
+        purpose = "achievements",
+        host = "Brindle",
+        world = 47,
+        age = 14,
+        startAt = 29941620,
         seats = { { "Base tank", "Brindle" }, { "Bomb tank", "Stagshead" }, { "DPS" }, { "DPS" }, { "DPS" } },
-        requirements = { level("Necromancy", 99), kills(100), points(2000), gear("Weapon", 95) } }),
-    notice({ id = "n7", boss = "croesus", purpose = "hunt", host = "Dunmore", world = 58, age = 20,
+        requirements = { level("Necromancy", 99), kills(100), points(2000), gear("Weapon", 95) }
+    }),
+    notice({
+        id = "n7",
+        boss = "croesus",
+        purpose = "hunt",
+        host = "Dunmore",
+        world = 58,
+        age = 20,
         seats = { { "Hunter", "Dunmore" }, { "Woodcutting", "Ilsa" }, { "Mining", "Bracken" }, { "Any role" } },
-        requirements = { kills(20) } }),
-    notice({ id = "n8", boss = "sanctum", purpose = "experienced", host = "Calder", world = 84, age = 26,
+        requirements = { kills(20) }
+    }),
+    notice({
+        id = "n8",
+        boss = "sanctum",
+        purpose = "experienced",
+        host = "Calder",
+        world = 84,
+        age = 26,
         seats = { { "DPS", "Calder" }, { "DPS", "Wren" }, { "DPS" }, { "DPS" } },
-        requirements = { level("Necromancy", 95), kills(10) } }),
+        requirements = { level("Necromancy", 95), kills(10) }
+    }),
 }
 
 Demo.applications = {
@@ -85,16 +169,25 @@ local function applicant(id, name, role, amascutKills, shares)
     for _, skill in ipairs(require("data/choices").SKILLS) do levels[skill] = 99 end
     for _, boss in ipairs(require("data/bosses").list) do kills[boss.id] = 61 end
     kills.amascut = amascutKills
-    return { id = id, role = role, values = {
-        name = name, levels = levels, kills = kills, times = { amascut = 292 }, points = 1840,
-        gear = { Weapon = 95, Armour = 92, Shield = 90 }, loadout = shares ~= false and loadout() or nil,
-    } }
+    return {
+        id = id,
+        role = role,
+        values = {
+            name = name,
+            levels = levels,
+            kills = kills,
+            times = { amascut = 292 },
+            points = 1840,
+            gear = { Weapon = 100, Armour = 92, Shield = 90 },
+            loadout = shares ~= false and loadout() or nil,
+        }
+    }
 end
 
 Demo.applicants = {
-    applicant("p1", "Mossgiant", "DPS", 61),
+    applicant("p1", "Mossgiant", "DPS", 412),
     applicant("p2", "Quillon", "DPS", 4),
-    applicant("p3", "Sedge", "Any role", 61, false),
+    applicant("p3", "Sedge", "Any role", 230, false),
 }
 
 -- The party I join when I open the n1 party. Message times are minutes relative to Demo.now.
@@ -102,11 +195,11 @@ Demo.party = {
     noticeId = "n1",
     statuses = { Harrow = "Ready", Tindra = "Ready", Mossgiant = "5 minutes", You = "Not ready" },
     messages = {
-        { at = -2, from = "Harrow", preset = "hop", number = 84 },
-        { at = -2, from = "Harrow", preset = "fc" },
-        { at = -1, from = "Tindra", preset = "ready" },
+        { at = -2, from = "Harrow",    preset = "hop",   number = 84 },
+        { at = -2, from = "Harrow",    preset = "fc" },
+        { at = -1, from = "Tindra",    preset = "ready" },
         { at = -1, from = "Mossgiant", preset = "need5" },
-        { at = 0, from = "Harrow", preset = "invite" },
+        { at = 0,  from = "Harrow",    preset = "invite" },
     },
 }
 

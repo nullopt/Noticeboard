@@ -6,7 +6,7 @@ local function labels(d) local out = {}; for i, a in ipairs(d.actions) do out[i]
 local T = {}
 function T.missing_one()
     local d = open("n2"); assert(labels(d) == "Back to board,Apply")
-    d = open("n5"); assert(labels(d) == "Back to board,Apply anyway" and Fake.has(d, "You are missing 3 of 4 requirements."))
+    d = open("n5"); assert(labels(d) == "Back to board,Apply anyway" and Fake.has(d, "You are missing 2 of 4 requirements."))
 end
 function T.requirements_table()
     local rows = Fake.find(open("n5"), "Table")[1].options.rows

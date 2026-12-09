@@ -7,8 +7,8 @@ local Notice = require("model/notice")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
-local UiLog = require("view/uilog")
 local Marquee = require("view/marquee")
+local UiLog = require("view/uilog")
 
 local Card = {}
 
@@ -36,36 +36,35 @@ local function rule(panel, edgeToEdge)
     line.clickthrough = true
 end
 
--- The boss's face before its name: the chat head of its NPC (a native model of type NPC_HEAD), or, with no
--- head, its trophy item drawn as a native item sprite (as PrettyUI's ItemSlot draws items, without the frame).
+-- The boss's face before its name: its picture from the plugin's resources (the image files are 28 x 28), or,
+-- when the client has not loaded it (it only sees files present when it started), its trophy item drawn as a
+-- native item sprite (as PrettyUI's ItemSlot draws items, without the frame).
 local ICON_SIZE = 28
-local headsLogged = {}   -- boss id -> true once its head's settings are in the log (diagnostic, Beta)
 
-local function logHead(boss, face)
-    if headsLogged[boss.id] then return end
-    headsLogged[boss.id] = true
-    UiLog.Write(string.format("head %s npc %s: type %s, view %s, model %sx%s", boss.id, tostring(boss.head),
-        tostring(face.modelType), tostring(face.viewDistance), tostring(face.modelWidth), tostring(face.modelHeight)))
+-- resources/boss_<id>.png. A missing picture logs, once, the resource names the client does see.
+local missingLogged = false
+
+local function picture(boss)
+    local resources = Plugin.resources or {}
+    local image = resources["boss_" .. boss.id]
+    if image == nil and not missingLogged then
+        missingLogged = true
+        local names = {}
+        for k in pairs(resources) do names[#names + 1] = tostring(k) end
+        table.sort(names)
+        UiLog.Write("no picture boss_" .. boss.id .. "; resources: " .. table.concat(names, ","))
+    end
+    return image
 end
 
 local function icon(header, boss, muted)
-    if not boss or not (boss.head or boss.icon) then return end
+    if not boss then return end
+    local image = picture(boss)
+    if not (image or boss.icon) then return end
     local box = header:AddContainer({ width = ICON_SIZE, height = ICON_SIZE })
-    local face
-    if boss.head then
-        face = prettyui.NewComponent(ui.Model, box.content)
-        face:SetModel(ui.ModelType.NPC_HEAD, boss.head)
-        face.viewDistance = boss.headDistance or Theme.HEAD_VIEW_DISTANCE
-        logHead(boss, face)
-        face:SetSize(ICON_SIZE, ICON_SIZE)
-    else
-        face = prettyui.NewComponent(ui.Sprite, box.content)
-        face:SetAssociatedObject(boss.icon)
-        local size = math.floor(ICON_SIZE * (boss.iconScale or 1))
-        local inset = -math.floor((size - ICON_SIZE) / 2)
-        face:SetPos(inset, inset)
-        face:SetSize(size, size)
-    end
+    local face = prettyui.NewComponent(ui.Sprite, box.content)
+    if image then face.sprite = image else face:SetAssociatedObject(boss.icon) end
+    face:SetSize(ICON_SIZE, ICON_SIZE)
     face.clickthrough = true
     if muted then face.alpha = 0.5 end
 end
@@ -99,7 +98,10 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(Theme.GOLD), font = bold() })
     header:AddText({ text = Format.Age(notice.postedAt, now), colour = Theme.MUTED, maxLines = 1 })
     rule(panel, true)
-    panel:AddText({ text = Choices.PurposeName(notice.purpose), colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),
+    -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%".
+    local purpose = Choices.PurposeName(notice.purpose)
+    if notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
+    panel:AddText({ text = purpose, colour = colour(Theme.PURPOSE[notice.purpose]), font = bold(),
                     maxLines = 1, marginBottom = ROW_GAP })
     fact(panel, "Seats", Notice.SeatsText(notice), mine)
     fact(panel, "Needs", Notice.NeedsText(notice), mine, true)

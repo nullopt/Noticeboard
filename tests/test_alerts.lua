@@ -24,6 +24,6 @@ function T.show_respects_the_setting()
 end
 function T.pin_fires_applicant()
     Session.Reset(); local seen; Session.OnAlert(function(kind, data) seen = data end); Session.Pin(Session.FindNotice("n1"))
-    assert(seen.name == "Mossgiant" and seen.role == "DPS" and seen.line == "Meets all 3")
+    assert(seen.name == "Mossgiant" and seen.role == "DPS" and seen.line == "Meets all 4")
 end
 return T

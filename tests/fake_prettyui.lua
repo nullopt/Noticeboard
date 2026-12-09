@@ -28,6 +28,8 @@ local function newNode(kind, parent, args)
         node.content = { _owner = node }   -- raw children made with NewComponent land under this node
         node.root = { width = 900, height = 560 }
     end
+    -- A table scrolls in its own view (PrettyUI's Table.scrollView); this one records the position it is given.
+    if kind == "Table" then node.scrollView = { scrollY = 0, SetScrollPosition = function(view, y) view.scrollY = y end } end
     if parent then parent.children[#parent.children + 1] = node end
     return setmetatable(node, Node)
 end
