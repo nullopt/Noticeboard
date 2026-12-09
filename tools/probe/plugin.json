@@ -1,0 +1,10 @@
+{
+    "name": "Noticeboard probe",
+    "version": "0.0.1",
+    "contactEmailAddress": "nullgpt@protonmail.com",
+    "requiredPermissions": ["httpAccess"],
+    "optionalPermissions": [],
+    "urls": { "noticeboard": "https://noticeboard.nullopt.com" },
+    "requiredDependencies": {},
+    "optionalDependencies": {}
+}

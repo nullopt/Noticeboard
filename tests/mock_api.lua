@@ -17,6 +17,50 @@ local function eventFor(name)
     }
 end
 
+local function deepCopy(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for k, v in pairs(value) do copy[deepCopy(k)] = deepCopy(v) end
+    return copy
+end
+
+local Request = {}
+Request.__index = Request
+
+local function start(request, method, body, callback)
+    if request.active then error("request is already active", 3) end
+    request.method, request.body, request.callback, request.active = method, body, callback, true
+end
+function Request:AddHeader(key, value) self.headers[key] = value end
+function Request:Get(callback) start(self, "GET", nil, callback) end
+function Request:Post(data, callback) start(self, "POST", data, callback) end
+-- Cancel calls nobody; a test may still answer the request, to play a client that calls back anyway.
+function Request:Cancel() self.active, self.cancelled = false, true end
+
+local function complete(request, fields)
+    request.active, request.finished = false, true
+    for k, v in pairs(fields) do request[k] = v end
+    if request.callback then request.callback(request) end
+end
+
+-- reply = { status = 200, data = "", header = "" }
+function Mock.answer(request, reply)
+    complete(request, { successful = true, failed = false, timedOut = false, responseCode = reply.status,
+        data = reply.data or "", header = reply.header or "" })
+end
+
+-- The same answer, flagged as the client might flag a 4xx.
+function Mock.answerAsFailure(request, reply)
+    complete(request, { successful = false, failed = true, timedOut = false, responseCode = reply.status,
+        data = reply.data or "", header = reply.header or "" })
+end
+
+-- No answer: { timedOut = true } or { errorCode = 7, errorInfo = "..." }.
+function Mock.fail(request, reason)
+    complete(request, { successful = false, failed = not reason.timedOut, timedOut = reason.timedOut or false,
+        responseCode = 0, data = "", errorCode = reason.errorCode or 0, errorInfo = reason.errorInfo or "" })
+end
+
 function Mock.install()
     Mock.subscribers = {}
     -- The friends list's title label, "World <n>", or nil when its interface is not loaded.
@@ -69,12 +113,32 @@ function Mock.install()
     for _, name in ipairs({ "parchment", "cork", "pin", "shade_top", "shade_left", "shadow" }) do
         resources[name] = { imageResource = true, path = "resources/" .. name .. ".png" }
     end
-    Plugin = { resources = resources }
+    Plugin = { resources = resources, urls = { noticeboard = "https://noticeboard.nullopt.com" } }
     Mock.db = {}
     PersistentDB = {}
-    function PersistentDB:Set(key, value) Mock.db[key] = value return true end
-    function PersistentDB:Get(key) return Mock.db[key] end
+    -- The real database stores a copy and hands back a copy.
+    function PersistentDB:Set(key, value) Mock.db[key] = deepCopy(value) return true end
+    function PersistentDB:Get(key) return deepCopy(Mock.db[key]) end
     function PersistentDB:Delete(key) Mock.db[key] = nil return true end
+    -- HTTP: every request made, in order. Answer them with Mock.answer, Mock.answerAsFailure, Mock.fail.
+    Mock.requests = {}
+    HTTPRequest = {
+        new = function(base, path)
+            local request = setmetatable({ base = base, path = path, headers = {}, active = false, finished = false,
+                successful = false, failed = false, timedOut = false, responseCode = 0, errorCode = 0,
+                errorInfo = "", data = "", header = "" }, Request)
+            Mock.requests[#Mock.requests + 1] = request
+            return request
+        end,
+    }
+    -- The player: nil means logged out.
+    Mock.player = { name = "You", levels = {} }
+    Player = {
+        IsAvailable = function() return Mock.player ~= nil end,
+        GetEntity = function() return Mock.player and { displayName = Mock.player.name } end,
+        GetLevelUncapped = function(skill) return Mock.player and Mock.player.levels[skill] or 1 end,
+    }
+    SkillType = selfNamed()
     return Mock
 end
 
