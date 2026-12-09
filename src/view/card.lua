@@ -14,8 +14,8 @@ local Art = require("view/art")
 local Card = {}
 
 local LABEL_WIDTH = 64
--- Must match tools/make-board-art.py: the parchment's 3 x 3 slice width and the pin's size.
-local PARCHMENT_MARGIN = 16
+-- Must match tools/make-board-art.py: the pin's size. (The parchment picture is about a card's size; the board
+-- casts the card's shadow.)
 local PIN_SIZE = 16
 -- The card's rows sit this far in from the parchment's sides and top, as a panel's padding would put them.
 local INSET = { side = 14, top = 16, gap = 8 }
@@ -25,6 +25,12 @@ local function bold() return id.Font.MUSEO_SANS_15PT_BOLD end
 
 local function row(panel)
     return panel:AddContainer({ direction = "row", gap = 4, marginBottom = ROW_GAP })
+end
+
+-- A row is a native layer, which clips what it holds, and a right-aligned value's last letter ("East", "Now")
+-- reaches a little past its measured width. Ending the row with a spacer leaves it room (the gap plus 1).
+local function endRow(r)
+    r:AddContainer({ width = 1 })
 end
 
 -- A thin line across the card, as in the mockup. PrettyUI's Divider is a 60-unit sprite, so this is a
@@ -64,13 +70,16 @@ end
 -- scrolls: a value that can be wider than the card scrolls side to side, and shows in full on hover.
 local function fact(panel, palette, label, value, muted, scrolls)
     local r = row(panel)
-    r:AddText({ text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1 })
+    r:AddText({ text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1, shadowed = palette.shadowed })
     local colour = muted and palette.muted or palette.text
     if scrolls then
-        Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value })
+        Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value,
+                                shadowed = palette.shadowed })
     else
-        r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT })
+        r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
+                    shadowed = palette.shadowed })
     end
+    endRow(r)
 end
 
 -- The pin at the top centre, in the purpose's colour. No pin when its picture is not loaded.
@@ -95,7 +104,8 @@ local function sheet(host, options, notice, mine)
     end
     options.scrollable = nil
     local card = host:AddContainer(options)
-    Art.Backdrop(card, paper, { margins = PARCHMENT_MARGIN, alpha = mine and 0.5 or nil })
+    -- Opaque even when greyed out: faded over the cork, the muted ink would fall below WCAG AA contrast.
+    Art.Backdrop(card, paper)
     pin(card, Theme.PAPER, notice.purpose, mine)
     return card, Art.Inset(card, INSET), Theme.PAPER
 end
@@ -114,14 +124,16 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local header = row(body)
     icon(header, boss, mine)
     -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
-    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(palette.name), font = bold() })
-    header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1 })
+    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(palette.name), font = bold(),
+                                                                      shadowed = palette.shadowed })
+    header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1, shadowed = palette.shadowed })
+    endRow(header)
     rule(body, palette, true)
     -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%".
     local purpose = Choices.PurposeName(notice.purpose)
     if notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
     body:AddText({ text = purpose, colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
-                   maxLines = 1, marginBottom = ROW_GAP })
+                   maxLines = 1, marginBottom = ROW_GAP, shadowed = palette.shadowed })
     fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
     fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
     fact(body, palette, "World", Worlds.ShortLabel(notice.world), mine)
@@ -129,10 +141,12 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
 
     rule(body, palette)
     local footer = row(body)
-    footer:AddText({ text = mine or verdict, colour = colour(palette.tone[tone]), font = bold(), grow = 1, maxLines = 1 })
+    footer:AddText({ text = mine or verdict, colour = colour(palette.tone[tone]), font = bold(), grow = 1, maxLines = 1,
+                       shadowed = palette.shadowed })
     if onOpen then
         footer:AddSimpleButton("View", function() onOpen(notice) end, { width = 56 })
     end
+    endRow(footer)
     return card
 end
 

@@ -25,7 +25,7 @@ end
 -- which the client draws over category-zero content whatever the construction order, so it is moved to the
 -- back (as PrettyUI does for its own backgrounds: list.lua, panel_surface.lua).
 -- Clicks pass through it to the buttons on top. options: tiling (repeat the image instead of stretching
--- it), margins (3 x 3 slice: edges this wide keep their size), alpha.
+-- it), alpha. (The client ignores visualMargins on a sprite, so a picture cannot be drawn as a 3 x 3 slice.)
 function Art.Backdrop(host, image, options)
     options = options or {}
     local sprite = prettyui.NewComponent(ui.Sprite, host.content)
@@ -33,7 +33,6 @@ function Art.Backdrop(host, image, options)
     sprite:SetSize(0, 0, 1.0, 1.0)
     sprite.clickthrough = true
     sprite.isTiling = options.tiling == true
-    if options.margins then sprite.visualMargins = ui.Margin.new(options.margins) end
     if options.alpha then sprite.alpha = options.alpha end
     sprite:MoveToBack()
     return sprite

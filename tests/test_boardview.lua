@@ -6,18 +6,23 @@ local function build()
     local seen = {}; BoardView.Build(page, { openNotice = function(n) seen.notice = n end, post = function() seen.post = true end })
     return page, seen
 end
--- A card is the notice drawn on parchment: the parent of each parchment sprite.
+-- A card is a notice drawn on parchment: the card-height parent of a parchment sprite (the empty-state slip is
+-- parchment too, but not a card).
 local function cards(page)
     local out = {}
     for _, s in ipairs(Fake.find(page, "Sprite")) do
-        if s.sprite == Plugin.resources.parchment and not s.destroyed then out[#out + 1] = s.parent end
+        if s.sprite == Plugin.resources.parchment and not s.destroyed and s.parent.options.height == Theme.CARD_HEIGHT then
+            out[#out + 1] = s.parent
+        end
     end
     return out
 end
 local function spriteOfPage(page, image)
     for _, s in ipairs(Fake.find(page, "Sprite")) do if s.sprite == image and not s.destroyed then return s end end
 end
-local function isCard(node) return node.children[1] ~= nil and node.children[1].sprite == Plugin.resources.parchment end
+local function isCard(node)
+    return node.children[1] ~= nil and node.children[1].sprite == Plugin.resources.parchment and node.options.height == Theme.CARD_HEIGHT
+end
 local T = {}
 function T.eight_cards_in_two_rows() local page = build(); assert(#cards(page) == 8) end
 function T.best_match_first() local page = build(); assert(Fake.texts(cards(page)[1])[1] == "Croesus") end
@@ -119,12 +124,12 @@ function T.cork_and_frame_behind_the_grid()
     local page = build(); local cork = spriteOfPage(page, Plugin.resources.cork)
     assert(cork and cork.isTiling and cork.clickthrough and cork.size[3] == 1.0 and cork.size[4] == 1.0)
     local frame = Fake.find(cork.parent, "Rectangle")[1]
-    assert(frame.parent == cork.parent and frame.fill == false and frame.outlineThickness == 6 and frame.rgba == Theme.FRAME)
+    assert(frame.parent == cork.parent and frame.fill == false and frame.outlineThickness == 8 and frame.rgba == 0x55351BFF)
     assert(frame.clickthrough and frame.size[3] == 1.0 and frame.size[4] == 1.0)
 end
 function T.cork_shows_between_cards()
     local page = build(); local row = cards(page)[1].parent
-    assert(row.options.gap == 12 and Theme.CARD_GAP == 12 and row.parent.options.gap == 16 and Theme.ROW_GAP == 16)
+    assert(row.options.gap == 12 and row.parent.options.gap == 16)
 end
 -- Refreshing rebuilds the cards only: the cork and frame stay, so they do not pile up.
 function T.art_is_made_once_per_build()
@@ -134,10 +139,20 @@ function T.art_is_made_once_per_build()
     for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness and not r.destroyed then frames = frames + 1 end end
     assert(corks == 1 and frames == 1, corks .. " corks, " .. frames .. " frames")
 end
-function T.empty_state_reads_on_cork()
+-- No ink colour reaches WCAG AA contrast on the speckled cork, so the message is written on a parchment slip.
+function T.empty_state_is_written_on_parchment()
     local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed")
     for _, t in ipairs(Fake.find(page, "Text")) do
-        if t.content == "No notices match these filters." then assert(t.options.colour == Theme.PAPER.text); return end
+        if t.content == "No notices match these filters." then
+            assert(t.options.colour == Theme.PAPER.text and t.options.shadowed == false)
+            local node, slip = t.parent, nil
+            while node and not slip do
+                if node.children[1] and node.children[1].sprite == Plugin.resources.parchment then slip = node end
+                node = node.parent
+            end
+            assert(slip, "no parchment behind the message")
+            return
+        end
     end
     error("no empty message")
 end
@@ -146,9 +161,73 @@ function T.board_builds_without_cork()
     local saved = Plugin.resources.cork; Plugin.resources.cork = nil
     local ok, err = pcall(function()
         local page = build(); local frames = 0
-        for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness == 6 then frames = frames + 1 end end
+        for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness == 8 then frames = frames + 1 end end
         assert(#cards(page) == 8 and frames == 1 and spriteOfPage(page, Plugin.resources.cork) == nil)
     end)
     Plugin.resources.cork = saved; assert(ok, err)
+end
+-- As in the mockup (an inset shadow 30 units deep): the cork darkens toward the frame. Four strips of fixed
+-- depth, so the shading stays the same however many rows the board grows to. Over the cork, under the notes.
+function T.cork_darkens_toward_the_frame()
+    local page = build(); local cork = spriteOfPage(page, Plugin.resources.cork)
+    local strips = {}
+    for _, s in ipairs(Fake.find(cork.parent, "Sprite")) do
+        if s.sprite == Plugin.resources.shade_top or s.sprite == Plugin.resources.shade_left then strips[#strips + 1] = s end
+    end
+    assert(#strips == 4, #strips .. " strips")
+    local top, bottom, left, right = strips[1], strips[2], strips[3], strips[4]
+    assert(top.sprite == Plugin.resources.shade_top and top.size[2] == 32 and top.size[3] == 1.0 and not top.isFlippedVertical)
+    assert(bottom.sprite == Plugin.resources.shade_top and bottom.isFlippedVertical and bottom.pos[2] == -32 and bottom.pos[4] == 1.0)
+    assert(left.sprite == Plugin.resources.shade_left and left.size[1] == 32 and left.size[4] == 1.0 and not left.isFlippedHorizontally)
+    assert(right.sprite == Plugin.resources.shade_left and right.isFlippedHorizontally and right.pos[1] == -32 and right.pos[3] == 1.0)
+    for _, s in ipairs(strips) do
+        assert(s.clickthrough and s.movedToBack and cork.backOrder > s.backOrder, "the cork goes behind the shading")
+    end
+end
+-- The mockup's padding inside its 8-unit frame: 12 at the sides and bottom, 16 at the top.
+function T.cork_padding_matches_the_mockup()
+    local cork = spriteOfPage(build(), Plugin.resources.cork).parent
+    local row, last
+    for _, c in ipairs(cork.children) do
+        if c.kind == "Container" then last = c end
+        if c.options.direction == "row" then row = c end
+    end
+    assert(row.options.marginTop == 24 and row.children[1].options.width == 20 and row.children[3].options.width == 20)
+    assert(last.options.height == 20)
+end
+-- Each card casts the mockup's drop shadow (0 6px 12px) onto the cork, into the gaps around it. The cork lays
+-- the shadows out itself (a card clips what it holds): a picture 12 units bigger than the card on every side,
+-- 6 lower, anchored to quarters of the cork's width so it follows the cards when the window is resized.
+local function shadows(page)
+    local out = {}
+    for _, s in ipairs(Fake.find(page, "Sprite")) do
+        if s.sprite == Plugin.resources.shadow and not s.destroyed then out[#out + 1] = s end
+    end
+    return out
+end
+function T.each_card_casts_a_shadow_onto_the_board()
+    local page = build(); local list = shadows(page)
+    local cork = spriteOfPage(page, Plugin.resources.cork).parent
+    assert(#list == 8 and list[1].parent == cork and list[1].clickthrough)
+    -- Card 1 (column 0, row 0): the card is at x 20 + 0, y 24, a quarter of (cork width - 40 - 3 x 12) wide.
+    local p, s = list[1].pos, list[1].size
+    assert(p[1] == 20 - 12 and p[2] == 24 - 12 + 6 and p[3] == 0 and s[1] == -10 - 9 + 24 and s[2] == 236 + 24 and s[3] == 0.25, table.concat(p, ",") .. " / " .. table.concat(s, ","))
+    -- Card 6 (column 1, row 1).
+    p = list[6].pos
+    assert(p[1] == 20 - 10 + 3 - 12 and p[2] == 24 + 252 - 12 + 6 and p[3] == 0.25, table.concat(p, ","))
+end
+function T.shadows_follow_the_filter()
+    local page = build(); Fake.choose(page, 1, "vorago"); assert(#shadows(page) == 2)
+    BoardView.Refresh(); BoardView.Refresh(); assert(#shadows(page) == 2)
+end
+-- Back to front: the cork, its edge shading, the shadows, then the cards.
+function T.shadows_lie_between_the_cork_and_the_cards()
+    local page = build(); BoardView.Refresh()
+    local cork = spriteOfPage(page, Plugin.resources.cork)
+    local shade = spriteOfPage(page, Plugin.resources.shade_top)
+    assert(#shadows(page) == 8)
+    for _, s in ipairs(shadows(page)) do
+        assert(s.movedToBack and shade.backOrder > s.backOrder and cork.backOrder > shade.backOrder)
+    end
 end
 return T

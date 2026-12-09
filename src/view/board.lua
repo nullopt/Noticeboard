@@ -13,11 +13,14 @@ local Art = require("view/art")
 local BoardView = {}
 
 local CARDS_PER_ROW = 4
+-- The mockup's drop shadow under each card (0 6px 12px): resources/shadow.png is the card's size plus `blur`
+-- on every side, laid `drop` lower than the card.
+local SHADOW = { blur = 12, drop = 6 }
 local ANY = "any"
 -- A fresh table each time: PrettyUI writes layout results into the options it is given.
 local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } end
 
-local built        -- { page, actions, filterRow, cork, grid, rows }
+local built        -- { page, actions, filterRow, cork, backs, grid, rows, shadows }
 local filters = {}
 
 local function items(first, list)
@@ -77,21 +80,63 @@ local function addFilters(page, actions)
     return filterArea
 end
 
--- The cork board the notices are pinned to: the tiled cork picture (if the client has loaded it) inside a
--- dark wood frame. Made once per Build; Refresh only rebuilds the rows. Returns the board and the grid
--- column the rows go in.
+-- The cork's edge shading: strips of fixed depth along each side (the bottom and right ones flipped), so it
+-- stays the same however tall the board grows. Each is moved to the back, so call this before the cork.
+-- Adds each strip to `backs`.
+local function addShade(cork, backs)
+    local depth = Theme.CORK_SHADE
+    local top, left = Art.Image("shade_top"), Art.Image("shade_left")
+    local function strip(image, w, h, wAnchor, hAnchor, x, y, xAnchor, yAnchor, flip)
+        if not image then return end
+        local s = Art.Backdrop(cork, image)
+        backs[#backs + 1] = s
+        s:SetSize(w, h, wAnchor, hAnchor)
+        s:SetPos(x, y, xAnchor, yAnchor)
+        if flip then s[flip] = true end
+    end
+    strip(top, 0, depth, 1.0, 0, 0, 0, 0, 0)
+    strip(top, 0, depth, 1.0, 0, 0, -depth, 0, 1.0, "isFlippedVertical")
+    strip(left, depth, 0, 0, 1.0, 0, 0, 0, 0)
+    strip(left, depth, 0, 0, 1.0, -depth, 0, 1.0, 0, "isFlippedHorizontally")
+end
+
+-- The cork board the notices are pinned to, as in the mockup: the tiled cork picture (if the client has
+-- loaded it), shaded toward a dark wood frame. Made once per Build; Refresh only rebuilds the rows. Returns
+-- the board, the grid column the rows go in, and the cork's own pictures from front to back.
 local function addCork(page)
     local cork = page:AddContainer({ gap = 0 })
+    local backs = {}
+    addShade(cork, backs)
     local image = Art.Image("cork")
-    if image then Art.Backdrop(cork, image, { tiling = true }) end
+    if image then backs[#backs + 1] = Art.Backdrop(cork, image, { tiling = true }) end
     local frame = prettyui.NewComponent(ui.Rectangle, cork.content)
     frame:SetSize(0, 0, 1.0, 1.0)
     frame.fill = false
     frame.outlineThickness = Theme.FRAME_WIDTH
     frame.rgba = Theme.FRAME
     frame.clickthrough = true
-    local pad = Theme.CORK_PAD
-    return cork, Art.Inset(cork, { side = pad, top = pad, bottom = pad, gap = Theme.ROW_GAP })
+    local inset = Theme.CORK_INSET
+    return cork, Art.Inset(cork, { side = inset.side, top = inset.top, bottom = inset.bottom, gap = Theme.ROW_GAP }), backs
+end
+
+-- One shadow on the cork under each of the first `count` cards. A card clips what it holds, so the cork lays
+-- the shadows out itself. The cards share each row equally, so card k of a row starts at
+-- side + k * (width + gap), where width = (corkWidth - 2 * side - (n - 1) * gap) / n: a fixed offset plus k/n
+-- of the cork's width. Anchored that way, the shadows follow the cards when the window is resized.
+local function castShadows(count)
+    local image = Art.Image("shadow")
+    if not image then return end
+    local n, side, top = CARDS_PER_ROW, Theme.CORK_INSET.side, Theme.CORK_INSET.top
+    local gap, height, blur = Theme.CARD_GAP, Theme.CARD_HEIGHT, SHADOW.blur
+    for i = 0, count - 1 do
+        local k, r = i % n, math.floor(i / n)
+        local shadow = Art.Backdrop(built.cork, image)
+        shadow:SetPos(side - 2 * k * side / n + k * gap / n - blur, top + r * (height + Theme.ROW_GAP) - blur + SHADOW.drop, k / n, 0)
+        shadow:SetSize(-2 * side / n - (n - 1) * gap / n + 2 * blur, height + 2 * blur, 1 / n, 0)
+        built.shadows[#built.shadows + 1] = shadow
+    end
+    -- Moving each shadow to the back put it behind the cork: send the shading and then the cork back again.
+    for _, back in ipairs(built.backs) do back:MoveToBack() end
 end
 
 function BoardView.Build(page, actions)
@@ -100,8 +145,8 @@ function BoardView.Build(page, actions)
         built.cork:Destroy()
     end
     filters = {}
-    built = { page = page, actions = actions, filterRow = addFilters(page, actions), rows = {} }
-    built.cork, built.grid = addCork(page)
+    built = { page = page, actions = actions, filterRow = addFilters(page, actions), rows = {}, shadows = {} }
+    built.cork, built.grid, built.backs = addCork(page)
     BoardView.Refresh()
 end
 
@@ -118,6 +163,8 @@ local function logLayout(count)
 end
 
 local function clearGrid()
+    for _, shadow in ipairs(built.shadows) do shadow:Destroy() end
+    built.shadows = {}
     for _, row in ipairs(built.rows) do row:Destroy() end
     built.rows = {}
 end
@@ -136,9 +183,18 @@ function BoardView.Refresh()
     local me, now = Session.Me(), Session.Now()
     local notices = Board.Sort(Board.Filter(Session.Notices(), filters, me), me)
     if #notices == 0 then
-        -- In a container: destroying added text directly would leave its space in the layout.
+        -- In a container: destroying added text directly would leave its space in the layout. No ink colour
+        -- reaches WCAG AA contrast on the speckled cork, so the message goes on a parchment slip; without the
+        -- picture it is plain text in the window's own colour.
         local empty = built.grid:AddContainer({})
-        empty:AddText({ text = "No notices match these filters.", colour = Theme.PAPER.text })
+        local paper = Art.Image("parchment")
+        if paper then
+            Art.Backdrop(empty, paper)
+            Art.Inset(empty, { side = 14, top = 10, bottom = 10 })
+                :AddText({ text = "No notices match these filters.", colour = Theme.PAPER.text, shadowed = false })
+        else
+            empty:AddText("No notices match these filters.")
+        end
         built.rows[1] = empty
     end
     for i = 1, #notices, CARDS_PER_ROW do
@@ -153,6 +209,7 @@ function BoardView.Refresh()
             end
         end
     end
+    castShadows(#notices)
     built.grid:RefreshLayout()
     logLayout(#notices)
 end

@@ -53,6 +53,7 @@ local function step()
 end
 
 -- Adds the box (it grows into the row's spare width) and its text. options: colour, font, minWidth;
+-- shadowed = false to drop the text's shadow;
 -- align = "right" to sit against the right edge when the text fits; tooltip, text shown on hover.
 function Marquee.Add(host, text, options)
     options = options or {}
@@ -61,7 +62,7 @@ function Marquee.Add(host, text, options)
     label.content = text
     label.font = options.font
     label.rgba = options.colour
-    label.isShadowed = true
+    label.isShadowed = options.shadowed ~= false
     label.maxLines = 1
     label.alignHorizontal = ui.AlignMode.TOPLEFT
     label.alignVertical = ui.AlignMode.CENTRE

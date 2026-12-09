@@ -109,7 +109,9 @@ function T.my_group_is_greyed_out()
     local texts = Fake.find(h, "Text")
     for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.PAPER.muted, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
-    for _, name in ipairs({ "parchment", "pin", "boss_amascut" }) do assert(spriteOf(h, Plugin.resources[name]).alpha == 0.5, name) end
+    -- The parchment stays opaque: faded over the cork, the muted ink would fall below WCAG AA contrast.
+    assert(spriteOf(h, Plugin.resources.parchment).alpha == nil)
+    for _, name in ipairs({ "pin", "boss_amascut" }) do assert(spriteOf(h, Plugin.resources[name]).alpha == 0.5, name) end
 end
 -- Each boss has its picture before its name: the plugin's own resources/boss_<id>.png (from the wiki's
 -- Bosses page, cropped by tools/make-boss-icons.py), drawn at the icon's size.
@@ -148,10 +150,10 @@ function T.long_names_scroll_and_the_age_still_fits()
     local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
     local name = Fake.find(h, "Text")[1]; local box = name.parent; local header = box.parent
     assert(name.content == "Sanctum of Rebirth" and box.options.grow == 1)
-    local age = header.children[#header.children]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == nil)
+    local age = header.children[#header.children - 1]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == nil)
 end
 function T.board_art_files_exist()
-    for _, name in ipairs({ "parchment", "cork", "pin" }) do
+    for _, name in ipairs({ "parchment", "cork", "pin", "shade_top", "shade_left", "shadow" }) do
         local f = io.open("src/resources/" .. name .. ".png", "rb"); assert(f, name .. ".png missing"); f:close()
     end
 end
@@ -160,8 +162,14 @@ function T.notice_is_drawn_on_parchment()
     local h = host(); local card = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local paper = card.children[1]
     assert(card.kind == "Container" and #Fake.find(h, "Panel") == 0)
-    assert(paper.sprite == Plugin.resources.parchment and paper.visualMargins[1] == 16 and paper.clickthrough)
+    assert(paper.sprite == Plugin.resources.parchment and paper.visualMargins == nil and paper.clickthrough)
     assert(card.options.height == Theme.CARD_HEIGHT)
+end
+-- The parchment fills the card (the board casts its shadow); the rows sit 14 in from its sides, 16 from the top.
+function T.rows_sit_inside_the_sheet()
+    local card = Card.Add(host(), Demo.notices[1], Demo.me, Demo.now)
+    local inset = bodyOf(card).parent
+    assert(inset.children[1].options.width == 14 and inset.children[3].options.width == 14 and inset.options.marginTop == 16)
 end
 function T.pin_is_tinted_with_the_purpose()
     local card = Card.Add(host(), Demo.notices[1], Demo.me, Demo.now)   -- n1 is experienced
@@ -185,5 +193,58 @@ function T.panel_when_parchment_is_not_loaded()
         local h = host(); local card = Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
         assert(card.kind == "Panel" and Fake.find(h, "Text")[1].rgba == Theme.PANEL.name)
     end)
+end
+-- WCAG 2.2 AA (1.4.3): text needs a contrast ratio of at least 4.5:1 with what is behind it. The worst case is
+-- the darkest pixel of src/resources/parchment.png, which tools/make-board-art.py prints.
+local PARCHMENT_DARKEST = 0xD9C18AFF
+local function luminance(rgba)
+    local function channel(shift)
+        local v = math.floor(rgba / 2 ^ shift) % 256 / 255
+        if v <= 0.03928 then return v / 12.92 end
+        return ((v + 0.055) / 1.055) ^ 2.4
+    end
+    return 0.2126 * channel(24) + 0.7152 * channel(16) + 0.0722 * channel(8)
+end
+local function contrast(a, b)
+    local la, lb = luminance(a), luminance(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+function T.paper_ink_passes_wcag_aa_on_the_darkest_parchment()
+    local p = Theme.PAPER
+    local colours = { text = p.text, muted = p.muted, name = p.name }
+    for k, v in pairs(p.tone) do colours["tone." .. k] = v end
+    for k, v in pairs(p.purpose) do colours["purpose." .. k] = v end
+    for name, colour in pairs(colours) do
+        local ratio = contrast(colour, PARCHMENT_DARKEST)
+        assert(ratio >= 4.5, string.format("%s is %.2f:1", name, ratio))
+    end
+end
+-- The client's default black text shadow smudges dark ink on light paper.
+function T.text_on_parchment_has_no_shadow()
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+    for _, t in ipairs(Fake.find(h, "Text")) do
+        assert(t.options.shadowed == false or t.isShadowed == false, tostring(t.content))
+    end
+end
+function T.panel_text_keeps_its_shadow()
+    withResources({ "boss_amascut" }, function()
+        local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
+        for _, t in ipairs(Fake.find(h, "Text")) do assert(t.options.shadowed ~= false and t.isShadowed ~= false, tostring(t.content)) end
+    end)
+end
+-- A row is a native layer, which clips what it holds: a right-aligned value's last letter ("East", "Now")
+-- reaches a little past its measured width, so every row ends with a spacer that leaves it room.
+function T.right_edge_leaves_room_for_the_last_letter()
+    local card = Card.Add(host(), Demo.notices[1], Demo.me, Demo.now, function() end)
+    local rows = 0
+    for _, r in ipairs(bodyOf(card).children) do
+        if r.options.direction == "row" then
+            rows = rows + 1
+            local last = r.children[#r.children]
+            assert(last.kind == "Container" and last.options.width == 1 and #last.children == 0, "row " .. rows)
+        end
+    end
+    assert(rows == 6, rows .. " rows")   -- header, four facts, footer
 end
 return T

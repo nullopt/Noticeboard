@@ -12,21 +12,25 @@ Theme.TONE ={ good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
 Theme.STATUS = { ready = 0x9FDF7AFF, soon = 0xF0B35AFF }
 Theme.PURPOSE = { learner = 0x4F9A45FF, experienced = 0x3F79B8FF, speed = 0xC8402FFF, achievements = 0x7B5AB8FF,
                   hunt = 0xC28A1CFF }
--- How a notice card is coloured. PAPER: dark ink on parchment, from the mockup. PANEL: the window's own
--- colours, for a card drawn as a panel when the parchment picture is not loaded.
+-- How a notice card is coloured. PAPER: dark ink on parchment. Every text colour reaches WCAG 2.2 AA
+-- contrast (4.5:1) on the parchment's darkest pixel (tests/test_card.lua); the rule is decoration.
+-- PANEL: the window's own colours, for a card drawn as a panel when the parchment picture is not loaded.
+-- shadowed: the client's black text shadow helps light text on dark panels but smudges ink on paper.
 Theme.PAPER = {
-    text = 0x3A2814FF, muted = 0x7A5D3AFF, name = 0x3A2814FF, rule = 0xB89C6BFF,
-    tone = { good = 0x3F7D2CFF, warn = 0xB06A10FF, bad = 0xB5332AFF },
-    purpose = { learner = 0x2F6B2AFF, experienced = 0x2A5A93FF, speed = 0xA8301FFF, achievements = 0x5E3F99FF,
-                hunt = 0x8A5F0EFF },
+    text = 0x3A2814FF, muted = 0x5B452BFF, name = 0x3A2814FF, rule = 0xB89C6BFF, shadowed = false,
+    tone = { good = 0x29521DFF, warn = 0x683E09FF, bad = 0x87261FFF },
+    purpose = { learner = 0x255321FF, experienced = 0x234A79FF, speed = 0x862619FF, achievements = 0x543889FF,
+                hunt = 0x60420AFF },
 }
 Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule = Theme.RULE, tone = Theme.TONE,
-                purpose = Theme.PURPOSE }
--- The cork board behind the notices: a dark wood frame, padding inside it, and the gaps between cards and rows
--- that let the cork show through.
+                purpose = Theme.PURPOSE, shadowed = true }
+-- The cork board behind the notices, as in the mockup: an 8-unit dark wood frame with 12 units of cork inside it
+-- (16 at the top), shaded 32 units in from the frame, with 12 between cards and 16 between rows. Each card
+-- casts a shadow onto the cork (view/board.lua).
 Theme.FRAME = 0x55351BFF
-Theme.FRAME_WIDTH = 6
-Theme.CORK_PAD = 12
+Theme.FRAME_WIDTH = 8
+Theme.CORK_INSET = { side = 20, top = 24, bottom = 20 }
+Theme.CORK_SHADE = 32
 Theme.CARD_GAP = 12
 Theme.ROW_GAP = 16
 Theme.WINDOW = { width = 1000, height = 560, minWidth = 720, minHeight = 420 }
