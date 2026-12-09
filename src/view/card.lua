@@ -8,7 +8,7 @@ local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Marquee = require("view/marquee")
-local UiLog = require("view/uilog")
+local Art = require("view/art")
 
 local Card = {}
 
@@ -41,21 +41,7 @@ end
 -- native item sprite (as PrettyUI's ItemSlot draws items, without the frame).
 local ICON_SIZE = 28
 
--- resources/boss_<id>.png. A missing picture logs, once, the resource names the client does see.
-local missingLogged = false
-
-local function picture(boss)
-    local resources = Plugin.resources or {}
-    local image = resources["boss_" .. boss.id]
-    if image == nil and not missingLogged then
-        missingLogged = true
-        local names = {}
-        for k in pairs(resources) do names[#names + 1] = tostring(k) end
-        table.sort(names)
-        UiLog.Write("no picture boss_" .. boss.id .. "; resources: " .. table.concat(names, ","))
-    end
-    return image
-end
+local function picture(boss) return Art.Image("boss_" .. boss.id) end
 
 local function icon(header, boss, muted)
     if not boss then return end
