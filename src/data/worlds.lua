@@ -2,6 +2,7 @@
 -- Source: https://runescape.wiki/w/Server ("List of world servers"), read 2026-12-08.
 -- activity is Jagex's theme for the world, or nil when it has none.
 -- location is a country, or a language for the Portuguese, French and German worlds.
+-- Worlds 203-205 are the Beta client's worlds, copied from its world list on 2026-12-09 (not on the wiki).
 return {
   { world = 1, members = true, location = "United States (East Coast 1)", activity = "Trade - Members", lootshare = false },
   { world = 2, members = true, location = "United States (East Coast 1)", activity = "Trade - Members", lootshare = false },
@@ -125,6 +126,9 @@ return {
   { world = 139, members = true, location = "UK", activity = "Player-owned houses", lootshare = false },
   { world = 140, members = true, location = "United States (East Coast 1)", activity = "South America", lootshare = true },
   { world = 141, members = false, location = "United States (East Coast 1)", activity = "South America", lootshare = true },
+  { world = 203, members = false, location = "Germany", activity = "Beta", lootshare = false },
+  { world = 204, members = true, location = "Germany", activity = "Beta", lootshare = false },
+  { world = 205, members = true, location = "UK", activity = "Beta", lootshare = false },
   { world = 210, members = false, location = "United States (East Coast 1)", activity = nil, lootshare = false },
   { world = 215, members = false, location = "UK", activity = nil, lootshare = false },
   { world = 225, members = false, location = "United States (West Coast)", activity = nil, lootshare = false },

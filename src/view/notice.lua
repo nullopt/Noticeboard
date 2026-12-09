@@ -8,12 +8,12 @@ local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Theme = require("view/theme")
 local Combo = require("view/combo")
+local Mark = require("view/mark")
 
 local NoticeView = {}
 
 local open   -- the dialog on screen, if any
 
-local RESULT = { met = "Met", missed = "Missed", unchecked = "Not checked" }
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 
 local function bossName(notice)
@@ -69,7 +69,7 @@ local function addRequirements(window, summary)
     if summary.total == 0 then return end
     local rows = {}
     for i, result in ipairs(summary.results) do
-        rows[i] = { requirement = Check.Label(result.req), you = Check.HaveText(result), result = RESULT[result.state] }
+        rows[i] = { requirement = Check.Label(result.req), you = Check.HaveText(result), state = result.state }
     end
     window:AddTable({
         fillWidth = true,
@@ -78,9 +78,9 @@ local function addRequirements(window, summary)
         headerHeight = HEADER_HEIGHT,
         rows = rows,
         columns = {
-            { key = "requirement", label = "Requirement", width = 170 },
-            { key = "you", label = "You", width = 90 },
-            { key = "result", label = "Result", width = 90 },
+            { key = "requirement", label = "Requirement", width = 170, render = Mark.Text("requirement", "state") },
+            { key = "you", label = "You", width = 90, render = Mark.Text("you", "state") },
+            { key = "state", label = "", width = 40, render = Mark.Cell("state") },
         },
     })
 end

@@ -22,15 +22,34 @@ function T.requirement_results_are_shown()
     local d = open(1); local tbl = Fake.find(d.window, "Table")[1]
     assert(tbl and #tbl.options.columns == 4 and tbl.options.columns[2].label == "Tier 100 weapon" and tbl.options.rows[1].r2 == "Tier 100")
 end
-function T.backpack_is_four_by_seven_with_counts()
-    local g = Fake.find(open(1).window, "ItemGrid")[1]; assert(g.options.columns == 4 and g.options.rows == 7)
-    local found; for _, e in pairs(g.args[1]) do if e.quantity == 219 then found = true end end; assert(found)
+-- Each result is marked like the notice dialog's: a tick before a met value, a cross before a missed one,
+-- which is also red. A value they did not share has no mark and is dimmed.
+local function drawCell(column, row)
+    local host = prettyui.SimpleView.new({}, { categoryID = "auto" })
+    column.render(host.content, row, column.width, 30)
+    return host
+end
+function T.requirement_results_are_ticked_or_crossed()
+    host(); local notice = Session.MyNotice(); local a = Session.Applicants()[2]   -- Quillon: 4 kills
+    notice.requirements = { { type = "kills", min = 200 }, { type = "gear", slot = "Weapon", tier = 100 }, { type = "points", min = 1 } }
+    a.values.points = nil
+    local tbl = Fake.find(GearView.Open({}, notice, a).window, "Table")[1]; local cols, row = tbl.options.columns, tbl.options.rows[1]
+    local function cellOf(i) local h = drawCell(cols[i], row); return Fake.find(h, "Sprite")[1], Fake.find(h, "Text")[1] end
+    local mark, text = cellOf(1); assert(mark.spriteID == 25889 and text.content == "4" and text.rgba == Theme.RESULT.missed, "missed")
+    mark, text = cellOf(2); assert(mark.spriteID == 26606 and text.content == "Tier 100" and text.rgba == Theme.TEXT, "met")
+    mark, text = cellOf(3); assert(mark == nil and text.content == "not checked" and text.rgba == Theme.MUTED, "unchecked")
+    -- the value starts after the mark, so the two never overlap
+    local m1, t1 = cellOf(1); assert(t1.pos[1] >= m1.pos[1] + m1.size[1])
+end
+function T.backpack_is_seven_by_four_with_counts()
+    local g = Fake.find(open(1).window, "ItemGrid")[1]; assert(g.options.columns == 7 and g.options.rows == 4)
+    local found; for _, e in pairs(g.args[1]) do if e.quantity == 100 then found = true end end; assert(found)
 end
 function T.worn_has_twelve_slots_in_the_body_layout()
     local w = open(1).window; assert(#Fake.find(w, "ItemSlot") == 12 and slotAt(w, 1, 1) == nil, "no aura slot")
     -- the owner's own preset, as logged on Beta
     local weapon, legs, body, head, pocket = slotAt(w, 3, 1), slotAt(w, 4, 2), slotAt(w, 3, 2), slotAt(w, 1, 2), slotAt(w, 1, 3)
-    assert(weapon.args[1].id == 57164 and legs.args[1].id == 56136 and body.args[1].id == 56118 and head.args[1].id == 1048
+    assert(weapon.args[1].id == 53426 and legs.args[1].id == 56136 and body.args[1].id == 56118 and head.args[1].id == 56130
         and pocket.args[1].id == 52494)
 end
 function T.an_empty_worn_slot_is_still_drawn_without_a_tooltip()
@@ -43,7 +62,11 @@ end
 -- (measured on a Beta screenshot), so the box is placed one unit right and down of the slot's centre.
 local function unsquished(sprite) return sprite.size[1] == 36 and sprite.size[2] == 32 and sprite.pos[1] == 3 and sprite.pos[2] == 5 end
 function T.worn_icons_keep_their_shape()
-    for _, s in ipairs(Fake.find(open(1).window, "ItemSlot")) do assert(unsquished(s.item), "worn icon squashed") end
+    local filled = 0   -- the preset's bow is two-handed, so the off-hand slot is empty and has no icon
+    for _, s in ipairs(Fake.find(open(1).window, "ItemSlot")) do
+        if s.item then filled = filled + 1; assert(unsquished(s.item), "worn icon squashed") end
+    end
+    assert(filled == 11)
 end
 function T.backpack_icons_keep_their_shape()
     local grid = Fake.find(open(1).window, "ItemGrid")[1]; local filled = 0
@@ -51,10 +74,10 @@ function T.backpack_icons_keep_their_shape()
         local slot = grid:GetSlot(i)
         if slot.item then filled = filled + 1; assert(unsquished(slot.item), "backpack icon squashed in slot " .. i) end
     end
-    assert(filled == 14)
+    assert(filled == 28)
 end
 function T.worn_slot_tooltip_is_the_item_name()
-    assert(slotAt(open(1).window, 3, 1).options.tooltip == "obj 57164")
+    assert(slotAt(open(1).window, 3, 1).options.tooltip == "obj 53426")
 end
 function T.required_slot_is_outlined()
     local rects = Fake.find(open(1).window, "Rectangle"); assert(#rects == 1 and rects[1].rgba == Theme.OUTLINE and rects[1].fill == true)

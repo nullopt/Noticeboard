@@ -5,6 +5,7 @@ local Check = require("model/check")
 local Format = require("model/format")
 local Loadout = require("model/loadout")
 local Theme = require("view/theme")
+local Mark = require("view/mark")
 local UiLog = require("view/uilog")
 
 local GearView = {}
@@ -14,6 +15,9 @@ local SLOT = 40        -- PrettyUI's ItemSlot size
 local OUTLINE = 2      -- the outline's width; slots sit this far in from the worn box's edge
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 local REQUIREMENTS_PER_ROW = 4
+-- The backpack laid out 7 wide and 4 tall, as the owner keeps it in game. PrettyUI fills the grid row by
+-- row, so slot order matches the game's. PACK_GAP is PrettyUI's default ItemGrid gap.
+local PACK_COLUMNS, PACK_ROWS, PACK_GAP = 7, 4, 2
 
 local open   -- { dialog, applicantId }
 
@@ -39,8 +43,9 @@ local function addRequirements(window, notice, values)
     for i, result in ipairs(Check.All(notice, values).results) do
         if (i - 1) % REQUIREMENTS_PER_ROW == 0 then tables[#tables + 1] = { columns = {}, row = {} } end
         local t, key = tables[#tables], "r" .. i
-        t.columns[#t.columns + 1] = { key = key, label = Check.Label(result.req), width = 120 }
-        t.row[key] = Check.HaveText(result)
+        t.columns[#t.columns + 1] = { key = key, label = Check.Label(result.req), width = 120,
+                                      render = Mark.Cell(key .. "State", key) }
+        t.row[key], t.row[key .. "State"] = Check.HaveText(result), result.state
     end
     -- PrettyUI reads a table's columns when it is built, so each is complete before it is added.
     for _, t in ipairs(tables) do
@@ -81,9 +86,9 @@ local function addGear(window, notice, loadout)
         return
     end
     local row = window:AddContainer({ direction = "row", gap = 24 })
-    local pack = row:AddContainer({ width = 4 * SLOT + 3 * 2 })
+    local pack = row:AddContainer({ width = PACK_COLUMNS * SLOT + (PACK_COLUMNS - 1) * PACK_GAP })
     pack:AddText({ text = "Backpack", colour = Theme.MUTED, maxLines = 1 })
-    local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = 4, rows = 7, tooltip = true })
+    local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = PACK_COLUMNS, rows = PACK_ROWS, tooltip = true })
     for i = 1, Loadout.PACK_SLOTS do unsquash(grid:GetSlot(i)) end
     addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout, Loadout.Highlights(notice))
 end

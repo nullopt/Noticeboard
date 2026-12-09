@@ -1,12 +1,35 @@
 local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local Session, PostView = require("model/session"), require("view/post")
-local function open() Session.Reset(); return PostView.Open({}) end
+local function open() Mock.friendsWorld = "World 84"; Session.Reset(); return PostView.Open({}) end
 local T = {}
 function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 3 and d.seats[1].role == "Base tank") end
 function T.preview_matches_the_draft() local dlg = open(); assert(Fake.has(dlg, "0m") and Fake.has(dlg, "1 / 5") and Fake.has(dlg, "3 DPS, Any role")) end
-function T.world_list_has_every_world() local dlg = open(); local found = false
-    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if #c.options.entries == 137 then found = true end end; assert(found)
+-- The world combo box: every world, starting on the one the friends list says you are on.
+local function worldCombo(dlg)
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if #c.options.entries >= 137 then return c end end
+end
+local function selected(combo) return combo.options.entries[combo.options.selectedID] end
+function T.world_list_has_every_world() assert(worldCombo(open())) end
+function T.a_beta_world_shows_its_full_line()
+    Mock.friendsWorld = "World 205"; Session.Reset(); local combo = worldCombo(PostView.Open({}))
+    assert(selected(combo).label == "205 - UK - Beta")
+end
+function T.world_starts_on_the_one_you_are_on()
+    Mock.friendsWorld = "World 68"; Session.Reset(); local dlg = PostView.Open({})
+    assert(PostView.Draft().world == 68 and selected(worldCombo(dlg)).value == 68)
+end
+function T.you_can_pick_another_world() open(); PostView.Set("world", 68); assert(PostView.Draft().world == 68) end
+function T.a_world_missing_from_the_list_goes_first()
+    Mock.friendsWorld = "World 999"; Session.Reset(); local combo = worldCombo(PostView.Open({}))
+    assert(combo.options.entries[1].label == "999" and selected(combo).value == 999 and #combo.options.entries == 141)
+end
+function T.no_world_read_means_pick_one_before_pinning()
+    Mock.friendsWorld = nil; Session.Reset(); local dlg = PostView.Open({})
+    assert(PostView.Draft().world == nil and selected(worldCombo(dlg)).label == "Pick a world")
+    assert(not pcall(Fake.click, dlg, "Pin it to the board") and Session.Role() == "none")
+    PostView.Set("world", 84); Mock.fire("Logic", {})
+    Fake.click(dlg, "Pin it to the board"); assert(Session.MyNotice().world == 84)
 end
 function T.pin() local dlg = open(); Fake.click(dlg, "Pin it to the board"); assert(Session.Role() == "host" and Session.MyNotice().boss == "amascut" and dlg.destroyed) end
 -- The buttons are drawn in the form, not as dialog actions: PrettyUI pins dialog actions to the bottom of
@@ -35,8 +58,13 @@ function T.remove_requirement() open(); PostView.RemoveRequirement(1); assert(#P
 function T.start_in_fifteen_minutes() open(); PostView.Set("start", "15"); assert(PostView.Draft().startAt == Session.Now() + 15) end
 function T.edit_keeps_members()
     Session.Reset(); Session.Pin(Session.FindNotice("n1")); Session.Accept(Session.Applicants()[1].id)
-    local dlg = PostView.Open({}, Session.MyNotice()); PostView.Set("world", 68); Fake.click(dlg, "Save changes")
+    Mock.friendsWorld = "World 68"; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
     assert(Session.MyNotice().world == 68 and require("model/notice").Filled(Session.MyNotice()) == 2)
+end
+function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()
+    Session.Reset(); Session.Pin(Session.FindNotice("n1")); local world = Session.MyNotice().world
+    Mock.friendsWorld = nil; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
+    assert(Session.MyNotice().world == world)
 end
 -- One screen, like the mockup: a label column with related controls side by side.
 local function rowsWith(dlg, kind, count)
@@ -101,8 +129,7 @@ function T.a_new_boss_updates_the_lists_in_place()
     assert(#boxes[2].options.entries == #require("data/bosses").Get("croesus").modes and #reqs.options.rows == 0)
 end
 function T.group_size_redraws_only_the_roles()
-    local dlg = open(); local world
-    for _, c in ipairs(liveCombos(dlg)) do if #c.options.entries == 137 then world = c end end
+    local dlg = open(); local world = worldCombo(dlg)
     PostView.Set("size", 3); Mock.fire("Logic", {})
     local roles = 0
     for _, c in ipairs(liveCombos(dlg)) do

@@ -19,9 +19,17 @@ end
 
 function Mock.install()
     Mock.subscribers = {}
-    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" }, Margin = { new = function(...) return { ... } end },
-           ModelType = selfNamed() }
-    id = { Component = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
+    -- The friends list's title label, "World <n>", or nil when its interface is not loaded.
+    Mock.friendsWorld = "World 84"
+    local function getComponent(_, interfaceID, staticID)
+        if staticID == nil then return { width = 1920, height = 1080 } end   -- a combined component ID
+        if interfaceID == "FRIENDS2" and staticID == 3 and Mock.friendsWorld then
+            return { type = "LABEL", content = Mock.friendsWorld }
+        end
+    end
+    ui = { Interfaces = { GetComponent = getComponent }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" }, Margin = { new = function(...) return { ... } end },
+           ModelType = selfNamed(), ComponentType = selfNamed() }
+    id = { Component = selfNamed(), Interface = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
     config = { Obj = { FromID = function(n) return { id = n, name = "obj " .. n } end }, Inv = selfNamed() }
     -- Inventories by config name ("INV", "WORN"); fill with Mock.setInv.
     Mock.invs = {}

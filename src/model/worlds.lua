@@ -47,8 +47,9 @@ function Worlds.CardLabel(number)
     return "World " .. number .. " - " .. Worlds.ShortLocation(world)
 end
 
--- "84 - UK", or the bare number when the world is not in the list.
+-- "84 - UK", the bare number when the world is not in the list, or "?" for no world (a draft's preview).
 function Worlds.ShortLabel(number)
+    if number == nil then return "?" end
     local world = byNumber[number]
     if not world then return tostring(number) end
     return number .. " - " .. Worlds.ShortLocation(world)

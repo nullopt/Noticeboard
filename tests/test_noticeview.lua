@@ -1,6 +1,6 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
-local Session, NoticeView = require("model/session"), require("view/notice")
+local Session, NoticeView, Theme = require("model/session"), require("view/notice"), require("view/theme")
 local function open(id) Session.Reset(); return NoticeView.Open({}, Session.FindNotice(id)) end
 local function labels(d) local out = {}; for i, a in ipairs(d.actions) do out[i] = a.label end; return table.concat(out, ",") end
 local T = {}
@@ -10,7 +10,33 @@ function T.missing_one()
 end
 function T.requirements_table()
     local rows = Fake.find(open("n5"), "Table")[1].options.rows
-    assert(#rows == 4 and rows[2].requirement == "200+ kills" and rows[2].you == "3" and rows[2].result == "Missed")
+    assert(#rows == 4 and rows[2].requirement == "200+ kills" and rows[2].you == "3" and rows[2].state == "missed")
+end
+-- Draws one cell of a table column the way PrettyUI does: the column's render, into a fresh host.
+local function drawCell(column, row)
+    local host = prettyui.SimpleView.new({}, { categoryID = "auto" })
+    column.render(host.content, row, column.width, 30)
+    return host
+end
+local function rowIn(rows, state) for _, r in ipairs(rows) do if r.state == state then return r end end end
+-- As in the mockup: an unlabelled last column with a tick for a met requirement and a cross for a missed one.
+-- The game font has no check glyphs, so they are game sprites (the ones dance-dance-rotation uses).
+function T.requirements_are_ticked_or_crossed()
+    local tbl = Fake.find(open("n5"), "Table")[1]; local cols, rows = tbl.options.columns, tbl.options.rows
+    local last = cols[#cols]; assert(last.label == "" and last.render, "an unlabelled column of marks")
+    local tick = Fake.find(drawCell(last, rowIn(rows, "met")), "Sprite")
+    local cross = Fake.find(drawCell(last, rowIn(rows, "missed")), "Sprite")
+    assert(#tick == 1 and tick[1].spriteID == 26606 and #cross == 1 and cross[1].spriteID == 25889)
+end
+-- A missed requirement and the player's value are red, as in the mockup; a met one is plain text.
+function T.a_missed_requirement_is_red()
+    local tbl = Fake.find(open("n5"), "Table")[1]; local cols, rows = tbl.options.columns, tbl.options.rows
+    for i = 1, 2 do
+        local missed = Fake.find(drawCell(cols[i], rowIn(rows, "missed")), "Text")[1]
+        local met = Fake.find(drawCell(cols[i], rowIn(rows, "met")), "Text")[1]
+        assert(missed.rgba == Theme.RESULT.missed and met.rgba == Theme.TEXT, "column " .. i)
+    end
+    assert(Fake.find(drawCell(cols[2], rows[2]), "Text")[1].content == "3")
 end
 function T.no_requirements() local d = open("n4"); assert(labels(d) == "Back to board,Apply" and #Fake.find(d, "Table") == 0 and Fake.has(d, "This group has no requirements.")) end
 function T.role_picker_lists_open_roles() local e = Fake.find(open("n1"), "ComboBox")[1].options.entries; assert(#e == 2 and e[1].label == "DPS" and e[2].label == "Any role") end

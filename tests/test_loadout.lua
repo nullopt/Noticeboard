@@ -22,16 +22,16 @@ function T.pack_objects_keep_slot_and_count()
     local o = L.PackObjects({ pack = { { id = 385, count = 1 }, false, { id = 565, count = 219 } }, worn = {} })
     assert(o[1].object.id == 385 and o[1].quantity == 1 and o[2] == nil and o[3].object.id == 565 and o[3].quantity == 219)
 end
--- The demo applicants wear the owner's preset, as logged on Beta: every one of the 12 worn slots is filled.
+-- The demo applicants wear the owner's preset, as logged on Beta: a two-handed bow, so the off-hand is empty.
 function T.demo_applicants_wear_the_owners_preset()
     local worn = require("data/demo").applicants[1].values.loadout.worn
-    local want = { head = 1048, cape = 52504, neck = 51073, weapon = 57164, body = 56118, offhand = 57160, legs = 56136,
-                   hands = 56126, feet = 56122, ring = 51468, ammo = 52586, pocket = 52494 }
-    for _, s in ipairs(L.WORN_LAYOUT) do assert(worn[s.key] and worn[s.key].id == want[s.key], s.key) end
+    local want = { head = 56130, cape = 52504, neck = 51073, weapon = 53426, body = 56118, legs = 56136,
+                   hands = 52034, feet = 56122, ring = 51468, ammo = 52586, pocket = 52494 }
+    for _, s in ipairs(L.WORN_LAYOUT) do assert((worn[s.key] and worn[s.key].id) == want[s.key], s.key) end
 end
 function T.demo_applicants_share_except_sedge()
     local Demo = require("data/demo")
-    assert(Demo.applicants[1].values.loadout.worn.weapon.id == 57164 and #Demo.applicants[1].values.loadout.pack == L.PACK_SLOTS)
+    assert(Demo.applicants[1].values.loadout.worn.weapon.id == 53426 and #Demo.applicants[1].values.loadout.pack == L.PACK_SLOTS)
     assert(Demo.applicants[3].values.loadout == nil and Demo.me.loadout ~= nil and Demo.me.items == nil)
 end
 -- Capture reads the game's backpack (INV) and worn (WORN) inventories into a snapshot.

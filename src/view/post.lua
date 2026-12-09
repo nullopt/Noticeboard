@@ -4,6 +4,7 @@ local Check = require("model/check")
 local Format = require("model/format")
 local Notice = require("model/notice")
 local Worlds = require("model/worlds")
+local MyWorld = require("model/myworld")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Theme = require("view/theme")
@@ -89,7 +90,7 @@ function PostView.DefaultDraft()
         id = "draft", host = me.name, postedAt = Session.Now(), boss = "amascut", mode = "Normal", purpose = "experienced",
         seats = { { role = "Base tank", member = me.name }, { role = "DPS" }, { role = "DPS" }, { role = "DPS" },
                   { role = Bosses.ANY_ROLE } },
-        world = 84, startAt = nil, loot = "split",
+        world = nil, startAt = nil, loot = "split",
         requirements = { { type = "level", skill = "Necromancy", min = 99 }, { type = "kills", min = 25 },
                          { type = "gear", slot = "Weapon", tier = 95 } },
         autoAccept = false,
@@ -141,8 +142,8 @@ local SETTERS = {
     size = setSize,
     mode = function(v) draft.mode = v end,
     purpose = function(v) draft.purpose = v end,
-    world = function(v) draft.world = v end,
     loot = function(v) draft.loot = v end,
+    world = function(v) draft.world = v or nil end,   -- false is "Pick a world"
     autoAccept = function(v) draft.autoAccept = v == true end,
     role = function(v, index) if draft.seats[index] then draft.seats[index].role = v end end,
     start = function(v)
@@ -302,6 +303,19 @@ local function addRequirements(form)
     })
 end
 
+-- Every world, starting on the one you are on (see Open). A world missing from the list, such as a Beta
+-- world, goes first so it can still be the one selected; with no world yet, "Pick a world" goes first.
+local function worldItems()
+    local items = {}
+    if not draft.world then
+        items[1] = { label = "Pick a world", value = false }
+    elseif not Worlds.Get(draft.world) then
+        items[1] = { label = Worlds.ShortLabel(draft.world), value = draft.world }
+    end
+    for _, e in ipairs(Worlds.Entries()) do items[#items + 1] = { label = e.label, value = e.id } end
+    return items
+end
+
 local function modeItems() return strings(boss().modes, " mode") end
 local function sizeItems() return range(minimumSize(), boss().maxSize, 1) end
 
@@ -318,9 +332,7 @@ local function addForm(form)
     line(form, "Group size", function(row)
         parts.size = Combo.Add(row, sizeItems(), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
         row:AddText({ text = "World", width = 50, maxLines = 1 })
-        local worlds = {}
-        for i, e in ipairs(Worlds.Entries()) do worlds[i] = { label = e.label, value = e.id } end
-        Combo.Add(row, worlds, draft.world, function(v) PostView.Set("world", v) end, { width = 270 })
+        Combo.Add(row, worldItems(), draft.world or false, function(v) PostView.Set("world", v) end, { width = 270 })
     end)
     parts.roles = section(form, function(host) addRoles(host, boss()) end)
     parts.starts = section(form, addStarts)
@@ -345,8 +357,9 @@ local function addActions(host)
     local row = host:AddContainer({ direction = "row" })
     row:AddContainer({ grow = 1 })
     row:AddFancyButton("Cancel", function() UiLog.Safely(PostView.Close) end)
-    row:AddFancyButton(open.editing and "Save changes" or "Pin it to the board", function() UiLog.Safely(save) end,
-        { variant = "positive" })
+    -- No world, no notice: nobody could find the group.
+    open.parts.pin = row:AddFancyButton(open.editing and "Save changes" or "Pin it to the board",
+        function() UiLog.Safely(save) end, { variant = "positive", disabled = draft.world == nil })
 end
 
 -- Built once per Open. Picks then redraw only the parts they change (see refresh): every combo box builds
@@ -383,6 +396,7 @@ local function refresh()
         p.what:SetDisabled(pending.type ~= "level" and pending.type ~= "gear")
         Combo.SetItems(p.value, valueItems(pending.type), pending.value)
     end
+    p.pin:SetDisabled(draft.world == nil)
     redrawSection(p.preview)
 end
 
@@ -432,6 +446,7 @@ end
 function PostView.Open(parent, notice)
     PostView.Close()
     draft = notice and copy(notice) or PostView.DefaultDraft()
+    draft.world = MyWorld.Read() or draft.world   -- the world you are on; you can still pick another
     start = { mode = draft.startAt and "set" or "now", day = 0, slot = 0 }
     if draft.startAt then
         start.day = math.floor((draft.startAt - dayStart(Session.Now())) / DAY)

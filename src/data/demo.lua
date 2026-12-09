@@ -4,27 +4,29 @@ local Demo = {}
 
 Demo.now = 29938826 -- Thursday 20:26 game time
 
--- A snapshot of gear when applying (model/loadout shape). Worn: the owner's own preset, as logged on Beta
--- (2026-12-08): white partyhat, flawless cape, ornate hydrix amulet, augmented T95 wand and orb, Vorkath T92
--- body, legs, gloves and boots, Rex king's archer ring, black Pernix quiver, a book in the pocket.
--- Pack: dragon scimitar, overloads, prayer restores, prayer renewals, rocktails, sharks, blood runes.
+-- A snapshot of gear when applying (model/loadout shape): the owner's melee/range Amascut preset, as logged on
+-- Beta (2026-12-09). Worn: Vorkath T92 head, body, legs and boots, flawless cape, ornate hydrix amulet,
+-- augmented shadow Zamorak bow (two-handed, so no off-hand), enhanced gloves, Rex king's archer ring, black
+-- Pernix quiver, a book in the pocket. Pack: melee switch (keris, Leng, Ful sword, havoc set, ring, gloves),
+-- hydrix amulets, Pernix quivers, potions, brews, jellyfish, vulnerability bombs, rune pouches, nexus.
 local function loadout()
     local function item(id, count) return { id = id, count = count or 1 } end
-    local pack = { item(4587), item(15332), item(15332), item(2434), item(2434), item(21630), item(565, 219),
-        item(15272), item(15272), item(15272), item(15272), item(385), item(385), item(385) }
+    local pack = { item(58328), item(52057), item(49052), item(49079), item(51067), item(51071), item(51065),
+        item(53375), item(52543), item(49095), item(28227), item(28227), item(52532), item(52581), item(53434),
+        item(52030), item(50467), item(42267), item(42267), item(48680), item(36619), item(53436), item(53384),
+        item(51470), item(48951, 100), item(52223), item(59360), item(52220) }
     for i = #pack + 1, 28 do pack[i] = false end
     return {
         at = Demo.now - 2,
         pack = pack,
         worn = {
-            head = item(1048),
+            head = item(56130),
             cape = item(52504),
             neck = item(51073),
-            weapon = item(57164),
+            weapon = item(53426),
             body = item(56118),
-            offhand = item(57160),
             legs = item(56136),
-            hands = item(56126),
+            hands = item(52034),
             feet = item(56122),
             ring = item(51468),
             ammo = item(52586),
