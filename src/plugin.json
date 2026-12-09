@@ -6,6 +6,9 @@
         "prettyui": "prettyui"
     },
     "optionalDependencies": {},
+    "requiredPermissions": ["httpAccess"],
+    "optionalPermissions": [],
+    "urls": { "noticeboard": "https://noticeboard.nullopt.com" },
     "hasRibbonIcon": true,
     "hasSettingsIcon": true
 }

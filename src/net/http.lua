@@ -1,0 +1,117 @@
+-- One HTTP request at a time, in the order sent, with a short queue and one result shape.
+-- result = { ok, status, body, error, field, retryAfter }
+local Json = require("net/json")
+local UiLog = require("view/uilog")
+
+local Http = {}
+Http.GIVE_UP = 1500   -- logic ticks (30 seconds)
+local MAX_WAITING = 8
+
+local queue = {}         -- entries waiting, oldest first
+local current            -- the entry in flight
+local finishing = false  -- an onDone is running; the next request starts after it
+local generation = 0     -- bumped by Reset
+
+local function callDone(entry, result)
+    UiLog.Safely(entry.onDone, result)
+end
+
+local function networkError() return { ok = false, status = 0, error = "network" } end
+
+local function classify(request)
+    local code = tonumber(request.responseCode)
+    if request.timedOut or not code or code < 100 then return networkError() end
+    local data = request.data or ""
+    local decoded
+    if data ~= "" then
+        local value = Json.Decode(data)
+        if type(value) == "table" then decoded = value end
+    end
+    if code >= 200 and code <= 299 then
+        if data == "" then return { ok = true, status = code } end
+        if decoded then return { ok = true, status = code, body = decoded } end
+        return { ok = false, status = code, error = "bad_answer" }
+    end
+    if decoded and type(decoded.error) == "string" then
+        local field = decoded.field
+        if type(field) ~= "string" then field = nil end
+        local result = { ok = false, status = code, error = decoded.error, field = field }
+        local retry = (request.header or ""):lower():match("retry%-after:%s*(%d+)")
+        if retry then result.retryAfter = tonumber(retry) end
+        return result
+    end
+    return { ok = false, status = code, error = "bad_answer" }
+end
+
+local pump
+
+local function finish(entry, result)
+    current = nil
+    finishing = true
+    local before = generation
+    callDone(entry, result)
+    if generation == before then
+        finishing = false
+        pump()
+    end
+end
+
+local function start(entry)
+    current = entry
+    local ok = pcall(function()
+        local request = HTTPRequest.new(Plugin.urls.noticeboard, entry.path)
+        entry.request = request
+        for key, value in pairs(entry.headers or {}) do request:AddHeader(key, value) end
+        local function onAnswer(answered)
+            if current ~= entry then return end   -- let go: dropped
+            finish(entry, classify(answered))
+        end
+        if entry.method == "POST" then
+            request:Post(Json.Encode(entry.body or {}), onAnswer)
+        else
+            request:Get(onAnswer)
+        end
+    end)
+    if not ok and current == entry then
+        if entry.request then pcall(entry.request.Cancel, entry.request) end
+        finish(entry, { ok = false, status = 0, error = "network" })
+    end
+end
+
+pump = function()
+    if current or finishing then return end
+    local entry = table.remove(queue, 1)
+    if entry then start(entry) end
+end
+
+function Http.Send(method, path, body, headers, onDone)
+    if (current or finishing) and #queue >= MAX_WAITING then
+        callDone({ onDone = onDone }, { ok = false, status = 0, error = "busy" })
+        return
+    end
+    queue[#queue + 1] = { method = method, path = path, body = body, headers = headers, onDone = onDone }
+    pump()
+end
+
+function Http.Busy() return current ~= nil or #queue > 0 end
+
+function Http.Tick(logicTick)
+    local entry = current
+    if not entry then return end
+    if not entry.startTick then entry.startTick = logicTick; return end
+    if logicTick - entry.startTick > Http.GIVE_UP then
+        if entry.request then entry.request:Cancel() end
+        finish(entry, networkError())
+    end
+end
+
+function Http.Reset()
+    generation = generation + 1
+    finishing = false
+    local entry = current
+    current = nil
+    queue = {}
+    if entry and entry.request then entry.request:Cancel() end
+end
+
+return Http
