@@ -1,6 +1,6 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
-local Session, BoardView = require("model/session"), require("view/board")
+local Session, BoardView, Theme = require("model/session"), require("view/board"), require("view/theme")
 local function build()
     Session.Reset(); local page = prettyui.SimpleView.new({}, { categoryID = "auto" })
     local seen = {}; BoardView.Build(page, { openNotice = function(n) seen.notice = n end, post = function() seen.post = true end })
@@ -13,6 +13,9 @@ local function cards(page)
         if s.sprite == Plugin.resources.parchment and not s.destroyed then out[#out + 1] = s.parent end
     end
     return out
+end
+local function spriteOfPage(page, image)
+    for _, s in ipairs(Fake.find(page, "Sprite")) do if s.sprite == image and not s.destroyed then return s end end
 end
 local function isCard(node) return node.children[1] ~= nil and node.children[1].sprite == Plugin.resources.parchment end
 local T = {}
@@ -53,7 +56,7 @@ function T.rows_fit_the_narrowest_window()
     local page = build(); local limit = require("view/theme").WINDOW.minWidth - 40
     for _, c in ipairs(Fake.find(page, "Container")) do
         if c.options.direction == "row" and not insideCard(c) then
-            local total = 8 * (#c.children - 1)
+            local total = (c.options.gap or 8) * (#c.children - 1)
             for _, child in ipairs(c.children) do total = total + ownWidth(child) end
             assert(total <= limit, "row needs " .. total .. ", window has " .. limit)
         end
@@ -110,5 +113,42 @@ function T.my_notice_and_my_party_are_marked()
     assert(cardSaying(page, "Your notice") and not cardSaying(page, "Your group"))
     Session.Reset(); Session.OpenParty(Session.Apply("n1", "DPS").id); BoardView.Refresh()
     local mine = cardSaying(page, "Your group"); assert(mine and Fake.has(mine, "Amascut"))
+end
+-- The notices are pinned to cork: a tiled cork picture behind the grid, inside a dark wood frame.
+function T.cork_and_frame_behind_the_grid()
+    local page = build(); local cork = spriteOfPage(page, Plugin.resources.cork)
+    assert(cork and cork.isTiling and cork.clickthrough and cork.size[3] == 1.0 and cork.size[4] == 1.0)
+    local frame = Fake.find(cork.parent, "Rectangle")[1]
+    assert(frame.parent == cork.parent and frame.fill == false and frame.outlineThickness == 6 and frame.rgba == Theme.FRAME)
+    assert(frame.clickthrough and frame.size[3] == 1.0 and frame.size[4] == 1.0)
+end
+function T.cork_shows_between_cards()
+    local page = build(); local row = cards(page)[1].parent
+    assert(row.options.gap == 12 and Theme.CARD_GAP == 12 and row.parent.options.gap == 16 and Theme.ROW_GAP == 16)
+end
+-- Refreshing rebuilds the cards only: the cork and frame stay, so they do not pile up.
+function T.art_is_made_once_per_build()
+    local page = build(); BoardView.Refresh(); BoardView.Refresh()
+    local corks, frames = 0, 0
+    for _, s in ipairs(Fake.find(page, "Sprite")) do if s.sprite == Plugin.resources.cork and not s.destroyed then corks = corks + 1 end end
+    for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness and not r.destroyed then frames = frames + 1 end end
+    assert(corks == 1 and frames == 1, corks .. " corks, " .. frames .. " frames")
+end
+function T.empty_state_reads_on_cork()
+    local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed")
+    for _, t in ipairs(Fake.find(page, "Text")) do
+        if t.content == "No notices match these filters." then assert(t.options.colour == Theme.PAPER.text); return end
+    end
+    error("no empty message")
+end
+-- Without the cork picture the board still works, in its frame.
+function T.board_builds_without_cork()
+    local saved = Plugin.resources.cork; Plugin.resources.cork = nil
+    local ok, err = pcall(function()
+        local page = build(); local frames = 0
+        for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness == 6 then frames = frames + 1 end end
+        assert(#cards(page) == 8 and frames == 1 and spriteOfPage(page, Plugin.resources.cork) == nil)
+    end)
+    Plugin.resources.cork = saved; assert(ok, err)
 end
 return T

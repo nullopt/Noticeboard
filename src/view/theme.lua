@@ -22,6 +22,13 @@ Theme.PAPER = {
 }
 Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule = Theme.RULE, tone = Theme.TONE,
                 purpose = Theme.PURPOSE }
+-- The cork board behind the notices: a dark wood frame, padding inside it, and the gaps between cards and rows
+-- that let the cork show through.
+Theme.FRAME = 0x55351BFF
+Theme.FRAME_WIDTH = 6
+Theme.CORK_PAD = 12
+Theme.CARD_GAP = 12
+Theme.ROW_GAP = 16
 Theme.WINDOW = { width = 1000, height = 560, minWidth = 720, minHeight = 420 }
 -- Seven rows (26 units; the header 30 for the boss's 28-unit picture), two 5-unit lines, and the card's inset
 -- (side 14, top 16), which takes the place of a panel's padding (14), start (12) and border (4).

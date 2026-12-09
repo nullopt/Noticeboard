@@ -8,6 +8,7 @@ local Worlds = require("model/worlds")
 local UiLog = require("view/uilog")
 local Combo = require("view/combo")
 local Theme = require("view/theme")
+local Art = require("view/art")
 
 local BoardView = {}
 
@@ -16,7 +17,7 @@ local ANY = "any"
 -- A fresh table each time: PrettyUI writes layout results into the options it is given.
 local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } end
 
-local built        -- { filterRow, grid, actions }
+local built        -- { page, actions, filterRow, cork, grid, rows }
 local filters = {}
 
 local function items(first, list)
@@ -76,13 +77,31 @@ local function addFilters(page, actions)
     return filterArea
 end
 
+-- The cork board the notices are pinned to: the tiled cork picture (if the client has loaded it) inside a
+-- dark wood frame. Made once per Build; Refresh only rebuilds the rows. Returns the board and the grid
+-- column the rows go in.
+local function addCork(page)
+    local cork = page:AddContainer({ gap = 0 })
+    local image = Art.Image("cork")
+    if image then Art.Backdrop(cork, image, { tiling = true }) end
+    local frame = prettyui.NewComponent(ui.Rectangle, cork.content)
+    frame:SetSize(0, 0, 1.0, 1.0)
+    frame.fill = false
+    frame.outlineThickness = Theme.FRAME_WIDTH
+    frame.rgba = Theme.FRAME
+    frame.clickthrough = true
+    local pad = Theme.CORK_PAD
+    return cork, Art.Inset(cork, { side = pad, top = pad, bottom = pad, gap = Theme.ROW_GAP })
+end
+
 function BoardView.Build(page, actions)
     if built then
         built.filterRow:Destroy()
-        built.grid:Destroy()
+        built.cork:Destroy()
     end
     filters = {}
-    built = { page = page, actions = actions, filterRow = addFilters(page, actions), grid = page:AddContainer({}), rows = {} }
+    built = { page = page, actions = actions, filterRow = addFilters(page, actions), rows = {} }
+    built.cork, built.grid = addCork(page)
     BoardView.Refresh()
 end
 
@@ -94,8 +113,8 @@ local function geometry(component)
 end
 
 local function logLayout(count)
-    UiLog.Write(string.format("board refresh: %d notices, filters %s, grid %s, row1 %s",
-        count, geometry(built.filterRow), geometry(built.grid), geometry(built.rows[1])))
+    UiLog.Write(string.format("board refresh: %d notices, filters %s, cork %s, row1 %s",
+        count, geometry(built.filterRow), geometry(built.cork), geometry(built.rows[1])))
 end
 
 local function clearGrid()
@@ -119,11 +138,11 @@ function BoardView.Refresh()
     if #notices == 0 then
         -- In a container: destroying added text directly would leave its space in the layout.
         local empty = built.grid:AddContainer({})
-        empty:AddText("No notices match these filters.")
+        empty:AddText({ text = "No notices match these filters.", colour = Theme.PAPER.text })
         built.rows[1] = empty
     end
     for i = 1, #notices, CARDS_PER_ROW do
-        local row = built.grid:AddContainer({ direction = "row" })
+        local row = built.grid:AddContainer({ direction = "row", gap = Theme.CARD_GAP })
         built.rows[#built.rows + 1] = row
         for j = i, i + CARDS_PER_ROW - 1 do
             -- Empty containers pad a short last row so every card keeps a quarter of the width.
