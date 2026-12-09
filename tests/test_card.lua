@@ -137,4 +137,9 @@ function T.long_names_scroll_and_the_age_still_fits()
     assert(name.content == "Sanctum of Rebirth" and box.options.grow == 1)
     local age = header.children[#header.children]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == nil)
 end
+function T.board_art_files_exist()
+    for _, name in ipairs({ "parchment", "cork", "pin" }) do
+        local f = io.open("src/resources/" .. name .. ".png", "rb"); assert(f, name .. ".png missing"); f:close()
+    end
+end
 return T

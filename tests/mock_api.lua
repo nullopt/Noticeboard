@@ -19,7 +19,7 @@ end
 
 function Mock.install()
     Mock.subscribers = {}
-    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" },
+    ui = { Interfaces = { GetComponent = function(_, _) return { width = 1920, height = 1080 } end }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" }, Margin = { new = function(...) return { ... } end },
            ModelType = selfNamed() }
     id = { Component = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
     config = { Obj = { FromID = function(n) return { id = n, name = "obj " .. n } end }, Inv = selfNamed() }
@@ -37,6 +37,9 @@ function Mock.install()
     local resources = {}
     for _, b in ipairs({ "amascut", "vorago", "solak", "zamorak", "aod", "croesus", "sanctum" }) do
         resources["boss_" .. b] = { imageResource = true, path = "resources/boss_" .. b .. ".png" }
+    end
+    for _, name in ipairs({ "parchment", "cork", "pin" }) do
+        resources[name] = { imageResource = true, path = "resources/" .. name .. ".png" }
     end
     Plugin = { resources = resources }
     Mock.db = {}
