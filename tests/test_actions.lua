@@ -167,9 +167,10 @@ function T.delete_everything_while_logged_out_deletes_on_the_server()
     start()
     local player = Mock.player
     Mock.player = nil
+    local before = #Mock.requests
     local done = false
     Session.DeleteEverything(function() done = true end)
-    assert(#Mock.requests >= 1 and last().path == "/me/delete")
+    assert(#Mock.requests == before + 1 and last().path == "/me/delete")
     assert(last().headers["X-Noticeboard-Key"] == "k")
     assert(not done and Mock.db.account_You ~= nil)
     Mock.answer(last(), { status = 200, data = "{}" })
@@ -237,6 +238,12 @@ function T.nothing_is_sent_when_the_host_changes_the_requirements()
     Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = Json.Array({ app }) }))
     Session.FollowUp()
     assert(count() == before)
+    app.notice.version = 3
+    Session.TakeSync(Fixtures.sync({ cursor = "b.3", applications = Json.Array({ app }) }))
+    Session.FollowUp()
+    assert(count() == before)
+    assert(#Session.Applications() == 1)
+    assert(#alerts == 0)
 end
 function T.nothing_is_sent_for_an_application_first_seen_in_a_sync()
     start()

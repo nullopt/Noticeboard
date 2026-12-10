@@ -1,4 +1,5 @@
 -- One function per server endpoint. This is the single place that enforces "no request before consent"
+-- (Delete needs only a key, and a key exists only after the player has accepted once)
 -- and that holds the player's key: register on demand, one registration at a time, repeat once on no_key.
 -- The key is never logged, printed or put in an error message.
 local Http = require("net/http")

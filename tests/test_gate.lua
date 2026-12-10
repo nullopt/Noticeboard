@@ -24,12 +24,15 @@ end
 function T.a_consent_from_version_1_asks_again()
     fresh(); Mock.db.account_You.consent = 1; Session.Reset(); assert(Session.Ready() == "consent")
 end
--- Version 4 names Cloudflare and says a posted notice is public, so an acceptance of version 3 asks again.
 function T.a_consent_from_version_2_asks_again()
     fresh(); Mock.db.account_You.consent = 2; Session.Reset(); assert(Session.Ready() == "consent")
 end
+-- Version 4 names Cloudflare and says a posted notice is public, so an acceptance of version 3 asks again.
 function T.a_consent_from_version_3_asks_again()
-    fresh(); Mock.db.account_You.consent = 3; Session.Reset(); assert(Session.Ready() == "consent")
+    fresh()
+    Mock.db.account_You.consent = 3
+    Session.Reset()
+    assert(Session.Ready() == "consent")
 end
 function T.the_sharing_screen_says_a_posted_notice_is_public()
     fresh({ consent = false }); Window.Open()

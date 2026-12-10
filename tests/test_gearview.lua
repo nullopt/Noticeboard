@@ -5,8 +5,8 @@ local Check = require("model/check")
 local Fixtures = require("fixtures")
 local T = {}
 -- My notice is a copy of n1 with a Tier 100 weapon requirement added after taking the sync, since a sync that
--- carries a gear requirement is refused; the applicants are the fixtures' three. A sync applicant carries no loadout, so the two who share
--- their gear get the card's loadout, as the server's card answer gives it.
+-- carries a gear requirement is refused; the applicants are the fixtures' three. A sync applicant carries no
+-- loadout, so the two who share their gear get the card's loadout, as the server's card answer gives it.
 local function host(noticeId)
     Fixtures.start(); Fixtures.host(noticeId)
     if noticeId == nil then
