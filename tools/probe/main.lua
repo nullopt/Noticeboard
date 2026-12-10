@@ -87,9 +87,16 @@ steps = {
 }
 
 local function lastStep()
-    local request = HTTPRequest.new(Plugin.urls.noticeboard, "/board")
-    request:Get(function() steps.called = true end)
-    request:Cancel()
+    local request
+    local ok, err = pcall(function()
+        request = HTTPRequest.new(Plugin.urls.noticeboard, "/board")
+        request:Get(function() steps.called = true end)
+        request:Cancel()
+    end)
+    if not ok then
+        add("cancel | error=" .. tidy(err))
+        return add("done | 8 steps")
+    end
     pending[#pending + 1] = { due = count + CANCEL_WAIT, run = function()
         add("cancel | callback=" .. tostring(steps.called == true) .. " cancelled=" .. tostring(request.cancelled))
         add("done | 8 steps")
@@ -104,15 +111,22 @@ function runStep(n)
         add(label .. " | skipped")
         return runStep(n + 1)
     end
-    local request = HTTPRequest.new(Plugin.urls.noticeboard, type(path) == "function" and path() or path)
-    if needsKey then request:AddHeader("X-Noticeboard-Key", key) end
     local started = count
     local function done(finished)
         if after then after(finished) end
         finish(label, finished, started)
         runStep(n + 1)
     end
-    if method == "POST" then request:Post(body(), done) else request:Get(done) end
+    -- Without httpAccess the client may refuse here; report what it says and go on.
+    local ok, err = pcall(function()
+        local request = HTTPRequest.new(Plugin.urls.noticeboard, type(path) == "function" and path() or path)
+        if needsKey then request:AddHeader("X-Noticeboard-Key", key) end
+        if method == "POST" then request:Post(body(), done) else request:Get(done) end
+    end)
+    if not ok then
+        add(label .. " | error=" .. tidy(err))
+        return runStep(n + 1)
+    end
 end
 
 -- httpAccess is optional in the manifest so the probe loads without it; the requests wait until it is granted.
@@ -124,11 +138,17 @@ if hasHttp() then
 else
     add("permission | httpAccess=false (waiting: ppe noticeboard-probe httpAccess)")
     -- Checked every 25 ticks rather than by event: a console grant (ppe) may not raise OptionalPermissionChanged.
+    -- After 250 ticks (about 5 s) without a grant, try the requests anyway and report what the client does.
+    local waited = 0
     local function wait()
         if hasHttp() then
             add("permission | httpAccess=true")
             runStep(1)
+        elseif waited >= 250 then
+            add("permission | still false after " .. waited .. " ticks; trying the requests anyway")
+            runStep(1)
         else
+            waited = waited + WATCH_EVERY
             pending[#pending + 1] = { due = count + WATCH_EVERY, run = wait }
         end
     end
