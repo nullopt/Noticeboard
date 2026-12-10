@@ -306,4 +306,12 @@ function T.an_unknown_goal_shows_the_purpose_alone()
     local card = Card.Add(host(), withGoal(999999), Demo.me, Demo.now)
     local _, label = purposeRow(card, "Achievements"); assert(label and label.content == "Achievements", label and label.content)
 end
+-- A bare purpose always fits the card, so hovering it shows nothing: the tooltip would only repeat it.
+function T.a_bare_purpose_has_no_tooltip()
+    local _, label = purposeRow(Card.Add(host(), withGoal(999999), Demo.me, Demo.now), "Achievements")
+    assert(label.tooltip == nil)
+    local hard = withGoal(nil); hard.purpose, hard.mode = "experienced", "Enrage 1000%"
+    _, label = purposeRow(Card.Add(host(), hard, Demo.me, Demo.now), "Experienced")
+    assert(label.content == "Experienced - Enrage 1000%" and label.tooltip == label.content)
+end
 return T

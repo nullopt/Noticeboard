@@ -170,14 +170,15 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%". An Achievements notice
     -- names its task instead ("Achievements - Vorago (HM) (perfect)"), whose names already say "(HM)". The line
     -- scrolls when it is too long and shows in full on hover; it is a marquee row on every card, so every card is
-    -- the same height.
-    local purpose = Choices.PurposeName(notice.purpose)
+    -- the same height. A bare purpose always fits, so it has no hover text to repeat it.
+    local bare = Choices.PurposeName(notice.purpose)
+    local purpose = bare
     local goal = notice.purpose == "achievements" and Achievements.Name(notice.achievement)
     if goal then purpose = purpose .. Theme.SEP .. goal
     elseif notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
     local line = row(body)
     Marquee.Add(line, purpose, { colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
-                                tooltip = purpose, shadowed = palette.shadowed })
+                                tooltip = purpose ~= bare and purpose or nil, shadowed = palette.shadowed })
     endRow(line)
     fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
     fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
