@@ -8,6 +8,33 @@ local Window = require("view/window")
 local T = {}
 -- Tests run in name order: this one first, before anything opens the window.
 function T.a_no_request_before_the_window_opens() Mock.fire("Logic", { logicTick = 10 }); assert(#Mock.requests == 0) end
+-- Final review 4, the promise to Jagex: a window nobody can see sends nothing, through the real wiring (PrettyUI hides
+-- every window while the world map has focus, without closing it). Ticks the poll loop and answers each request it
+-- sends; returns the last tick.
+local Json = require("net/json")
+local function ticks(from, n)
+    local tick = from
+    for _ = 1, n do
+        tick = tick + 1; Mock.fire("Logic", { logicTick = tick })
+        for _, r in ipairs(Mock.requests) do
+            if r.active and r.path:find("^/sync") then
+                Mock.answer(r, { status = 200, data = Json.Encode(Fixtures.sync({ cursor = "b.h", nextPollSeconds = 3 })) })
+            elseif r.active and r.path == "/board" then
+                Mock.answer(r, { status = 200, data = Json.Encode(Fixtures.board()) })
+            end
+        end
+    end
+    return tick
+end
+function T.hidden_window_sends_nothing()
+    require("model/poll").Stop()   -- a loop an earlier test file left running starts afresh
+    Window.Open(); local tick = ticks(20000, 100); assert(#Mock.requests >= 2)
+    local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    w.root.hidden = true; local before = #Mock.requests
+    tick = ticks(tick, 1500); assert(#Mock.requests == before, "30 seconds hidden: a sync was due ten times, the board once")
+    w.root.hidden = false; ticks(tick, 200); assert(#Mock.requests > before, "seen again, it polls")
+    Window.Close()
+end
 function T.open_starts_polling_and_close_stops_it()
     Window.Open(); Mock.fire("Logic", { logicTick = 50 }); assert(#Mock.requests >= 1)
     Window.Close(); assert(Mock.subscribers.Logic["noticeboard-poll"] == nil)
