@@ -9,10 +9,12 @@ local GroupView = require("view/group")
 local PostView = require("view/post")
 local GearView = require("view/gear")
 local GateView = require("view/gate")
+local Poll = require("model/poll")
 
 local Window = {}
 
 local window, tabs, launcher
+local open = false   -- shown, and not closed since
 local initialised = false
 
 local TABS = { { text = "Board" }, { text = "My group" }, { text = "My applications" } }
@@ -21,11 +23,15 @@ function Window.Parent()
     return ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
 end
 
--- The title bar carries my group's name, like the mockups, so the page itself needs no heading row.
+-- The title bar carries my group's name, like the mockups, so the page itself needs no heading row, and says when
+-- the server cannot be reached.
 local function refreshTitle()
     if not window then return end
+    local title = "Noticeboard"
     local group = GroupView.Title()
-    window:SetTitle(group and ("Noticeboard" .. Theme.SEP .. group) or "Noticeboard")
+    if group then title = title .. Theme.SEP .. group end
+    if not Session.Online() then title = title .. Theme.SEP .. "No connection, trying again" end
+    window:SetTitle(title)
 end
 
 -- what is Session's change: a board answer touches only the board, and the connection only the title, so the
@@ -66,9 +72,18 @@ local function build()
         width = size.width, height = size.height, minWidth = size.minWidth, minHeight = size.minHeight,
         resizable = true,
         scrollable = false,
+        -- The close button, and Window.Close: polling stops and the window's dialogs go with it.
+        onClose = function()
+            open = false
+            Poll.Stop()
+            NoticeView.Close()
+            PostView.Close()
+            GearView.Close()
+        end,
     })
     UiLog.Write("window created")
-    tabs = window:AddTabs(TABS, { grow = 1 })
+    -- PrettyUI calls onChange itself when SetActive changes the tab, so Window.SelectTab needs nothing more.
+    tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index) Poll.SetTab(index) end })
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function(notice) UiLog.Safely(NoticeView.Open, Window.Parent(), notice) end,
@@ -100,10 +115,25 @@ function Window.Open()
         return
     end
     window:Show()
+    open = true
+    Poll.SetTab(tabs:GetActiveIndex())
+    Poll.Start()   -- already running: nothing more is sent
 end
 
 function Window.Close()
     if window then window:Close() end
+end
+
+function Window.IsOpen() return open end
+
+-- PrettyUI hides every window while the world map has focus by setting root.hidden, without calling onClose
+-- (prettyui/src/core/world_map.lua): an open window nobody can see is not polled for.
+function Window.Visible()
+    return open and window ~= nil and window.root.hidden ~= true and window.root.visibleGlobal ~= false
+end
+
+function Window.ActiveTab()
+    return tabs and tabs:GetActiveIndex() or 1
 end
 
 function Window.SelectTab(index)
@@ -124,6 +154,8 @@ function Window.MountLauncher(layer)
 end
 
 function Window.Shutdown()
+    Poll.Stop()
+    open = false
     NoticeView.Close()
     PostView.Close()
     GearView.Close()

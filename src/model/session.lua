@@ -114,10 +114,16 @@ function Session.SaveSettings() saveRecord() end
 
 function Session.Me() return state.me end
 
--- Reads my name, levels, kill counts, best times and combat achievement points from the game again.
+-- Reads my name, levels, kill counts, best times and combat achievement points from the game again. Another
+-- character starts afresh, so their stats never sit beside the last character's group. Returns false then: what
+-- the caller was about to send belonged to the last character.
 function Session.RefreshMe()
+    if not Session.SameIdentity() then Session.Reset(); return false end
     state.me = Me.Read() or noStats()
+    return true
 end
+
+local function anotherCharacter() return { ok = false, status = 0, error = "consent" } end
 
 function Session.OnChange(fn) changeListeners[#changeListeners + 1] = fn end
 function Session.OnAlert(fn) alertListeners[#alertListeners + 1] = fn end
@@ -356,7 +362,7 @@ function Session.Apply(noticeId, role)
     if not notice then return end
     local loadout
     send("Apply " .. noticeId, function(onDone)
-        Session.RefreshMe()
+        if not Session.RefreshMe() then onDone(anotherCharacter()); return end   -- dropped: the session was reset
         local settings = Session.Settings()
         if settings.shareGear then loadout = captureGear() end
         Api.Apply(noticeId, role, Wire.Values(notice, state.me, loadout, settings), onDone)
@@ -519,7 +525,7 @@ local function sendValues(app, key)
     local version = app.notice.version
     local record = state.sent[app.id] or {}
     followRequest(function(cb)
-        Session.RefreshMe()
+        if not Session.RefreshMe() then cb(anotherCharacter()); return end   -- dropped: the session was reset
         local settings = Session.Settings()
         local loadout
         if settings.shareGear then

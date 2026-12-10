@@ -1,0 +1,234 @@
+-- The poll loop. While the main window is open and can be seen, it asks the server for my sync and for the board,
+-- at the pace the server sets (nextPollSeconds; 0 means no schedule). It looks every 25 logic ticks (half a second;
+-- 50 ticks are one second) and never sends while a request is in flight. It requires no view.
+local Session = require("model/session")
+local Me = require("model/me")
+local Api = require("net/api")
+local Http = require("net/http")
+local UiLog = require("view/uilog")
+
+local Poll = {}
+
+Poll.ABSENT_LIMIT = 3000   -- ticks (60 seconds) the game may report no player before the loop gives the player up
+
+local KEY = "noticeboard-poll"
+local TICKS_PER_SECOND = 50
+local CHECK_TICKS = 25
+local REFRESH_TICKS = 250   -- the board is fetched at most once in 5 seconds when asked for
+local MAX_WAIT = 120        -- seconds: the longest wait after failures
+local FALLBACK_SECONDS = 5  -- the interval a failure doubles when the server gave 0
+-- Refusals that cannot get better by trying again: the loop stops until the window opens again.
+local FINAL = { banned = true, invalid = true, consent = true }
+
+local running = false
+local generation = 0         -- bumped by every fresh start and by Stop: an answer from an older run only takes state
+local now                    -- the last logic tick seen
+local lastCheck              -- the tick of the last check; nil: the next tick is a check
+local startName              -- who was playing when the loop started
+local absentSince            -- the first check at which the game reported no player, in a row
+local tab = 1
+local syncForced, boardForced, refreshAsked = false, false, false
+local boardInFlight = false
+local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until: the tick before which that poll waits
+local onLost, visibleWhen, onCountdown
+local told                   -- the countdown value last given to onCountdown
+
+local function boardSeconds()
+    local seconds = Session.NextBoardSeconds() or 0
+    if Session.Role() ~= "none" then seconds = seconds * 3 end   -- a player in a group is not looking for one
+    return seconds
+end
+
+local function held(which)
+    local until_ = holds[which].until_
+    return until_ ~= nil and now ~= nil and now < until_
+end
+
+local function tell(value)
+    if value == told then return end
+    told = value
+    if onCountdown then UiLog.Safely(onCountdown, value) end
+end
+
+-- Whole seconds, rounded up, until the board is next due; 0 while a fetch is due or in flight; nil when the loop
+-- is stopped, the Board tab is not showing, or nothing is scheduled.
+function Poll.BoardIn()
+    if not running or tab ~= 1 then return nil end
+    if now == nil or (boardInFlight and Http.Busy()) then return 0 end
+    local due
+    local boardTick = Session.BoardTick()
+    if boardForced or boardTick == nil then
+        due = now
+    else
+        local seconds = boardSeconds()
+        if seconds > 0 then due = boardTick + TICKS_PER_SECOND * seconds end
+    end
+    local until_ = holds.board.until_
+    if until_ ~= nil and now < until_ then due = math.max(due or until_, until_) end
+    if due == nil then return nil end
+    local ticks = due - now
+    if ticks <= 0 then return 0 end
+    return math.ceil(ticks / TICKS_PER_SECOND)
+end
+
+local function succeeded(which)
+    holds[which].failures, holds[which].until_ = 0, nil
+    Session.SetOnline(true)
+end
+
+-- Holds the poll back: as long as the server said, else its interval doubled for each failure in a row, at most
+-- two minutes.
+local function failed(which, result, interval)
+    local hold = holds[which]
+    hold.failures = hold.failures + 1
+    local wait = result.retryAfter
+    if type(wait) ~= "number" then
+        if interval <= 0 then interval = FALLBACK_SECONDS end
+        wait = math.min(MAX_WAIT, interval * 2 ^ hold.failures)
+    end
+    hold.until_ = (now or 0) + TICKS_PER_SECOND * wait
+    Session.SetOnline(false)
+end
+
+-- An answer that cannot get better stops the loop and says why, once. Returns whether it was one.
+local function final(result)
+    if not FINAL[result.error] then return false end
+    Poll.Stop()
+    Session.RaiseError(result)
+    return true
+end
+
+local function sendSync()
+    local mine = generation
+    Api.Sync(Session.Cursor(), function(result)
+        if result.ok and result.status == 200 and type(result.body) == "table" then
+            Session.TakeSync(result.body)
+        elseif result.ok and result.status == 204 then
+            Session.SyncUnchanged()
+        elseif result.ok then
+            result = { ok = false, status = result.status, error = "bad_answer" }
+        end
+        if mine ~= generation then return end   -- an answer from before a stop: its state is taken, nothing follows
+        if result.ok then
+            syncForced = false
+            succeeded("sync")
+            Session.FollowUp()
+        elseif not final(result) then
+            failed("sync", result, Session.NextSyncSeconds() or 0)
+        end
+    end)
+end
+
+local function sendBoard()
+    local mine = generation
+    boardForced, boardInFlight = false, true
+    Api.Board(function(result)
+        if mine == generation then boardInFlight = false end
+        if result.ok and type(result.body) == "table" then
+            Session.TakeBoard(result.body)
+        elseif result.ok then
+            result = { ok = false, status = result.status, error = "bad_answer" }
+        end
+        if mine ~= generation then return end
+        if result.ok then
+            succeeded("board")
+        elseif not final(result) then
+            failed("board", result, boardSeconds())
+        end
+    end)
+end
+
+local function syncDue(t)
+    if syncForced or Session.WantsSync() then return true end
+    local seconds, last = Session.NextSyncSeconds() or 0, Session.SyncTick()
+    if seconds <= 0 then return false end
+    return last == nil or t >= last + TICKS_PER_SECOND * seconds
+end
+
+local function boardDue(t)
+    if tab ~= 1 then return false end
+    local last = Session.BoardTick()
+    if boardForced or last == nil then return true end
+    local seconds = boardSeconds()
+    return seconds > 0 and t >= last + TICKS_PER_SECOND * seconds   -- 0 schedules nothing (ruling G1)
+end
+
+local function lose()
+    Poll.Stop()
+    Session.Reset()
+    if onLost then UiLog.Safely(onLost) end
+end
+
+-- One check. Returns false when the loop gave the player up.
+local function check(t)
+    if Http.Busy() then return true end
+    if visibleWhen and not visibleWhen() then return true end
+    -- Who is playing. No name: logged out, or between worlds during a hop; the state is kept for a while.
+    local name = Me.Name()
+    if name == nil then
+        absentSince = absentSince or t
+        if t - absentSince >= Poll.ABSENT_LIMIT then lose(); return false end
+        return true
+    end
+    absentSince = nil
+    if startName == nil then startName = name end
+    if name ~= startName or Session.Ready() ~= "ok" then lose(); return false end
+    if refreshAsked then
+        refreshAsked = false
+        local last = Session.BoardTick()
+        if last == nil or t - last >= REFRESH_TICKS or t < last then boardForced = true end
+    end
+    if syncDue(t) and not held("sync") then sendSync(); return true end
+    if boardDue(t) and not held("board") then sendBoard() end
+    return true
+end
+
+local function onTick(t)
+    now = t
+    Session.Tick(t)
+    Http.Tick(t)
+    if not running then return end   -- a callback above stopped the loop
+    if lastCheck ~= nil and t - lastCheck < CHECK_TICKS and t >= lastCheck then return end
+    lastCheck = t
+    if check(t) and running then tell(Poll.BoardIn()) end
+end
+
+local function subscribe()
+    Event.Logic.Subscribe(KEY, function(event)
+        UiLog.Safely(onTick, event and event.logicTick or 0)
+    end)
+end
+
+function Poll.Start()
+    if running then subscribe(); return end   -- the loop goes on as it was: opening twice costs no request
+    running = true
+    generation = generation + 1
+    holds = { sync = { failures = 0 }, board = { failures = 0 } }
+    now, lastCheck, absentSince = nil, nil, nil   -- the clock stood still while the window was shut
+    startName = Me.Name()
+    syncForced, boardForced, refreshAsked, boardInFlight = true, false, true, false
+    subscribe()
+end
+
+function Poll.Stop()
+    Event.Logic.Unsubscribe(KEY)
+    if not running then return end
+    running = false
+    generation = generation + 1
+    tell(nil)
+end
+
+function Poll.Running() return running end
+
+function Poll.SetTab(index)
+    tab = index
+    if tab ~= 1 then tell(nil) end
+end
+
+function Poll.RefreshBoard() refreshAsked = true end
+
+function Poll.OnLost(fn) onLost = fn end
+function Poll.VisibleWhen(fn) visibleWhen = fn end
+function Poll.OnCountdown(fn) onCountdown = fn; told = nil end
+
+return Poll

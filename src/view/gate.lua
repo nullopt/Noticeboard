@@ -7,7 +7,18 @@ local GateView = {}
 
 GateView.TITLE = "What Noticeboard reads and sends"
 
-local open   -- the dialog on screen, if any
+local open   -- the dialog on screen, if any; forgotten when it closes itself, so Close never destroys it twice
+
+local function forget() open = nil end
+
+-- An action that forgets the dialog before it closes it (onClick returning true closes it).
+local function closing(fn)
+    return function()
+        forget()
+        if fn then fn() end
+        return true
+    end
+end
 
 local function heading(host, text)
     host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
@@ -51,7 +62,7 @@ function GateView.Open(parent, onReady)
     if ready == "logged_out" then
         open = prettyui.Dialog.new(parent, {
             categoryID = "auto", title = "Noticeboard", width = 600, height = 620, modal = true,
-            actions = { { label = "Close" } },
+            actions = { { label = "Close", onClick = closing() } }, onDismiss = forget,
             content = function(window) window:AddText("Log in to a world to use Noticeboard.") end,
         })
         return open
@@ -69,22 +80,21 @@ function GateView.Open(parent, onReady)
         window:AddCheckboxButton(Sharing.Choices(), { maxLines = 0, onChange = function(_, ticked) values = ticked end })
     end
     if ready == "ok" then
-        actions = { { label = "Close" } }
+        actions = { { label = "Close", onClick = closing() } }
     else
         actions = {
-            { label = "Not now" },
-            { label = onReady and "Accept and open the board" or "Accept", variant = "positive", onClick = function()
+            { label = "Not now", onClick = closing() },
+            { label = onReady and "Accept and open the board" or "Accept", variant = "positive", onClick = closing(function()
                 Sharing.Apply(values)
                 Session.SaveSettings()
                 Session.AcceptSharing()
                 if onReady then onReady() end
-                return true
-            end },
+            end) },
         }
     end
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto", title = GateView.TITLE, width = 600, height = 620, modal = true,
-        actions = actions,
+        actions = actions, onDismiss = forget,
         content = function(window) addBody(window, ticks) end,
     })
     return open

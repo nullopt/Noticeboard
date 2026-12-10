@@ -87,4 +87,17 @@ end
 function T.settings_are_saved_with_the_account()
     Fixtures.start(); Session.Settings().shareGear = false; Session.SaveSettings(); assert(Mock.db.account_You.settings.shareGear == false)
 end
+-- Carried from Task 7: reading my stats again under another character starts that character afresh, so the last
+-- character's group never sits beside the newcomer's stats.
+function T.refreshing_me_as_another_character_resets()
+    Fixtures.start(); Fixtures.host(); assert(Session.Role() == "host")
+    Mock.player = { name = "Other", levels = {} }; Session.RefreshMe()
+    assert(Session.Me().name == "Other" and Session.Role() == "none" and #Session.Notices() == 0)
+end
+-- ... and nothing an action or a follow-up started for the last character goes out under the newcomer's name.
+function T.an_apply_made_as_another_character_sends_nothing()
+    Fixtures.start(); Mock.db.account_Other = { name = "Other", consent = 1, key = "k_other", settings = {} }
+    Mock.player = { name = "Other", levels = {} }; Session.Apply("n2", "DPS")
+    assert(#Mock.requests == 0 and Session.Me().name == "Other")
+end
 return T

@@ -6,6 +6,33 @@ require("main")
 Fixtures.answers()
 local Window = require("view/window")
 local T = {}
+-- Tests run in name order: this one first, before anything opens the window.
+function T.a_no_request_before_the_window_opens() Mock.fire("Logic", { logicTick = 10 }); assert(#Mock.requests == 0) end
+function T.open_starts_polling_and_close_stops_it()
+    Window.Open(); Mock.fire("Logic", { logicTick = 50 }); assert(#Mock.requests >= 1)
+    Window.Close(); assert(Mock.subscribers.Logic["noticeboard-poll"] == nil)
+end
+-- Ruling F16: each of the next two ends with a sync that leaves the group, so the open_* tests after them by name
+-- still find no group.
+function T.message_alerts_are_silent_on_the_group_tab()
+    local Session = require("model/session"); Window.Open(); Fixtures.member()
+    local function popupsAfter(seq, tab)
+        Window.SelectTab(tab); local before = #Fake.roots
+        local party = Fixtures.party("n1", "member", { seat = 4, messages = { Fixtures.message(seq, "Harrow", "starting") } })
+        Session.TakeSync(Fixtures.sync({ notice = party, cursor = "b." .. seq, nextPollSeconds = 3 }))
+        local n = 0; for i = before + 1, #Fake.roots do if Fake.roots[i].kind == "AchievementPopup" then n = n + 1 end end
+        return n
+    end
+    assert(popupsAfter(9, 2) == 0 and popupsAfter(10, 1) == 1)
+    Session.TakeSync(Fixtures.sync({ cursor = "b.left10" })); assert(Session.Role() == "none")
+end
+function T.only_errors_show_while_the_window_is_closed()
+    local Session = require("model/session"); Window.Open(); Fixtures.member(); Window.Close(); local before = #Fake.roots
+    local party = Fixtures.party("n1", "member", { seat = 4, messages = { Fixtures.message(20, "Harrow", "starting") } })
+    Session.TakeSync(Fixtures.sync({ notice = party, cursor = "b.20", nextPollSeconds = 3 })); assert(#Fake.roots == before)
+    Session.RaiseError({ error = "notice_full" }); assert(Fake.roots[#Fake.roots].kind == "AchievementPopup")
+    Session.TakeSync(Fixtures.sync({ cursor = "b.left20" })); assert(Session.Role() == "none")
+end
 -- Runs after the open_* tests and before shutdown (tests run in name order).
 function T.popup_on_auto_accept()
     local Session = require("model/session")

@@ -127,10 +127,21 @@ function methods.MoveToBack(self) backMoves = backMoves + 1; self.movedToBack, s
 function methods.SetPos(self, ...) self.pos = { ... } end
 function methods.SetAssociatedObject(self, objectId) self.object = objectId end
 function methods.SetModel(self, modelType, modelId) self.modelType, self.modelId = modelType, modelId end
-function methods.Close(self) self.hidden = true end
+-- As PrettyUI's Window:Close: onClose first, then the window hides.
+function methods.Close(self)
+    if self.options.onClose then self.options.onClose(self) end
+    self.hidden = true
+end
 function methods.SetTitle(self, title) self.title = title end
 function methods.SetHidden(self, hidden) self.hidden = hidden end
-function methods.SetActive(self, index) self.active = index end
+-- As prettyui/src/tabs.lua: onChange hears a change of tab, unless notify is false.
+function methods.SetActive(self, index, notify)
+    local previous = self.active
+    self.active = index
+    if notify ~= false and previous ~= index and self.options.onChange then
+        self.options.onChange(self, index, nil, self.pages and self.pages[index])
+    end
+end
 function methods.GetActiveIndex(self) return self.active or 1 end
 function methods.GetPage(self, index) return self.pages[index] end
 function methods.GetSlot(self, index) return self.slots[index] end

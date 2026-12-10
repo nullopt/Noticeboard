@@ -1,6 +1,8 @@
--- Noticeboard: entry point. Demo data only; nothing is sent or saved.
+-- Noticeboard: entry point. Finds groups through the Noticeboard server: while the board window is open and can be
+-- seen, it polls the server at the pace the server sets; with the window closed it sends nothing by itself.
 local Session = require("model/session")
 local Window = require("view/window")
+local Poll = require("model/poll")
 local Alerts = require("view/alerts")
 local UiLog = require("view/uilog")
 local SettingsView = require("view/settings")
@@ -11,7 +13,17 @@ local SETTINGS_KEY = "noticeboard-settings"
 
 Session.Reset()
 Window.Init()
-Session.OnAlert(function(kind, data) UiLog.Safely(Alerts.Show, kind, data) end)
+Poll.OnLost(Window.Close)          -- logged out for a minute, or another character: the board closes
+Poll.VisibleWhen(Window.Visible)
+-- An error answers something the player did, so it always shows; anything else only while the window is open, and
+-- a group message not while the My group tab already shows it.
+Session.OnAlert(function(kind, data)
+    if kind ~= "error" then
+        if not Window.IsOpen() then return end
+        if kind == "message" and Window.ActiveTab() == 2 then return end
+    end
+    UiLog.Safely(Alerts.Show, kind, data)
+end)
 
 Event.ContentLayerReady.Subscribe(CONTENT_KEY, function(event)
     Window.MountLauncher(event.component)

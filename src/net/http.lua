@@ -32,15 +32,16 @@ local function classify(request)
         if decoded then return { ok = true, status = code, body = decoded } end
         return { ok = false, status = code, error = "bad_answer" }
     end
+    local result = { ok = false, status = code, error = "bad_answer" }
     if decoded and type(decoded.error) == "string" then
         local field = decoded.field
         if type(field) ~= "string" then field = nil end
-        local result = { ok = false, status = code, error = decoded.error, field = field }
-        local retry = (request.header or ""):lower():match("retry%-after:%s*(%d+)")
-        if retry then result.retryAfter = tonumber(retry) end
-        return result
+        result.error, result.field = decoded.error, field
     end
-    return { ok = false, status = code, error = "bad_answer" }
+    -- Read whatever the body: a 429 from something in front of the server may not be the server's JSON.
+    local retry = (request.header or ""):lower():match("retry%-after:%s*(%d+)")
+    if retry then result.retryAfter = tonumber(retry) end
+    return result
 end
 
 local pump

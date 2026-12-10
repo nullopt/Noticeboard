@@ -53,4 +53,14 @@ function T.another_character_meets_the_sharing_screen_again()
     fresh(); Window.Open(); assert(windows() == 1); Window.Close()
     Mock.player = { name = "Other", levels = {} }; Window.Open(); assert(#dialogs() == 1 and Session.Me().name == "Other")
 end
+-- Carried from Task 10: a dialog that closed itself through its own button is forgotten, so a later Close does not
+-- destroy it again; and the plugin's shutdown takes an open sharing screen with it.
+function T.a_screen_closed_by_its_own_button_is_forgotten()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]; Fake.click(d, "Not now"); assert(d.destroyed)
+    local again = 0; d.Destroy = function() again = again + 1 end
+    require("view/gate").Close(); assert(again == 0)
+end
+function T.shutdown_closes_the_sharing_screen()
+    fresh({ consent = false }); Window.Open(); assert(#dialogs() == 1); Window.Shutdown(); assert(#dialogs() == 0)
+end
 return T
