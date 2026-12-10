@@ -20,6 +20,9 @@ local REFRESH_TICKS = 250   -- the board is fetched at most once in 5 seconds wh
 local MAX_WAIT = 120        -- seconds: the longest wait after failures
 local MAX_RETRY_AFTER = 600 -- seconds: the longest the server's Retry-After is obeyed
 local FALLBACK_SECONDS = 5  -- the interval a failure doubles when the server gave 0
+local MIN_BOARD_SECONDS = 20         -- the board is never fetched more often than this
+local MIN_SYNC_SECONDS = 5           -- the sync is never sent more often than this
+local MIN_SYNC_SECONDS_IN_GROUP = 3  -- ... or this, while in a group
 -- Refusals that cannot get better by trying again: the loop stops until the window opens again.
 local FINAL = { banned = true, invalid = true, consent = true }
 
@@ -36,8 +39,16 @@ local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until: 
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
+-- The sync interval in use: the server's pace, held to the minimum; 0 means no schedule.
+local function syncSeconds()
+    local seconds = Session.NextSyncSeconds() or 0
+    if seconds <= 0 then return 0 end
+    return math.max(seconds, Session.Role() ~= "none" and MIN_SYNC_SECONDS_IN_GROUP or MIN_SYNC_SECONDS)
+end
+
 local function boardSeconds()
     local seconds = Session.NextBoardSeconds() or 0
+    if seconds > 0 then seconds = math.max(seconds, MIN_BOARD_SECONDS) end
     if Session.Role() ~= "none" then seconds = seconds * 3 end   -- a player in a group is not looking for one
     return seconds
 end
@@ -123,7 +134,7 @@ local function sendSync()
             -- an answer that arrives once the window is hidden is taken, but sends nothing more
             if not visibleWhen or visibleWhen() then Session.FollowUp() end
         elseif not final(result) then
-            failed("sync", result, Session.NextSyncSeconds() or 0)
+            failed("sync", result, syncSeconds())
         end
     end)
 end
@@ -149,7 +160,7 @@ end
 
 local function syncDue(t)
     if syncForced or Session.WantsSync() then return true end
-    local seconds, last = Session.NextSyncSeconds() or 0, Session.SyncTick()
+    local seconds, last = syncSeconds(), Session.SyncTick()
     if seconds <= 0 then return false end
     return last == nil or t >= last + TICKS_PER_SECOND * seconds
 end

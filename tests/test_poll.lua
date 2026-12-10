@@ -16,7 +16,70 @@ local function count() return #Mock.requests end
 local function last() return Mock.requests[#Mock.requests] end
 local function answerSync(parts) Mock.answer(last(), { status = 200, data = Json.Encode(Fixtures.sync(parts)) }) end
 local function answerBoard() Mock.answer(last(), { status = 200, data = Json.Encode(Fixtures.board()) }) end
-function T.nothing_is_sent_before_start() start(); run(3000); assert(count() == 0) end
+-- Answers whatever is in flight, so Http.Busy() never holds a request back and only the pace counts.
+local function answerPending(boardPace)
+    local r = last()
+    if r and r.active then
+        if r.path == "/board" then
+            local board = Fixtures.board()
+            board.nextPollSeconds = boardPace or board.nextPollSeconds
+            Mock.answer(r, { status = 200, data = Json.Encode(board) })
+        else
+            Mock.answer(r, { status = 204 })
+        end
+    end
+end
+
+local function runAnswering(ticks, boardPace)
+    for _ = 1, ticks / 25 do
+        run(25)
+        answerPending(boardPace)
+    end
+end
+
+local function answerHostSync(nextPollSeconds)
+    local sync = Fixtures.hostSync()
+    sync.cursor, sync.nextPollSeconds = "b.4", nextPollSeconds
+    Mock.answer(last(), { status = 200, data = Json.Encode(sync) })
+end
+
+function T.a_fast_server_pace_is_held_to_five_seconds()
+    start()
+    Poll.Start()
+    run(30)
+    answerSync({ cursor = "b.4", nextPollSeconds = 0.1 })
+    Poll.SetTab(2)
+    local at = count()
+    runAnswering(3000)
+    assert(count() - at <= 12, count() - at)
+end
+
+function T.a_fast_server_pace_in_a_group_is_held_to_three_seconds()
+    start()
+    Poll.Start()
+    run(30)
+    answerHostSync(0.1)
+    Poll.SetTab(2)
+    local at = count()
+    runAnswering(3000)
+    assert(count() - at <= 20, count() - at)
+end
+
+function T.a_fast_board_pace_is_held_to_twenty_seconds()
+    start()
+    Poll.Start()
+    run(30)
+    answerSync({ cursor = "b.4", nextPollSeconds = 0 })
+    run(30)
+    local board = Fixtures.board()
+    board.nextPollSeconds = 0.1
+    Mock.answer(last(), { status = 200, data = Json.Encode(board) })
+    local at = count()
+    runAnswering(3000, 0.1)
+    assert(count() - at <= 3, count() - at)
+end
+
+function T.nothing_is_sent_before_start()start(); run(3000); assert(count() == 0) end
 function T.start_syncs_then_fetches_the_board()
     start(); Poll.Start(); run(30); assert(count() == 1 and last().path == "/sync?cursor=")
     answerSync({ cursor = "b.4" }); run(30); assert(count() == 2 and last().path == "/board"); answerBoard(); assert(#Session.Notices() == 8)
@@ -28,13 +91,13 @@ function T.the_board_comes_every_20_seconds_on_the_board_tab_only()
     Poll.SetTab(1); run(30); assert(count() == at + 2)
 end
 function T.sync_follows_the_servers_pace()
-    start(); Poll.Start(); run(30); answerSync({ cursor = "b.4", nextPollSeconds = 3 }); Poll.SetTab(2); local at = count()
-    run(100); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.4")
-    Mock.answer(last(), { status = 204 }); run(100); assert(count() == at + 1); run(100); assert(count() == at + 2 and last().path == "/sync?cursor=b.4")
+    start(); Poll.Start(); run(30); answerSync({ cursor = "b.4", nextPollSeconds = 5 }); Poll.SetTab(2); local at = count()
+    run(200); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.4")
+    Mock.answer(last(), { status = 204 }); run(200); assert(count() == at + 1); run(100); assert(count() == at + 2 and last().path == "/sync?cursor=b.4")
     answerSync({ cursor = "b.5", nextPollSeconds = 0 }); run(3000); assert(count() == at + 2)
 end
 function T.no_poll_while_a_request_is_in_flight()
-    start(); Poll.Start(); run(30); answerSync({ nextPollSeconds = 3 }); Poll.SetTab(2); run(200); local at = count(); run(1000); assert(count() == at)
+    start(); Poll.Start(); run(30); answerSync({ nextPollSeconds = 5 }); Poll.SetTab(2); run(300); local at = count(); run(1000); assert(count() == at)
 end
 function T.an_action_answer_restarts_the_sync_clock()
     start(); Poll.Start(); run(30); answerSync(); run(30); answerBoard(); Poll.SetTab(2); Session.Apply("n2", "DPS"); local at = count()
