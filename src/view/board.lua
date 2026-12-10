@@ -224,7 +224,7 @@ end
 -- count (or, with none, the message instead); the count line has its own holder, and the ages and starts are set
 -- in place.
 local function signatureOf(shown, me)
-    if #shown == 0 then return emptyMessage(#Session.Notices()) end
+    if #shown == 0 then return emptyMessage(#Session.BoardNotices()) end
     local parts = {}
     for _, n in ipairs(shown) do
         local seats = {}
@@ -239,7 +239,7 @@ end
 function BoardView.Refresh()
     if not built then return end
     local me, now = Session.Me(), Session.Now()
-    local sorted = Board.Sort(Board.Filter(Session.Notices(), filters, me), me)
+    local sorted = Board.Sort(Board.Filter(Session.BoardNotices(), filters, me), me)
     local total = #sorted
     local notices = {}
     for i = 1, math.min(total, BoardView.MAX_CARDS) do notices[i] = sorted[i] end
@@ -259,7 +259,7 @@ function BoardView.Refresh()
         -- In a container: destroying added text directly would leave its space in the layout. No ink colour
         -- reaches WCAG AA contrast on the speckled cork, so the message goes on a parchment slip; without the
         -- picture it is plain text in the window's own colour.
-        local message = emptyMessage(#Session.Notices())
+        local message = emptyMessage(#Session.BoardNotices())
         local empty = built.grid:AddContainer({})
         local paper = Art.Image("parchment")
         if paper then

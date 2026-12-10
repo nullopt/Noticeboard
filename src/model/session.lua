@@ -201,6 +201,7 @@ function Session.TakeSync(sync)
     state.syncTick = currentTick
     local myId = sync.me and sync.me.id
     local notice = sync.notice
+    if type(myId) == "string" then state.myId = myId end
     state.party = notice and Wire.Party(notice, myId) or nil
     state.applicants = {}
     if notice then
@@ -259,6 +260,27 @@ function Session.MyNotice()
 end
 
 function Session.Ended() return state.ended end
+
+-- The board's list as the board draws it: /board is cached for up to 10 s, so my own notice, from the sync, is
+-- put right. It is added when /board lacks it, replaces /board's copy when it is newer (an edit), and a /board
+-- entry of mine (by host ID) that is not my notice now (taken down) is left out. Returns a new list.
+function Session.BoardNotices()
+    local mine, myId = Session.MyNotice(), state.myId
+    local out, found = {}, false
+    for _, n in ipairs(state.notices) do
+        if mine and n.id == mine.id then
+            found = true
+            local newer = type(mine.version) == "number" and (type(n.version) ~= "number" or mine.version > n.version)
+            out[#out + 1] = newer and mine or n
+        elseif myId and n.hostId == myId then
+            -- mine, but not the notice I host now: a cached /board still lists what I took down
+        else
+            out[#out + 1] = n
+        end
+    end
+    if mine and not found then out[#out + 1] = mine end
+    return out
+end
 
 function Session.IsMine(notice)
     local mine = Session.MyNotice()

@@ -318,4 +318,37 @@ end
 function T.my_own_notice_is_marked()
     local page = build(); Fixtures.host(); local board = Fixtures.board(); board.notices[1].id = "n_mine"; take(board); assert(Fake.has(page, "Your notice"))
 end
+-- /board is cached for up to 10 s, so the board puts my own notice (from the sync) right.
+local function mineOnBoard(board)
+    local n = board.notices[1]; n.id, n.host = "n_mine", { id = "p_me", name = "You" }; return board
+end
+local function mineCards(page)
+    local out = {}
+    for _, c in ipairs(cards(page)) do if Fake.has(c, "Your notice") then out[#out + 1] = c end end
+    return out
+end
+function T.my_notice_shows_after_pin_though_the_board_lacks_it()
+    local page = build(); assert(#cards(page) == 8 and #mineCards(page) == 0)
+    Fixtures.host(); BoardView.Refresh()
+    assert(#cards(page) == 9 and #mineCards(page) == 1)
+    take(mineOnBoard(Fixtures.board()))   -- /board catches up: still one card for it
+    assert(#cards(page) == 8 and #mineCards(page) == 1)
+end
+function T.my_notice_shows_its_edit_while_the_board_is_stale()
+    local page = build(); take(mineOnBoard(Fixtures.board())); Fixtures.host()
+    local sync = Fixtures.hostSync(); sync.notice.version, sync.notice.world = 2, 68
+    Session.TakeSync(sync); BoardView.Refresh()
+    local mine = mineCards(page); assert(#mine == 1 and #cards(page) == 8)
+    assert(Fake.has(mine[1], require("model/worlds").ShortLabel(68)))
+end
+function T.my_notice_goes_when_taken_down_though_the_board_still_lists_it()
+    local page = build(); Fixtures.host(); take(mineOnBoard(Fixtures.board()))
+    assert(#mineCards(page) == 1)
+    local sync = Fixtures.sync({}); sync.notice = nil; Session.TakeSync(sync); BoardView.Refresh()
+    assert(#mineCards(page) == 0 and #cards(page) == 7)
+end
+function T.my_notice_counts_in_the_cap()
+    local page = build(); take(bigBoard(24)); Fixtures.host(); BoardView.Refresh()
+    assert(#cards(page) == 24 and Fake.has(page, "Showing 24 of 25"))
+end
 return T
