@@ -277,4 +277,28 @@ function T.the_applicants_table_grows_with_a_new_applicant()
     asHost(page, function(_, apps) apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role") end)
     assert(t.size and t.size[2] == 30 + 3 * 24)
 end
+-- Final review 3: a sync redraws only the tables whose rows changed (each SetRows makes every cell, and the party's
+-- and applicants' buttons, again).
+local function countSetRows(page)
+    local calls = {}
+    for _, key in ipairs({ "role", "player", "time" }) do
+        local t = tableOf(page, key); local real = t.SetRows; calls[key] = 0
+        t.SetRows = function(self, ...) calls[key] = calls[key] + 1; return real(self, ...) end
+    end
+    return calls
+end
+function T.a_sync_redraws_only_the_tables_that_changed()
+    local page = asHost(build()); local calls = countSetRows(page)
+    local message = Fixtures.message(1, "Tindra", "omw")
+    asHost(page, function(p) p.messages = { message } end)                           -- a message
+    assert(calls.time == 1 and calls.role == 0 and calls.player == 0)
+    asHost(page, function(p, apps) p.messages = { message }; apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role") end)
+    assert(calls.time == 1 and calls.role == 0 and calls.player == 1)                -- an applicant
+    asHost(page, function(p, apps) p.messages = { message }; apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role")
+        p.seats[2].member.status = "Ready" end)
+    assert(calls.time == 1 and calls.role == 1 and calls.player == 1)                -- a status
+    asHost(page, function(p, apps) p.messages = { message }; apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role")
+        p.seats[2].member.status = "Ready"; p.autoAccept = true end)
+    assert(calls.time == 1 and calls.role == 1 and calls.player == 1)                -- nothing the tables show
+end
 return T

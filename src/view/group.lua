@@ -15,7 +15,7 @@ local Alerts = require("view/alerts")
 local GroupView = {}
 
 -- { page, actions, root, shape, and what a poll updates in place: party, messages, applicants, partyHeading,
--- applicantsHeading }
+-- applicantsHeading, and sigs: each table's rows as last given (rowsSignature) }
 local built
 local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
 -- Sizes from the mockup (screen 5): table rows 24 high under a 30-unit header, messages five rows deep, the
@@ -116,6 +116,26 @@ local function presetButtons(host, hostOnly, enabled, world, perRow)
     buttonRows(host, buttons, perRow)
 end
 
+-- A table's rows as a string, from the fields its cells show: equal strings, the same cells.
+local function rowsSignature(rows, keys)
+    local out = {}
+    for i, row in ipairs(rows) do
+        local fields = {}
+        for j, key in ipairs(keys) do fields[j] = tostring(row[key]) end
+        out[i] = table.concat(fields, "\31")
+    end
+    return table.concat(out, "\30")
+end
+
+local PARTY_KEYS = { "id", "me", "role", "player", "status", "muted" }
+local APPLICANT_KEYS = { "id", "player", "wants", "check" }
+
+-- The messages are only ever added to: the group, the newest number and how many stand for them all.
+local function messagesSignature(party)
+    local last = party.messages[#party.messages]
+    return tostring(party.notice.id) .. "#" .. tostring(last and last.seq) .. "#" .. #party.messages
+end
+
 -- A table as high as its rows (at least one), under the header.
 local function fitHeight(rows) return HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows) end
 
@@ -184,7 +204,9 @@ local function addPartyTable(host, party, withRemove)
         { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
     }
     if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
-    return table_(host, columns, partyRows(party))
+    local rows = partyRows(party)
+    built.sigs.party = rowsSignature(rows, PARTY_KEYS)
+    return table_(host, columns, rows)
 end
 
 local function addParty(column, party, isHost)
@@ -239,6 +261,7 @@ local function addMessages(column, party)
     frame(box)
     placeMessages(list, party)
     built.messages = list
+    built.sigs.messages = messagesSignature(party)
 end
 
 -- The right column, the same for host and member: messages, the say buttons, the host's buttons (greyed for a
@@ -346,12 +369,14 @@ local function buildHost(root, notice, party)
     built.applicantsHeading = countHeading(left, function()
         return "Applicants" .. Theme.SEP .. #Session.Applicants() .. " waiting"
     end)
+    local rows = applicantRows(notice, Session.Applicants())
+    built.sigs.applicants = rowsSignature(rows, APPLICANT_KEYS)
     built.applicants = table_(left, {
         { key = "player", label = "Player", width = 85 },
         { key = "wants", label = "Wants", width = 70 },
         { key = "check", label = "Check", width = 180 },
         { label = "", width = 64, stretch = false, render = renderShow },
-    }, applicantRows(notice, Session.Applicants()), { emptyText = "No one has applied yet." })
+    }, rows, { emptyText = "No one has applied yet." })
     addClosingNote(left, true)
     local buttons = {}
     if party.notice.allReady then
@@ -399,23 +424,38 @@ local function shape()
     return table.concat(parts, "|")
 end
 
--- The same shape: the tables take their new rows and the counted headings redraw alone, so a status, an away
--- flag, a message, an applicant or a member joining creates only the rows' cells.
+-- The same shape: a table whose rows changed takes its new rows, and the counted headings redraw alone, so a status,
+-- an away flag, a message, an applicant or a member joining creates only that table's cells.
 local function update()
     local party = shownParty()
-    if party and built.party then built.party:SetRows(partyRows(party)) end
+    if party and built.party then
+        local rows = partyRows(party)
+        local sig = rowsSignature(rows, PARTY_KEYS)
+        if sig ~= built.sigs.party then
+            built.sigs.party = sig
+            built.party:SetRows(rows)
+        end
+    end
     redrawHeading(built.partyHeading)
     local notice = Session.MyNotice()
     if notice and built.applicants then
         local rows = applicantRows(notice, Session.Applicants())
-        built.applicants:SetSize(nil, fitHeight(rows))   -- PrettyUI tells the layout; the same height changes nothing
-        built.applicants:SetRows(rows)
+        local sig = rowsSignature(rows, APPLICANT_KEYS)
+        if sig ~= built.sigs.applicants then
+            built.sigs.applicants = sig
+            built.applicants:SetSize(nil, fitHeight(rows))   -- PrettyUI tells the layout; the same height changes nothing
+            built.applicants:SetRows(rows)
+        end
     end
     redrawHeading(built.applicantsHeading)
     if Session.Party() and built.messages then
-        keepScroll()
-        built.messages:SetRows(messageRows(party), true)
-        placeMessages(built.messages, party)
+        local sig = messagesSignature(party)
+        if sig ~= built.sigs.messages then
+            built.sigs.messages = sig
+            keepScroll()
+            built.messages:SetRows(messageRows(party), true)
+            placeMessages(built.messages, party)
+        end
     end
 end
 
@@ -435,6 +475,7 @@ function GroupView.Refresh()
     built.shape = now
     keepScroll()
     built.messages, built.party, built.applicants, built.partyHeading, built.applicantsHeading = nil, nil, nil, nil, nil
+    built.sigs = {}
     if built.root then built.root:Destroy() end
     built.root = built.page:AddContainer({})
     local party = Session.Party()
