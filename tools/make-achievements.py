@@ -54,6 +54,16 @@ def config_names():
         return {int(r[0]): r[1].strip() for r in csv.reader(f) if r and r[0].strip().isdigit()}
 
 
+def bad_name(name):
+    """Why a task name cannot be written into a Lua string as it stands, or None. lua_string escapes only \\ and ",
+    so a control character (a newline, say) would break the generated file, and anything not ASCII is refused too."""
+    if not name.isascii():
+        return "is not ASCII"
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in name):
+        return "has a control character"
+    return None
+
+
 def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -69,8 +79,9 @@ def main():
         for sub in subs:
             for n, name in by_sub.get(sub, []):
                 if TASK.search(names.get(n, "")):
-                    if not name.isascii():
-                        sys.exit(f"{boss}: achievement {n} has a name that is not ASCII: {name!r}")
+                    why = bad_name(name)
+                    if why:
+                        sys.exit(f"{boss}: achievement {n} has a name that {why}: {name!r}")
                     kept.append((n, name))
         lists[boss] = sorted(kept)
         if len(kept) != EXPECTED[boss]:
