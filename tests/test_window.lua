@@ -21,11 +21,12 @@ function T.opening_reads_my_kills_again()
     local kills = Session.Me().kills.solak; Mock.vars.BSLAY_KILLS_SOLAK = 12; Window.Shutdown()
     assert(kills == 13, tostring(kills))
 end
-function T.title_bar_names_my_group()   -- Task 8: TakeDown ends my notice
-    Fixtures.start(); Window.Open(); local w
+function T.title_bar_names_my_group()
+    local Mock = require("mock_api"); Fixtures.start(); Window.Open(); local w
     for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
     Fixtures.host(); Window.Refresh(); assert(w.title == "Noticeboard - Amascut - Experienced - World 84", w.title)
-    Session.TakeDown(); Session.TakeSync(Fixtures.sync({ cursor = "b.3" })); Window.Refresh(); assert(w.title == "Noticeboard", w.title)
+    Session.TakeDown(); local r = Mock.requests[#Mock.requests]; assert(r.path == "/notices/n_mine/close")
+    Mock.answer(r, Fixtures.answer(Fixtures.sync({ cursor = "b.3" }))); Window.Refresh(); assert(w.title == "Noticeboard", w.title)
     Window.Shutdown()
 end
 return T

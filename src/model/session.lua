@@ -1,13 +1,17 @@
 -- What the server said last, and who is playing. Views read and act only through here.
 -- Reading side: the board, my group, my applicants and applications, and the poll loop's timing.
--- The actions (Apply, Pin and the rest) send nothing yet.
+-- Acting side: each action (Apply, Pin and the rest) sends one request and takes the sync in its answer.
 local Account = require("model/account")
 local Me = require("model/me")
+local Errors = require("model/errors")
+local Loadout = require("model/loadout")
 local Wire = require("net/wire")
 local Api = require("net/api")
 local Http = require("net/http")
 local Json = require("net/json")
 local Bosses = require("data/bosses")
+local Presets = require("data/presets")
+local UiLog = require("view/uilog")
 
 local Session = {}
 
@@ -30,8 +34,7 @@ local function changed(what)
     for _, fn in ipairs(changeListeners) do fn(what) end
 end
 
--- Nothing raises an alert until the actions send requests (Task 8).
-local function alert(kind, data)   -- luacheck: ignore
+local function alert(kind, data)
     for _, fn in ipairs(alertListeners) do fn(kind, data) end
 end
 
@@ -52,7 +55,9 @@ local function fresh(me)
         cursor = "", boot = nil, syncSignature = nil,
         nextSyncSeconds = 0, nextBoardSeconds = FIRST_BOARD_SECONDS, syncTick = nil, boardTick = nil,
         party = nil, applicants = {}, applications = {}, ended = nil,
-        sent = {},   -- per application ID: { version } its values were last built from (recorded on first sight)
+        sent = {},   -- per application ID: { version, loadout } its values were built from and sent with (by Apply,
+                     -- or the version alone on first sight)
+        inFlight = {},   -- the actions waiting for an answer, by function and ID ("Apply n2")
         online = true, wantsSync = false,
     }
 end
@@ -169,6 +174,7 @@ function Session.TakeSync(sync)
         if not state.sent[app.id] then state.sent[app.id] = { version = app.notice and app.notice.version } end
     end
     state.ended = sync.ended
+    state.wantsSync = false
     local sig = signature(sync)
     if sig == nil or sig ~= state.syncSignature then
         state.syncSignature = sig
@@ -256,15 +262,178 @@ function Session.SetOnline(online)
     changed("online")
 end
 
--- The actions. Task 8 sends their requests.
-function Session.Apply(noticeId, role) end
-function Session.Withdraw(appId) end
-function Session.Pin(draft) end
-function Session.Edit(draft) end
-function Session.TakeDown() end
-function Session.Accept(applicantId) end
-function Session.Decline(applicantId) end
-function Session.Send(presetId, number) end
-function Session.Leave() end
+-- The actions. Each sends one request; the sync in its answer is taken at once, and a refusal raises the error alert.
+
+-- Refusals that mean what I see is out of date: the poll loop asks for a sync straight away.
+local STALE = { not_found = true, ended = true, not_waiting = true, in_a_group = true, not_yours = true }
+
+function Session.RaiseError(result)
+    alert("error", { text = Errors.Text(result.error, result.field) })
+end
+
+-- Sends one request, unless the same one (key: the function and its ID) is still waiting for its answer.
+-- request(onDone) makes it. on.ok(body) runs before the answer's sync is taken, on.fail(result) after the error
+-- alert, on.done(ok) last. An answer that arrives after a reset is dropped.
+local function send(key, request, on)
+    on = on or {}
+    if state.inFlight[key] then return end
+    local mine = state
+    mine.inFlight[key] = true
+    local ok, err = pcall(request, function(result)
+        if state ~= mine then return end
+        mine.inFlight[key] = nil
+        if result.ok then
+            local body = type(result.body) == "table" and result.body or {}
+            if on.ok then on.ok(body) end
+            if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
+        else
+            Session.RaiseError(result)
+            if STALE[result.error] then mine.wantsSync = true end
+            if on.fail then on.fail(result) end
+        end
+        if on.done then on.done(result.ok == true) end
+    end)
+    if not ok then
+        mine.inFlight[key] = nil   -- a request that could not be built does not leave the action stuck
+        error(err, 0)
+    end
+end
+
+-- My gear now, or nil when the game has not loaded it. A read that fails is logged; the application goes without.
+local function captureGear()
+    local ok, loadout = pcall(Loadout.Capture, Session.Now())
+    if ok then return loadout end
+    UiLog.Write("gear not read: " .. tostring(loadout))
+    return nil
+end
+
+-- Takes a notice off my board at once, without asking the server.
+local function dropNotice(id)
+    local kept, dropped = {}, false
+    for _, n in ipairs(state.notices) do
+        if n.id == id then dropped = true else kept[#kept + 1] = n end
+    end
+    if not dropped then return end
+    state.notices = kept
+    changed("board")
+end
+
+-- Ruling F8: a notice I cannot see has nothing to build the values from, so nothing is sent.
+function Session.Apply(noticeId, role)
+    local notice = Session.FindNotice(noticeId)
+    if not notice then return end
+    local loadout
+    send("Apply " .. noticeId, function(onDone)
+        Session.RefreshMe()
+        local settings = Session.Settings()
+        if settings.shareGear then loadout = captureGear() end
+        Api.Apply(noticeId, role, Wire.Values(notice, state.me, loadout, settings), onDone)
+    end, {
+        ok = function(answer)
+            if type(answer.id) == "string" then state.sent[answer.id] = { version = notice.version, loadout = loadout } end
+        end,
+        -- the card I applied from is out of date: it goes now, not at the next board poll
+        fail = function(result)
+            if result.error == "notice_full" or result.error == "not_found" then dropNotice(noticeId) end
+        end,
+    })
+end
+
+function Session.Withdraw(appId)
+    send("Withdraw " .. tostring(appId), function(onDone) Api.Withdraw(appId, onDone) end)
+end
+
+-- onDone(ok), when given, hears whether the server took the notice.
+function Session.Pin(draft, startIn, onDone)
+    send("Post", function(cb) Api.Post(Wire.NoticeInput(draft, startIn), cb) end, { done = onDone })
+end
+
+-- startIn nil keeps the notice's start. With no notice of mine there is nothing to edit: onDone(false).
+function Session.Edit(draft, startIn, onDone)
+    local mine = Session.MyNotice()
+    if not mine then
+        if onDone then onDone(false) end
+        return
+    end
+    send("Edit " .. mine.id, function(cb) Api.Edit(mine.id, Wire.NoticeInput(draft, startIn), cb) end, { done = onDone })
+end
+
+local function close(noticeId)
+    send("Close " .. noticeId, function(cb) Api.Close(noticeId, cb) end)
+end
+
+function Session.TakeDown()
+    local mine = Session.MyNotice()
+    if mine then close(mine.id) end
+end
+
+-- A host leaving takes the notice down; a member gives up their seat.
+function Session.Leave()
+    local role = Session.Role()
+    if role == "host" then
+        close(Session.MyNotice().id)
+    elseif role == "member" then
+        local id = state.party.notice.id
+        send("Leave " .. id, function(cb) Api.Leave(id, cb) end)
+    end
+end
+
+function Session.Accept(applicantId)
+    send("Accept " .. tostring(applicantId), function(cb) Api.Accept(applicantId, cb) end)
+end
+
+function Session.Decline(applicantId)
+    send("Decline " .. tostring(applicantId), function(cb) Api.Decline(applicantId, cb) end)
+end
+
+function Session.Remove(playerId)
+    local mine = Session.MyNotice()
+    if not mine then return end
+    send("Remove " .. tostring(playerId), function(cb) Api.Remove(mine.id, playerId, cb) end)
+end
+
+function Session.Complete()
+    local mine = Session.MyNotice()
+    if mine then send("Complete " .. mine.id, function(cb) Api.Complete(mine.id, cb) end) end
+end
+
+-- Nothing when I am in no open group, the preset is unknown, or it is the host's and I am a member.
+function Session.Send(presetId, number)
+    local party, preset = Session.Party(), Presets.Get(presetId)
+    if not party or not preset then return end
+    if preset.hostOnly and Session.Role() ~= "host" then return end
+    local id = party.notice.id
+    send("Message " .. presetId, function(cb) Api.Message(id, presetId, number, cb) end)
+end
+
+-- An applicant who shared no gear is shown as the sync gave them; one who did is fetched first, for the gear.
+function Session.ShowCard(applicantId, onCard)
+    local applicant
+    for _, a in ipairs(state.applicants) do
+        if a.id == applicantId then applicant = a end
+    end
+    if not applicant then return end
+    if not applicant.hasLoadout then onCard(applicant); return end
+    local mine = Session.MyNotice()
+    if not mine then return end
+    local statKey = Bosses.StatKey(mine.boss, mine.mode)
+    send("Card " .. applicantId, function(cb) Api.Card(applicantId, cb) end, {
+        ok = function(answer) onCard(Wire.Applicant(answer, statKey)) end,
+    })
+end
+
+-- Forgets the account on this computer and starts afresh: at once when nothing may be sent (no key yet, or the
+-- sharing screen not accepted), else only once the server has deleted it. The reset also drops every queued request.
+function Session.DeleteEverything(onDone)
+    local ready = Session.Ready()   -- first: it resets for another character
+    local name, key = state.name, state.record.key
+    local function forget()
+        if name then Account.Forget(name) end
+        Session.Reset()
+        if onDone then onDone() end
+    end
+    if ready ~= "ok" or type(key) ~= "string" or key == "" then forget(); return end
+    send("Delete", function(cb) Api.Delete(cb) end, { ok = forget })
+end
 
 return Session

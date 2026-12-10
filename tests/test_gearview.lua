@@ -1,5 +1,5 @@
 local Fake = require("fake_prettyui").install()
-require("mock_api").install()
+local Mock = require("mock_api").install()
 local Session, GearView, Theme, Loadout = require("model/session"), require("view/gear"), require("view/theme"), require("model/loadout")
 local Check = require("model/check")
 local Fixtures = require("fixtures")
@@ -13,6 +13,14 @@ local function host(noticeId)
     end
 end
 local function open(i, noticeId) host(noticeId); return GearView.Open({}, Session.MyNotice(), Session.Applicants()[i]) end
+local function last() return Mock.requests[#Mock.requests] end
+-- The server's answer to Accept or Decline: the host sync without that applicant, changed further by edit(sync).
+local function answered(applicantId, edit)
+    local sync = Fixtures.hostSync(); sync.cursor = "b.3"
+    for i, a in ipairs(sync.applicants) do if a.id == applicantId then table.remove(sync.applicants, i); break end end
+    if edit then edit(sync) end
+    Mock.answer(last(), Fixtures.answer(sync))
+end
 -- Slots sit 2 units in from the worn box's edge, so an outline 2 units larger is not clipped by the box.
 local function cell(n) return 2 + (n - 1) * (40 + GearView.SLOT_GAP) end
 local function slotAt(window, row, col)
@@ -102,17 +110,15 @@ function T.no_share_shows_the_line_instead_of_grids()
     local w = open(3).window
     assert(Fake.has(w, "They chose not to share their gear.") and #Fake.find(w, "ItemGrid") == 0 and #Fake.find(w, "ItemSlot") == 0)
 end
-function T.accept_seats_them_and_closes()   -- Task 8: afterwards two applicants are left and seat 2 is Mossgiant's
+function T.accept_seats_them_and_closes()
     local d = open(1); assert(#Session.Applicants() == 3); Fake.click(d, "Accept")
-    assert(d.destroyed and GearView.Showing() == nil)
+    assert(d.destroyed and GearView.Showing() == nil and last().path == "/applications/a_1/accept")
+    answered("a_1", function(sync) sync.notice.seats[2].member = { id = "p_mossgiant", name = "Mossgiant", status = "Not ready", away = false } end)
+    assert(#Session.Applicants() == 2 and Session.MyNotice().seats[2].member == "Mossgiant")
 end
-function T.decline_removes_them_and_closes()   -- Task 8: afterwards two applicants are left
+function T.decline_removes_them_and_closes()
     local d = open(2); assert(#Session.Applicants() == 3); Fake.click(d, "Decline"); assert(d.destroyed and GearView.Showing() == nil)
-end
--- With no seat for them, Accept does nothing, so the window stays open for the host to decline instead.
-function T.accept_without_a_seat_keeps_the_window()   -- Task 8: afterwards the window stays (Accept returns false)
-    local d = open(1); for _, seat in ipairs(Session.MyNotice().seats) do seat.member = seat.member or "Filler" end
-    assert(not d.destroyed and GearView.Showing() == "a_1" and #Session.Applicants() == 3); Fake.click(d, "Accept")
+    assert(last().path == "/applications/a_2/decline"); answered("a_2"); assert(#Session.Applicants() == 2)
 end
 -- A failing action is logged, not raised, and the window still closes.
 function T.a_failing_decline_is_logged()

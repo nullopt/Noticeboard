@@ -14,10 +14,11 @@ function T.sharing_toggle_writes_the_setting()
 end
 function T.hidden_list() local view = mount({ "Brindle", "Stagshead" }); assert(#Fake.find(view, "List")[1].options.entries == 2) end
 function T.remount_destroys_the_old_view() local a = mount(); View.Mount({ width = 572, height = 300 }); assert(a.destroyed) end
-function T.delete_everything_asks_first()   -- Task 8: Role() is "none" after Delete
+function T.delete_everything_asks_first()
     local view = mount(); Fixtures.host(); Fake.click(view, "Delete everything stored about me")
     assert(Session.Role() == "host")                                   -- nothing happens until confirmed
     local confirm = Fake.roots[#Fake.roots]; assert(confirm.kind == "Confirm"); Fake.click(confirm, "Delete")
+    assert(Session.Role() == "none")
 end
 function T.show_again_removes_the_name()
     local view = mount({ "Brindle", "Stagshead" }); local list = Fake.find(view, "List")[1]; list.options.onChange(list, 1, true)

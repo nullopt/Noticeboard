@@ -1,5 +1,5 @@
 local Fake = require("fake_prettyui").install()
-require("mock_api").install()
+local Mock = require("mock_api").install()
 local Session, NoticeView, Theme = require("model/session"), require("view/notice"), require("view/theme")
 local Fixtures = require("fixtures")
 local function open(id) Fixtures.start(); return NoticeView.Open({}, Session.FindNotice(id)) end
@@ -41,9 +41,15 @@ function T.a_missed_requirement_is_red()
 end
 function T.no_requirements() local d = open("n4"); assert(labels(d) == "Back to board,Apply" and #Fake.find(d, "Table") == 0 and Fake.has(d, "This group has no requirements.")) end
 function T.role_picker_lists_open_roles() local e = Fake.find(open("n1"), "ComboBox")[1].options.entries; assert(#e == 2 and e[1].label == "DPS" and e[2].label == "Any role") end
-function T.apply_uses_the_chosen_role()   -- Task 8: the new application in Session.Applications() and its role
+function T.apply_uses_the_chosen_role()
     local d = open("n1"); Fake.choose(d, 1, "Any role"); Fake.click(d, "Apply")
-    assert(d.destroyed)
+    local r = Mock.requests[#Mock.requests]
+    assert(d.destroyed and r.path == "/notices/n1/apply" and require("net/json").Decode(r.body).role == "Any role")
+    local apps = { Fixtures.application("a1", "n3", "DPS", "waiting"), Fixtures.application("a2", "n6", "DPS", "declined"),
+                   Fixtures.application("a_9", "n1", "Any role", "waiting") }
+    Mock.answer(r, Fixtures.answer(Fixtures.sync({ cursor = "b.3", applications = apps }), { id = "a_9" }))
+    local mine; for _, a in ipairs(Session.Applications()) do if a.id == "a_9" then mine = a end end
+    assert(mine and mine.role == "Any role" and mine.noticeId == "n1")
 end
 function T.already_applied() local d = open("n3"); assert(labels(d) == "Back to board" and Fake.has(d, "You have applied to this group.")) end
 function T.full_group()

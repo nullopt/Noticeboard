@@ -252,12 +252,17 @@ local function applicantRows(notice, applicants)
     return rows
 end
 
--- Show opens the applicant's gear window, where the host accepts or declines them.
+-- Show opens the applicant's gear window, where the host accepts or declines them. An applicant who shared their
+-- gear is fetched from the server first; the window opens when the answer comes, if they are still waiting.
+local function openGear(applicant)
+    if built and built.actions.gear and Session.MyNotice() and findApplicant(applicant.id) then
+        built.actions.gear(Session.MyNotice(), applicant)
+    end
+end
+
 local function renderShow(cell, row, width, height)
-    return prettyui.SimpleButton.new(cell, "Show", function()
-        local applicant = findApplicant(row.id)
-        if applicant and built.actions.gear then act(built.actions.gear, Session.MyNotice(), applicant) end
-    end, { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
+    return prettyui.SimpleButton.new(cell, "Show", function() act(Session.ShowCard, row.id, openGear) end,
+        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
 -- The member's layout, with the applicants where a member has "What to do now", and the host's own buttons

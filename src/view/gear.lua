@@ -102,16 +102,13 @@ function GearView.Showing()
     return open and open.applicantId or nil
 end
 
--- Forgets the dialog before the session changes, so the refresh that follows does not close it again;
--- the dialog closes itself when the action returns true. An Accept that finds no seat changes nothing,
--- so the window stays. A failing action is logged, and the window closes.
+-- Forgets the dialog before the session changes, so the refresh that follows does not close it again; the
+-- dialog closes itself (the handler returns true). The server's answer comes later: a refusal shows the error
+-- alert. A failing action is logged, and the window still closes.
 local function decide(fn, applicantId)
-    local keep = open
     open = nil
-    local done = true
-    UiLog.Safely(function() done = fn(applicantId) ~= false end)
-    if not done then open = keep end
-    return done
+    UiLog.Safely(fn, applicantId)
+    return true
 end
 
 function GearView.Open(parent, notice, applicant)

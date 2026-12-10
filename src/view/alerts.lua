@@ -26,6 +26,7 @@ local TEXTS = {
         return bossName(d.notice) .. " starts in " .. d.minutes .. " minutes",
             Format.Start(d.notice.startAt, d.now) .. Theme.SEP .. Worlds.CardLabel(d.notice.world)
     end,
+    error = function(d) return "Noticeboard", d.text end,
 }
 
 function Alerts.Text(kind, data)
@@ -34,9 +35,10 @@ function Alerts.Text(kind, data)
     return text(data)
 end
 
+-- An error answers something the player just did, so it shows even with alerts switched off.
 function Alerts.Show(kind, data)
     local settings = Session.Settings()
-    if not settings.alerts then return end
+    if not settings.alerts and kind ~= "error" then return end
     local title, text = Alerts.Text(kind, data)
     local popup = prettyui.AchievementPopup.show({ categoryID = "auto", title = title, text = text, sound = settings.alertSound })
     if popup then shown[#shown + 1] = popup end

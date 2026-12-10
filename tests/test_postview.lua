@@ -2,6 +2,13 @@ local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local Session, PostView = require("model/session"), require("view/post")
 local Fixtures = require("fixtures")
+local Json = require("net/json")
+local function last() return Mock.requests[#Mock.requests] end
+local function body() return Json.Decode(last().body) end
+-- The server's answer to Pin or Save: the sync in which I host my notice (a copy of n1), changed by edit(sync).
+local function answered(edit)
+    local sync = Fixtures.hostSync(); sync.cursor = "b.3"; if edit then edit(sync) end; Mock.answer(last(), Fixtures.answer(sync))
+end
 local function open() Fixtures.start(); Mock.friendsWorld = "World 84"; return PostView.Open({}) end
 local T = {}
 function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 3 and d.seats[1].role == "Base tank") end
@@ -37,15 +44,18 @@ function T.a_world_missing_from_the_list_goes_first()
     Fixtures.start(); Mock.friendsWorld = "World 999"; local combo = worldCombo(PostView.Open({}))
     assert(combo.options.entries[1].label == "999" and selected(combo).value == 999 and #combo.options.entries == 141)
 end
-function T.no_world_read_means_pick_one_before_pinning()   -- Task 8: after the click the notice is mine, world 84
+function T.no_world_read_means_pick_one_before_pinning()
     Fixtures.start(); Mock.friendsWorld = nil; local dlg = PostView.Open({})
     assert(PostView.Draft().world == nil and selected(worldCombo(dlg)).label == "Pick a world")
     assert(not pcall(Fake.click, dlg, "Pin it to the board") and Session.Role() == "none")
     PostView.Set("world", 84); Mock.fire("Logic", {})
-    Fake.click(dlg, "Pin it to the board")
+    Fake.click(dlg, "Pin it to the board"); assert(last().path == "/notices" and body().world == 84)
+    answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().world == 84)
 end
-function T.pin()   -- Task 8: afterwards I host an amascut notice and the dialog is gone
+function T.pin()
     local dlg = open(); assert(PostView.Draft().boss == "amascut"); Fake.click(dlg, "Pin it to the board")
+    local b = body(); assert(last().path == "/notices" and b.boss == "amascut" and b.startIn == 0 and #b.seats == 5)
+    answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().boss == "amascut")
 end
 -- The buttons are drawn in the form, not as dialog actions: PrettyUI pins dialog actions to the bottom of
 -- the content and its relayout measures them by where they already sit, so every rebuild pushed them lower.
@@ -71,15 +81,21 @@ function T.requirements_stop_at_eight()
 end
 function T.remove_requirement() open(); PostView.RemoveRequirement(1); assert(#PostView.Draft().requirements == 2 and PostView.Draft().requirements[1].type == "kills") end
 function T.start_in_fifteen_minutes() open(); PostView.Set("start", "15"); assert(PostView.Draft().startAt == Session.Now() + 15) end
-function T.edit_keeps_members()   -- Task 8: afterwards the world is 68 and two seats are filled
-    Fixtures.start(); Fixtures.host(); Session.Accept(Session.Applicants()[1].id)
+-- An edit sends the seats' roles only, and its start only when the host picked a new one: the server keeps who sits where.
+function T.edit_keeps_members()
+    local Notice = require("model/notice")
+    local function seated(sync) sync.notice.seats[2].member = { id = "p_mossgiant", name = "Mossgiant", status = "Not ready", away = false } end
+    Fixtures.start(); Fixtures.host(); Session.Accept(Session.Applicants()[1].id); answered(seated)
+    assert(Notice.Filled(Session.MyNotice()) == 2)
     Mock.friendsWorld = "World 68"; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
-    assert(require("model/notice").Filled(Session.MyNotice()) == 1 and Session.MyNotice().world == 84)
+    local b = body(); assert(last().path == "/notices/n_mine/edit" and b.world == 68 and #b.seats == 5 and b.seats[2] == "DPS" and b.startIn == nil)
+    answered(function(sync) seated(sync); sync.notice.world = 68 end)
+    assert(Notice.Filled(Session.MyNotice()) == 2 and Session.MyNotice().world == 68)
 end
-function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()   -- Task 8
+function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()
     Fixtures.start(); Fixtures.host(); local world = Session.MyNotice().world
     Mock.friendsWorld = nil; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
-    assert(Session.MyNotice().world == world)
+    assert(last().path == "/notices/n_mine/edit" and body().world == world); answered(); assert(Session.MyNotice().world == world)
 end
 -- One screen, like the mockup: a label column with related controls side by side.
 local function rowsWith(dlg, kind, count)

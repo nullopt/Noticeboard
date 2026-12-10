@@ -443,8 +443,13 @@ local function finish()
     return true
 end
 
+-- The server takes a start of now, in 15 or in 30 minutes; any other start sends none, which an edit reads as
+-- "keep the start".
+local START_IN = { now = 0, ["15"] = 15, ["30"] = 30 }
+
 save = function()
-    if open.editing then Session.Edit(draft) else Session.Pin(draft) end
+    local startIn = START_IN[start.mode]
+    if open.editing then Session.Edit(draft, startIn) else Session.Pin(draft, startIn) end
     PostView.Close()
 end
 

@@ -195,8 +195,9 @@ end
 
 local function mySeat() return { id = "p_me", name = "You", status = "Not ready", away = false } end
 
--- I host a copy of the board notice (default n1) under the ID n_mine, alone in seat 1, with three applicants.
-function Fixtures.host(noticeId)
+-- The sync in which I host a copy of the board notice (default n1) under the ID n_mine, alone in seat 1, with three
+-- applicants. An answer to a host's action can start from it.
+function Fixtures.hostSync(noticeId)
     local party = Fixtures.party(noticeId or "n1", "host")
     party.id, party.host = "n_mine", { id = "p_me", name = "You" }
     for _, s in ipairs(party.seats) do s.member = nil end
@@ -211,19 +212,43 @@ function Fixtures.host(noticeId)
         Fixtures.applicant("a_2", "Quillon", "DPS", { hasLoadout = true, values = values(4) }),
         Fixtures.applicant("a_3", "Sedge", "Any role", { values = values(230) }),
     }
-    require("model/session").TakeSync(Fixtures.sync({ cursor = "b.2", nextPollSeconds = 5, notice = party,
-                                                      applicants = applicants }))
+    return Fixtures.sync({ cursor = "b.2", nextPollSeconds = 5, notice = party, applicants = applicants })
 end
 
--- I sit in seat 4 of n1, with the demo group's statuses and chat, accepted through the application a_9.
-function Fixtures.member()
+-- I host a copy of the board notice (default n1) under the ID n_mine, alone in seat 1, with three applicants.
+function Fixtures.host(noticeId)
+    require("model/session").TakeSync(Fixtures.hostSync(noticeId))
+end
+
+-- The sync in which I sit in seat 4 of n1, with the demo group's statuses and chat, accepted through the
+-- application a_9. An answer to a member's action can start from it.
+function Fixtures.memberSync()
     local party = Fixtures.party("n1", "member", { seat = 4, messages = Fixtures.demoMessages() })
     local statuses = { Harrow = "Ready", Tindra = "Ready", Mossgiant = "5 minutes", You = "Not ready" }
     for _, s in ipairs(party.seats) do
         if s.member then s.member.status = statuses[s.member.name] or s.member.status end
     end
-    require("model/session").TakeSync(Fixtures.sync({ cursor = "b.2", nextPollSeconds = 3, notice = party,
-        applications = { Fixtures.application("a_9", "n1", "DPS", "accepted") } }))
+    return Fixtures.sync({ cursor = "b.2", nextPollSeconds = 3, notice = party,
+        applications = { Fixtures.application("a_9", "n1", "DPS", "accepted") } })
+end
+
+-- I sit in seat 4 of n1, with the demo group's statuses and chat, accepted through the application a_9.
+function Fixtures.member()
+    require("model/session").TakeSync(Fixtures.memberSync())
+end
+
+-- A message I sent myself (Fixtures.message names the sender by display name, and mine is p_me).
+function Fixtures.myMessage(seq, preset, number)
+    local m = Fixtures.message(seq, "You", preset, number)
+    m.from.id = "p_me"
+    return m
+end
+
+-- What the server answers an action with: its sync, as JSON.
+function Fixtures.answer(sync, extra)
+    local body = { sync = sync }
+    for k, v in pairs(extra or {}) do body[k] = v end
+    return { status = 200, data = require("net/json").Encode(body) }
 end
 
 -- The demo's gear snapshot: the owner's melee/range Amascut preset, as logged on Beta (2026-12-09).

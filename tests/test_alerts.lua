@@ -25,4 +25,10 @@ end
 function T.pin_fires_applicant()
     -- Task 9: a first applicant in my sync raises "applicant"; Mossgiant's line is "Missing: Tier 100 weapon (not checked)"
 end
+function T.an_error_reads_as_noticeboard_and_shows_with_alerts_off()
+    local title, text = Alerts.Text("error", { text = "That group is full." }); assert(title == "Noticeboard" and text == "That group is full.")
+    Fixtures.start(); Session.Settings().alerts = false; local before = #Fake.roots
+    Alerts.Show("applicant", { name = "X", role = "DPS", line = "" }); assert(#Fake.roots == before)
+    Alerts.Show("error", { text = "That group is full." }); assert(#Fake.roots == before + 1)
+end
 return T

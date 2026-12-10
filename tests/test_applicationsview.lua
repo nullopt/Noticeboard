@@ -1,5 +1,5 @@
 local Fake = require("fake_prettyui").install()
-require("mock_api").install()
+local Mock = require("mock_api").install()
 local Session, View = require("model/session"), require("view/applications")
 local Fixtures = require("fixtures")
 local function build()
@@ -18,8 +18,15 @@ function T.accepted_row_after_applying()
     local row; for _, r in ipairs(View.Rows()) do if r.noticeId == "n1" then row = r end end
     assert(row and row.status == "Accepted" and row.action == "open")
 end
-function T.empty()   -- Task 8: after both withdrawals the table is empty
-    build(); assert(#View.Rows() == 2); Session.Withdraw("a1"); Session.Withdraw("a2"); View.Refresh()
+function T.empty()
+    build(); assert(#View.Rows() == 2)
+    local function answer(path, apps)
+        local r = Mock.requests[#Mock.requests]; assert(r.path == path)
+        Mock.answer(r, Fixtures.answer(Fixtures.sync({ cursor = "b." .. #apps, applications = apps })))
+    end
+    Session.Withdraw("a1"); answer("/applications/a1/withdraw", { Fixtures.application("a2", "n6", "DPS", "declined") })
+    Session.Withdraw("a2"); answer("/applications/a2/withdraw", {})
+    View.Refresh(); assert(#View.Rows() == 0)
 end
 function T.open_party_again_just_shows_it()
     local _, opened = build(); Fixtures.member(); View.Refresh()
