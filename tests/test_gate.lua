@@ -16,13 +16,21 @@ function T.the_sharing_screen_says_what_is_sent()
     assert(windows() == 0 and Fake.has(d, "Your display name, so hosts and group members can see who you are."))
     assert(Fake.has(d, "The notices you post and the preset messages you send.") and #Fake.find(d, "CheckboxButton") == 1 and #Mock.requests == 0)
 end
+-- The world goes to the group now, so the screen says so, and an acceptance of the screen before it asks again.
+function T.the_screen_says_the_world_is_sent()
+    fresh({ consent = false }); Window.Open()
+    assert(Fake.has(dialogs()[1], "The world you are on, while you are in a group, so the group can see who has hopped."))
+end
+function T.a_consent_from_version_1_asks_again()
+    fresh(); Mock.db.account_You.consent = 1; Session.Reset(); assert(Session.Ready() == "consent")
+end
 function T.not_now_stores_nothing_and_sends_nothing()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Not now")
     assert(Session.Ready() == "consent" and Mock.db.account_You == nil and windows() == 0 and #Mock.requests == 0)
 end
 function T.accepting_stores_consent_and_opens_the_board()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
-    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 1 and windows() == 1 and #dialogs() == 0)
+    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 2 and windows() == 1 and #dialogs() == 0)
 end
 function T.a_box_unticked_on_the_sharing_screen_is_saved()
     fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]

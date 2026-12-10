@@ -3,7 +3,7 @@
 local Account = {}
 
 -- The number of the sharing screen's text. It goes up whenever what the plugin reads or sends changes.
-Account.SHARING_VERSION = 1
+Account.SHARING_VERSION = 2
 
 local DEFAULTS = { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 

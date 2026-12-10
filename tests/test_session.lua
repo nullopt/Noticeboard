@@ -4,7 +4,7 @@ local Session = require("model/session")
 local T = {}
 function T.ready_follows_login_and_consent()
     Fixtures.start({ consent = false }); assert(Session.Ready() == "consent")
-    Session.AcceptSharing(); assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 1)
+    Session.AcceptSharing(); assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 2)
     Mock.player = nil; Session.Reset(); assert(Session.Ready() == "logged_out" and Session.Me().name == nil)
 end
 function T.a_newer_sharing_text_asks_again()
@@ -78,9 +78,9 @@ function T.reset_forgets_the_server_state()
 end
 -- A registration sent for one character and answered after another has appeared keeps its key nowhere.
 function T.a_key_that_arrives_for_another_character_is_not_kept()
-    Fixtures.start({ consent = false }); Session.AcceptSharing(); require("net/api").Sync("", function() end)
+    Fixtures.start({ consent = false }); Session.AcceptSharing(); require("net/api").Sync("", nil, function() end)
     assert(Mock.requests[#Mock.requests].path == "/register")
-    Mock.db.account_Other = { name = "Other", consent = 1, settings = {} }; Mock.player = { name = "Other", levels = {} }
+    Mock.db.account_Other = { name = "Other", consent = require("model/account").SHARING_VERSION, settings = {} }; Mock.player = { name = "Other", levels = {} }
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = '{"key":"kYou","playerId":"p_me"}' })
     assert(Mock.db.account_Other.key == nil and Mock.db.account_You.key == nil)
 end
@@ -124,7 +124,7 @@ function T.refreshing_me_as_another_character_resets()
 end
 -- ... and nothing an action or a follow-up started for the last character goes out under the newcomer's name.
 function T.an_apply_made_as_another_character_sends_nothing()
-    Fixtures.start(); Mock.db.account_Other = { name = "Other", consent = 1, key = "k_other", settings = {} }
+    Fixtures.start(); Mock.db.account_Other = { name = "Other", consent = require("model/account").SHARING_VERSION, key = "k_other", settings = {} }
     Mock.player = { name = "Other", levels = {} }; Session.Apply("n2", "DPS")
     assert(#Mock.requests == 0 and Session.Me().name == "Other")
 end
