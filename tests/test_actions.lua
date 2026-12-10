@@ -111,6 +111,14 @@ function T.delete_everything_forgets_the_account_only_when_the_server_agrees()
     Session.DeleteEverything(function() done = true end); Mock.answer(last(), { status = 200, data = "{}" })
     assert(done and Mock.db.account_You == nil and Session.Ready() == "consent" and Session.Role() == "none")
 end
+-- Final review 6: the server knows no account for my key (no_key), so there is nothing left there to delete: the
+-- account is forgotten here too, without registering and without an error.
+function T.delete_everything_refused_for_an_unknown_key_forgets_the_account()
+    start("host"); local done = false; Session.DeleteEverything(function() done = true end); local before = #Mock.requests
+    Mock.answer(last(), { status = 401, data = '{"error":"no_key"}' })
+    assert(done and Mock.db.account_You == nil and Session.Ready() == "consent" and Session.Role() == "none")
+    assert(#Mock.requests == before and #alerts == 0)
+end
 -- Deleting resets the session, and so empties the request queue: what waited behind the delete never goes out.
 function T.delete_everything_drops_what_was_waiting()
     start(); local done = false; Session.DeleteEverything(function() done = true end); local delete = last()

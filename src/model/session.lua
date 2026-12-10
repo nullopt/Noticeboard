@@ -475,7 +475,8 @@ function Session.ShowCard(applicantId, onCard)
 end
 
 -- Forgets the account on this computer and starts afresh: at once when nothing may be sent (no key yet, or the
--- sharing screen not accepted), else only once the server has deleted it. The reset also drops every queued request.
+-- sharing screen not accepted), else only once the server has deleted it, or says it knows no account for the key
+-- (no_key: nothing is left there to delete). The reset also drops every queued request.
 function Session.DeleteEverything(onDone)
     local ready = Session.Ready()   -- first: it resets for another character
     local name, key = state.name, state.record.key
@@ -485,7 +486,12 @@ function Session.DeleteEverything(onDone)
         if onDone then onDone() end
     end
     if ready ~= "ok" or type(key) ~= "string" or key == "" then forget(); return end
-    send("Delete", function(cb) Api.Delete(cb) end, { ok = forget })
+    send("Delete", function(cb)
+        Api.Delete(function(result)
+            if result.error == "no_key" then result = { ok = true, status = result.status } end
+            cb(result)
+        end)
+    end, { ok = forget })
 end
 
 -- The requests the plugin makes by itself. Only the poll loop calls this, once after each sync answer. A follow-up
