@@ -258,6 +258,33 @@ function T.right_edge_leaves_room_for_the_last_letter()
             assert(last.kind == "Container" and last.options.width == 1 and #last.children == 0, "row " .. rows)
         end
     end
-    assert(rows == 6, rows .. " rows")   -- header, four facts, footer
+    assert(rows == 7, rows .. " rows")   -- header, purpose, four facts, footer
+end
+-- The purpose line: the row in the card's body whose marquee shows text starting with the purpose's name.
+local function purposeRow(card, prefix)
+    for _, c in ipairs(bodyOf(card).children) do
+        for _, t in ipairs(Fake.find(c, "Text")) do
+            if type(t.content) == "string" and t.content:sub(1, #prefix) == prefix then return c, t end
+        end
+    end
+end
+local function withGoal(achievement)
+    local n = {}; for k, v in pairs(Demo.notices[1]) do n[k] = v end
+    n.boss, n.purpose, n.mode, n.achievement = "vorago", "achievements", "Normal", achievement
+    return n
+end
+function T.a_long_goal_scrolls_and_keeps_the_card_height()
+    local plain = Card.Add(host(), withGoal(nil), Demo.me, Demo.now)
+    local goal = Card.Add(host(), withGoal(3844), Demo.me, Demo.now)   -- "There's Always Something Behind the Waterfall"
+    local text = "Achievements - There's Always Something Behind the Waterfall"
+    local goalRow, label = purposeRow(goal, "Achievements")
+    local plainRow = purposeRow(plain, "Achievements")
+    assert(label and label.content == text and label.tooltip == text, label and label.content)
+    assert(#bodyOf(goal).children == #bodyOf(plain).children)
+    assert(goalRow.options.direction == "row" and plainRow.options.direction == "row", "the same kind of line either way")
+end
+function T.an_unknown_goal_shows_the_purpose_alone()
+    local card = Card.Add(host(), withGoal(999999), Demo.me, Demo.now)
+    local _, label = purposeRow(card, "Achievements"); assert(label and label.content == "Achievements", label and label.content)
 end
 return T

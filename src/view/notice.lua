@@ -6,6 +6,7 @@ local Notice = require("model/notice")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
+local Achievements = require("data/achievements")
 local Theme = require("view/theme")
 local Combo = require("view/combo")
 local Mark = require("view/mark")
@@ -57,11 +58,15 @@ local function addFacts(column, notice)
     column:AddTitle("The group")
     local facts = {
         { "Mode", notice.mode },
+    }
+    local goal = notice.purpose == "achievements" and Achievements.Name(notice.achievement)
+    if goal then facts[#facts + 1] = { "Going for", goal } end
+    for _, f in ipairs({
         { "Seats", Notice.SeatsText(notice) },
         { "World", Worlds.ShortLabel(notice.world) },
         { "Starts", Format.Start(notice.startAt, now) },
         { "Loot", Choices.LootName(notice.loot) },
-    }
+    }) do facts[#facts + 1] = f end
     for _, f in ipairs(facts) do fact(column, f[1], f[2]) end
 end
 

@@ -83,4 +83,9 @@ function T.the_sharing_line_says_what_is_sent()
     assert(Fake.has(line("n3", function(s) s.shareGear = false end), "Applying shares these with the host: your name, the levels this notice asks for, your kill count at this boss."))
     assert(Fake.has(line("n5", function(s) s.shareKills, s.shareGear = false, false end), "Applying shares these with the host: your name, the levels this notice asks for, your combat achievement points."))
 end
+function T.going_for_shows_on_an_achievements_notice()
+    Fixtures.start(); local n = Session.FindNotice("n2"); n.boss, n.purpose, n.achievement = "vorago", "achievements", 3866
+    local d = NoticeView.Open({}, n); assert(Fake.has(d, "Going for") and Fake.has(d, "Vorago (HM) (perfect)"))
+    assert(not Fake.has(open("n2"), "Going for"))
+end
 return T

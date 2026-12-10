@@ -8,6 +8,7 @@ local Notice = require("model/notice")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
+local Achievements = require("data/achievements")
 local Marquee = require("view/marquee")
 local Art = require("view/art")
 
@@ -145,11 +146,18 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
                                  width = widestAge(), alignHorizontal = ui.AlignMode.BOTTOMRIGHT, shadowed = palette.shadowed })
     endRow(header)
     rule(body, palette, true)
-    -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%".
+    -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%". An Achievements notice
+    -- names its task instead ("Achievements - Vorago (HM) (perfect)"), whose names already say "(HM)". The line
+    -- scrolls when it is too long and shows in full on hover; it is a marquee row on every card, so every card is
+    -- the same height.
     local purpose = Choices.PurposeName(notice.purpose)
-    if notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
-    body:AddText({ text = purpose, colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
-                   maxLines = 1, marginBottom = ROW_GAP, shadowed = palette.shadowed })
+    local goal = notice.purpose == "achievements" and Achievements.Name(notice.achievement)
+    if goal then purpose = purpose .. Theme.SEP .. goal
+    elseif notice.mode and notice.mode ~= "Normal" then purpose = purpose .. Theme.SEP .. notice.mode end
+    local line = row(body)
+    Marquee.Add(line, purpose, { colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
+                                tooltip = purpose, shadowed = palette.shadowed })
+    endRow(line)
     fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
     fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
     fact(body, palette, "World", Worlds.ShortLabel(notice.world), mine)
