@@ -115,7 +115,22 @@ function runStep(n)
     if method == "POST" then request:Post(body(), done) else request:Get(done) end
 end
 
-runStep(1)
+-- httpAccess is optional in the manifest so the probe loads without it; the requests wait until it is granted.
+local function hasHttp()
+    return not Plugin.HasPermission or Plugin.HasPermission(PluginPermissions.httpAccess)
+end
+if hasHttp() then
+    runStep(1)
+else
+    add("permission | httpAccess=false (waiting: ppe noticeboard-probe httpAccess)")
+    Event.OptionalPermissionChanged.Subscribe(TICK_KEY, function(event)
+        if event.permissionName == "httpAccess" and event.enabled then
+            Event.OptionalPermissionChanged.Unsubscribe(TICK_KEY)
+            add("permission | httpAccess=true")
+            runStep(1)
+        end
+    end)
+end
 
 -- Called by the client when the plugin is disabled or the client closes (must be global).
 function PluginShutdown()
