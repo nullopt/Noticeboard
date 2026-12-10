@@ -4,6 +4,7 @@
 -- comes in through VisibleWhen, and it uses view/uilog only to log a failing callback.
 local Session = require("model/session")
 local Me = require("model/me")
+local MyWorld = require("model/myworld")
 local Api = require("net/api")
 local Http = require("net/http")
 local UiLog = require("view/uilog")
@@ -104,7 +105,7 @@ end
 
 local function sendSync()
     local mine = generation
-    Api.Sync(Session.Cursor(), function(result)
+    Api.Sync(Session.Cursor(), MyWorld.Read(), function(result)
         if result.ok and result.status == 200 and type(result.body) == "table" then
             Session.TakeSync(result.body)
         elseif result.ok and result.status == 204 then

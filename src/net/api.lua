@@ -90,7 +90,12 @@ function Api.Board(onDone)
     if not cfg.allowed() then onDone(consent()); return end
     Http.Send("GET", "/board", nil, nil, onDone)
 end
-function Api.Sync(cursor, onDone) keyed("GET", "/sync?cursor=" .. encode(cursor), nil, onDone) end
+-- world: the world the player is on, so the group sees who has hopped; left out when it cannot be read.
+function Api.Sync(cursor, world, onDone)
+    local path = "/sync?cursor=" .. encode(cursor)
+    if type(world) == "number" then path = path .. "&world=" .. string.format("%d", world) end
+    keyed("GET", path, nil, onDone)
+end
 function Api.Post(input, onDone) keyed("POST", "/notices", input, onDone) end
 function Api.Edit(noticeId, input, onDone) keyed("POST", "/notices/" .. noticeId .. "/edit", input, onDone) end
 function Api.Close(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/close", nil, onDone) end

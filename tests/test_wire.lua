@@ -10,6 +10,10 @@ function T.a_board_notice_becomes_a_view_notice()
     assert(Notice.Filled(n) == 3 and #n.seats == 5 and n.version == 1 and n.requirements[1].skill == "Ranged")
     n.seats[1].role = "changed"; assert(raw.seats[1].role == "Base tank")
 end
+function T.members_carry_their_world()
+    local raw = Fixtures.party("n1", "member", { seat = 4 }); raw.seats[2].member.world = 84
+    local p = Wire.Party(raw, "p_me"); assert(p.members[2].world == 84 and p.members[3].world == nil)
+end
 function T.a_party_names_its_members()
     local raw = Fixtures.party("n1", "member", { seat = 4, messages = { Fixtures.message(1, "Harrow", "hop", 84), Fixtures.message(2, "Tindra", "ready") } })
     raw.seats[2].member.status, raw.seats[3].member.away = "Ready", true

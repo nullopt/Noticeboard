@@ -49,7 +49,7 @@ function Wire.Party(party, myId)
         n.seats[i] = { role = s.role, member = m and m.name or nil }
         if m then
             members[i] = { role = s.role, name = m.name, id = m.id, status = m.status, away = m.away or false,
-                           host = m.id == hostId, me = m.id == myId }
+                           world = type(m.world) == "number" and m.world or nil, host = m.id == hostId, me = m.id == myId }
         else
             members[i] = { role = s.role, away = false, host = false, me = false }
         end
