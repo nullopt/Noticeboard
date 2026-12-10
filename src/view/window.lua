@@ -27,14 +27,14 @@ local function refreshTitle()
     window:SetTitle(group and ("Noticeboard" .. Theme.SEP .. group) or "Noticeboard")
 end
 
--- what is Session's change: a chat change touches only the My group tab, so the board (every card rebuilt,
--- which stalls the game for a moment) and the applications are left as they are.
+-- what is Session's change: a board answer touches only the board, and the connection only the title, so the
+-- other tabs are left as they are (rebuilding stalls the game for a moment). Anything else refreshes all four.
 function Window.Refresh(what)
-    if what ~= "chat" then
-        UiLog.Safely(refreshTitle)
-        UiLog.Safely(BoardView.Refresh)
-        UiLog.Safely(ApplicationsView.Refresh)
-    end
+    if what == "board" then UiLog.Safely(BoardView.Refresh); return end
+    if what == "online" then UiLog.Safely(refreshTitle); return end
+    UiLog.Safely(refreshTitle)
+    UiLog.Safely(BoardView.Refresh)
+    UiLog.Safely(ApplicationsView.Refresh)
     UiLog.Safely(GroupView.Refresh, what)
 end
 

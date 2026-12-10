@@ -171,7 +171,7 @@ end
 
 -- What my own card says, if this notice is the group I am in.
 local function mineLabel(notice)
-    if notice.id == "mine" then return "Your notice" end
+    if Session.IsMine(notice) then return "Your notice" end
     local party = Session.Role() == "member" and Session.Party()
     if party and party.notice.id == notice.id then return "Your group" end
     return nil

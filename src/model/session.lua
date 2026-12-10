@@ -1,16 +1,21 @@
--- Demo state and the actions on it. This is the seam the server replaces:
--- views read and change state only through here, never through data/demo.
-local Demo = require("data/demo")
-local Check = require("model/check")
-local Loadout = require("model/loadout")
-local Stats = require("model/stats")
-local UiLog = require("view/uilog")
-local Presets = require("data/presets")
+-- What the server said last, and who is playing. Views read and act only through here.
+-- Reading side: the board, my group, my applicants and applications, and the poll loop's timing.
+-- The actions (Apply, Pin and the rest) send nothing yet.
+local Account = require("model/account")
+local Me = require("model/me")
+local Wire = require("net/wire")
+local Api = require("net/api")
+local Http = require("net/http")
+local Json = require("net/json")
 local Bosses = require("data/bosses")
 
 local Session = {}
 
+local TICKS_PER_MINUTE = 3000   -- 50 logic ticks a second
+local FIRST_BOARD_SECONDS = 20
+
 local state
+local currentTick = 0   -- the game's logic tick: a clock, so a reset does not touch it
 local changeListeners, alertListeners = {}, {}
 
 local STEP_TEXT = {
@@ -20,253 +25,214 @@ local STEP_TEXT = {
     instance = function(m) return "Join " .. m.from .. "'s instance" end,
 }
 
-local function copy(value)
-    if type(value) ~= "table" then return value end
-    local out = {}
-    for k, v in pairs(value) do out[k] = copy(v) end
-    return out
-end
-
--- Listeners get what changed: "chat" when only my party's messages and statuses did, else nil (anything).
+-- Listeners get what changed: "board" when only the board did, "online" when only the connection did, else nil.
 local function changed(what)
     for _, fn in ipairs(changeListeners) do fn(what) end
 end
 
-local function alert(kind, data)
+-- Nothing raises an alert until the actions send requests (Task 8).
+local function alert(kind, data)   -- luacheck: ignore
     for _, fn in ipairs(alertListeners) do fn(kind, data) end
 end
 
-local function indexOf(list, id)
-    for i, item in ipairs(list) do
-        if item.id == id then return i end
-    end
-    return nil
+local function plainSettings()
+    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true, hidden = {} }
 end
 
--- First open seat for the role, else the first open "Any role" seat.
-local function seat(notice, role, name)
-    for _, wanted in ipairs({ role, Bosses.ANY_ROLE }) do
-        for _, s in ipairs(notice.seats) do
-            if not s.member and s.role == wanted then
-                s.member = name
-                return true
-            end
-        end
-    end
-    return false
+local function noStats() return { levels = {}, kills = {}, times = {} } end
+
+-- Everything the session holds, as it is before any answer. me: what Me.Read() returned, or nil.
+local function fresh(me)
+    return {
+        name = me and me.name,
+        record = me and Account.Load(me.name) or { consent = false, settings = plainSettings() },
+        me = me or noStats(),
+        notices = {}, boardLoaded = false,
+        serverNow = nil, nowTick = nil,
+        cursor = "", boot = nil, syncSignature = nil,
+        nextSyncSeconds = 0, nextBoardSeconds = FIRST_BOARD_SECONDS, syncTick = nil, boardTick = nil,
+        party = nil, applicants = {}, applications = {}, ended = nil,
+        sent = {},   -- per application ID: { version } its values were last built from (recorded on first sight)
+        online = true, wantsSync = false,
+    }
 end
 
-local function defaultSettings()
-    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true,
-             alertBeforeStart = true, hidden = { "Brindle", "Stagshead" } }
-end
+state = fresh(nil)
 
--- Reads my levels, kill counts, best times and combat achievement points from the game again.
-function Session.RefreshMe()
-    local stats = Stats.Read()
-    state.me.levels, state.me.kills, state.me.times, state.me.points = stats.levels, stats.kills, stats.times, stats.points
+local function saveRecord()
+    if state.name then Account.Save(state.name, state.record) end
 end
 
 function Session.Reset()
-    state = {
-        now = Demo.now, me = copy(Demo.me), notices = copy(Demo.notices), applications = copy(Demo.applications),
-        applicants = {}, role = "none", partyId = nil, statuses = {}, messages = {}, settings = defaultSettings(),
-        nextId = #Demo.applications + 1,
-    }
-    Session.RefreshMe()
+    Http.Reset()   -- nothing queued goes out under another character's key
+    state = fresh(Me.Read())
+    local name, record = state.name, state.record
+    Api.Use({
+        -- Ready() resets for a new character, which installs that character's config; this one then says no,
+        -- so a registration sent for me never saves its key into the newcomer's record.
+        allowed = function() return Session.Ready() == "ok" and state.name == name end,
+        name = function() return name or "" end,
+        key = function() return record.key end,
+        saveKey = function(key, playerId)
+            record.key, record.playerId = key, playerId
+            if name then Account.Save(name, record) end
+        end,
+    })
     changed()
+end
+
+function Session.SameIdentity()
+    local name = Me.Name()
+    return name == nil or name == state.name
+end
+
+function Session.Ready()
+    if not Session.SameIdentity() then Session.Reset() end
+    if not Me.Available() then return "logged_out" end
+    if state.record.consent ~= Account.SHARING_VERSION then return "consent" end
+    return "ok"
+end
+
+function Session.AcceptSharing()
+    state.record.consent = Account.SHARING_VERSION
+    saveRecord()
+end
+
+function Session.Settings() return state.record.settings end
+function Session.SaveSettings() saveRecord() end
+
+function Session.Me() return state.me end
+
+-- Reads my name, levels, kill counts, best times and combat achievement points from the game again.
+function Session.RefreshMe()
+    state.me = Me.Read() or noStats()
 end
 
 function Session.OnChange(fn) changeListeners[#changeListeners + 1] = fn end
 function Session.OnAlert(fn) alertListeners[#alertListeners + 1] = fn end
 
-function Session.Now() return state.now end
-function Session.Me() return state.me end
+function Session.Tick(logicTick) currentTick = logicTick end
+
+-- Whole minutes: the server's last now, plus one for every 3,000 ticks since it arrived.
+function Session.Now()
+    if state.serverNow == nil then return 0 end
+    local since = currentTick - state.nowTick
+    if since < 0 then since = 0 end
+    return state.serverNow + math.floor(since / TICKS_PER_MINUTE)
+end
+
+local function takeNow(now)
+    if type(now) == "number" then state.serverNow, state.nowTick = now, currentTick end
+end
+
+function Session.TakeBoard(answer)
+    local notices = {}
+    for i, n in ipairs(answer.notices or {}) do notices[i] = Wire.Notice(n) end
+    state.notices, state.boardLoaded = notices, true
+    takeNow(answer.now)
+    if type(answer.nextPollSeconds) == "number" then state.nextBoardSeconds = answer.nextPollSeconds end
+    state.boardTick = currentTick
+    changed("board")
+end
+
+function Session.BoardLoaded() return state.boardLoaded end
 function Session.Notices() return state.notices end
-function Session.Role() return state.role end
-function Session.Settings() return state.settings end
-function Session.Applications() return state.applications end
-function Session.Applicants() return state.applicants end
 
-function Session.FindNotice(id)
-    local i = indexOf(state.notices, id)
-    return i and state.notices[i] or nil
-end
-
-function Session.MyNotice()
-    if state.role ~= "host" then return nil end
-    return Session.FindNotice("mine")
-end
-
-local join   -- seats me for an accepted application; defined below, with the party helpers
-
--- Being accepted is joining: an application accepted at once seats me straight away, if I am in no group.
-function Session.Apply(noticeId, role)
-    for _, app in ipairs(state.applications) do
-        if app.noticeId == noticeId then return app end
+-- The sync without what changes on every answer, so two answers that show the same compare equal.
+local function signature(sync)
+    local rest = {}
+    for k, v in pairs(sync) do
+        if k ~= "cursor" and k ~= "now" and k ~= "nextPollSeconds" then rest[k] = v end
     end
-    local notice = Session.FindNotice(noticeId)
-    Session.RefreshMe()
-    -- The host sees my gear as it is now, if I share it. The snapshot is optional: a failing game call is
-    -- logged and the application goes ahead without it.
-    state.me.loadout = nil
-    if state.settings.shareGear then
-        local ok, loadout = pcall(Loadout.Capture, state.now)
-        if ok then state.me.loadout = loadout else UiLog.Write("gear snapshot failed: " .. tostring(loadout)) end
+    local ok, text = pcall(Json.Encode, rest)
+    return ok and text or nil
+end
+
+function Session.TakeSync(sync)
+    if type(sync.cursor) == "string" then state.cursor = sync.cursor end
+    state.boot = sync.boot
+    takeNow(sync.now)
+    if type(sync.nextPollSeconds) == "number" then state.nextSyncSeconds = sync.nextPollSeconds end
+    state.syncTick = currentTick
+    local myId = sync.me and sync.me.id
+    local notice = sync.notice
+    state.party = notice and Wire.Party(notice, myId) or nil
+    state.applicants = {}
+    if notice then
+        local statKey = Bosses.StatKey(notice.boss, notice.mode)
+        for i, a in ipairs(sync.applicants or {}) do state.applicants[i] = Wire.Applicant(a, statKey) end
     end
-    local status = "waiting"
-    if notice and notice.autoAccept then
-        local _, tone = Check.Verdict(Check.All(notice, state.me))
-        if tone == "good" then status = "accepted" end
+    state.applications = {}
+    for i, a in ipairs(sync.applications or {}) do
+        local app = Wire.Application(a)
+        state.applications[i] = app
+        if not state.sent[app.id] then state.sent[app.id] = { version = app.notice and app.notice.version } end
     end
-    local app = { id = "a" .. state.nextId, noticeId = noticeId, role = role, status = status }
-    state.nextId = state.nextId + 1
-    state.applications[#state.applications + 1] = app
-    if status == "accepted" and state.role == "none" then join(app) end
-    changed()
-    if status == "accepted" then alert("accepted", { notice = notice, role = role }) end
-    return app
-end
-
-function Session.Withdraw(appId)
-    local i = indexOf(state.applications, appId)
-    if not i then return end
-    table.remove(state.applications, i)
-    changed()
-end
-
-local function startsSoon(notice)
-    return notice.startAt == nil or notice.startAt <= state.now + 30
-end
-
-local function withdrawLiveExcept(keepId)
-    for i = #state.applications, 1, -1 do
-        local app = state.applications[i]
-        local notice = Session.FindNotice(app.noticeId)
-        if app.id ~= keepId and notice and startsSoon(notice) then table.remove(state.applications, i) end
+    state.ended = sync.ended
+    local sig = signature(sync)
+    if sig == nil or sig ~= state.syncSignature then
+        state.syncSignature = sig
+        changed()
     end
 end
 
-local function loadPartyLog(notice)
-    state.statuses, state.messages = {}, {}
-    if Demo.party.noticeId ~= notice.id then return end
-    state.statuses = copy(Demo.party.statuses)
-    for i, m in ipairs(Demo.party.messages) do
-        local preset = Presets.Get(m.preset)
-        state.messages[i] = { at = state.now + m.at, from = m.from, preset = m.preset, number = m.number,
-                              text = Presets.Text(preset, m.number) }
-    end
+function Session.SyncUnchanged() state.syncTick = currentTick end
+
+local function partyState()
+    return state.party and state.party.notice.state
 end
 
-join = function(app)
-    local notice = Session.FindNotice(app.noticeId)
-    if not notice or not seat(notice, app.role, state.me.name) then return false end
-    state.role, state.partyId = "member", notice.id
-    loadPartyLog(notice)
-    withdrawLiveExcept(app.id)
-    return true
-end
-
--- Joins the party of an accepted application. True when I am in it afterwards, including when I already was.
-function Session.OpenParty(appId)
-    local i = indexOf(state.applications, appId)
-    local app = i and state.applications[i]
-    if not app or app.status ~= "accepted" then return false end
-    if state.role == "member" and state.partyId == app.noticeId then return true end
-    if state.role ~= "none" or not join(app) then return false end
-    changed()
-    return true
-end
-
--- Returns whether the notice was pinned: only while I am in no group.
-function Session.Pin(notice)
-    if state.role ~= "none" then return false end
-    local mine = copy(notice)
-    for _, s in ipairs(mine.seats) do s.member = nil end
-    mine.seats[1].member = state.me.name
-    mine.id, mine.host, mine.postedAt = "mine", state.me.name, state.now
-    state.notices[#state.notices + 1] = mine
-    state.role, state.partyId = "host", "mine"
-    state.applicants = copy(Demo.applicants)
-    state.statuses, state.messages = {}, {}
-    changed()
-    local first = state.applicants[1]
-    if first then
-        alert("applicant", { name = first.values.name, role = first.role,
-                             line = (Check.HostLine(Check.All(mine, first.values))) })
-    end
-    return true
-end
-
--- Replaces my notice's fields with the draft's, keeping its id, host and posting time.
-function Session.Edit(draft)
-    local mine = Session.MyNotice()
-    if not mine then return end
-    local keep = { id = mine.id, host = mine.host, postedAt = mine.postedAt }
-    for k in pairs(mine) do mine[k] = nil end
-    for k, v in pairs(copy(draft)) do mine[k] = v end
-    for k, v in pairs(keep) do mine[k] = v end
-    changed()
-end
-
-function Session.TakeDown()
-    if state.role ~= "host" then return end
-    local i = indexOf(state.notices, "mine")
-    if i then table.remove(state.notices, i) end
-    state.role, state.partyId, state.applicants = "none", nil, {}
-    changed()
-end
-
--- Returns whether the applicant got a seat: one for their role, else an open "Any role" seat.
-function Session.Accept(applicantId)
-    local i = indexOf(state.applicants, applicantId)
-    local notice = Session.MyNotice()
-    if not i or not notice then return false end
-    local applicant = state.applicants[i]
-    if not seat(notice, applicant.role, applicant.values.name) then return false end
-    table.remove(state.applicants, i)
-    changed()
-    return true
-end
-
-function Session.Decline(applicantId)
-    local i = indexOf(state.applicants, applicantId)
-    if not i then return end
-    table.remove(state.applicants, i)
-    changed()
+function Session.Role()
+    if not state.party or partyState() == "completed" then return "none" end
+    local role = state.party.notice.role
+    if role == "host" or role == "member" then return role end
+    return "none"
 end
 
 function Session.Party()
-    if state.role == "none" then return nil end
-    local notice = Session.FindNotice(state.partyId)
-    if not notice then return nil end
-    local members = {}
-    for i, s in ipairs(notice.seats) do
-        local status = nil
-        if s.member then status = state.statuses[s.member] or "Not ready" end
-        members[i] = { role = s.role, name = s.member, status = status,
-                       host = s.member ~= nil and s.member == notice.host, me = s.member == state.me.name }
+    if state.party and partyState() ~= "completed" then return state.party end
+    return nil
+end
+
+function Session.Finished()
+    if state.party and partyState() == "completed" then return state.party end
+    return nil
+end
+
+function Session.MyNotice()
+    if Session.Role() ~= "host" then return nil end
+    return state.party.notice
+end
+
+function Session.Ended() return state.ended end
+
+function Session.IsMine(notice)
+    local mine = Session.MyNotice()
+    return mine ~= nil and notice ~= nil and notice.id == mine.id
+end
+
+function Session.Applicants() return state.applicants end
+function Session.Applications() return state.applications end
+
+function Session.FindNotice(id)
+    for _, n in ipairs(state.notices) do
+        if n.id == id then return n end
     end
-    return { notice = notice, members = members, messages = state.messages }
+    if state.party and state.party.notice.id == id then return state.party.notice end
+    for _, app in ipairs(state.applications) do
+        if app.notice and app.notice.id == id then return app.notice end
+    end
+    return nil
 end
 
-function Session.Send(presetId, number)
-    local preset = Presets.Get(presetId)
-    if not preset or state.role == "none" then return end
-    if preset.hostOnly and state.role ~= "host" then return end
-    state.messages[#state.messages + 1] = { at = state.now, from = state.me.name, preset = presetId, number = number,
-                                            text = Presets.Text(preset, number) }
-    if preset.status then state.statuses[state.me.name] = preset.status end
-    changed("chat")
-end
-
+-- The host's directions, once each, from my party's messages.
 function Session.Steps()
     local party = Session.Party()
     if not party then return {} end
     local steps, seen = {}, {}
     for _, m in ipairs(party.messages) do
         local text = STEP_TEXT[m.preset]
-        if m.from == party.notice.host and text and not seen[m.preset] then
+        if m.fromId == party.notice.hostId and text and not seen[m.preset] then
             seen[m.preset] = true
             steps[#steps + 1] = { id = m.preset, text = text(m) }
         end
@@ -274,17 +240,31 @@ function Session.Steps()
     return steps
 end
 
-function Session.Leave()
-    if state.role == "host" then return Session.TakeDown() end
-    if state.role ~= "member" then return end
-    local notice = Session.FindNotice(state.partyId)
-    if notice then
-        for _, s in ipairs(notice.seats) do
-            if s.member == state.me.name then s.member = nil end
-        end
-    end
-    state.role, state.partyId, state.statuses, state.messages = "none", nil, {}, {}
-    changed()
+-- For the poll loop.
+function Session.Cursor() return state.cursor end
+function Session.NextSyncSeconds() return state.nextSyncSeconds end
+function Session.NextBoardSeconds() return state.nextBoardSeconds end
+function Session.SyncTick() return state.syncTick end
+function Session.BoardTick() return state.boardTick end
+function Session.WantsSync() return state.wantsSync end
+function Session.Online() return state.online end
+
+function Session.SetOnline(online)
+    online = online and true or false
+    if state.online == online then return end
+    state.online = online
+    changed("online")
 end
+
+-- The actions. Task 8 sends their requests.
+function Session.Apply(noticeId, role) end
+function Session.Withdraw(appId) end
+function Session.Pin(draft) end
+function Session.Edit(draft) end
+function Session.TakeDown() end
+function Session.Accept(applicantId) end
+function Session.Decline(applicantId) end
+function Session.Send(presetId, number) end
+function Session.Leave() end
 
 return Session

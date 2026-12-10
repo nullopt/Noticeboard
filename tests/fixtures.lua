@@ -155,6 +155,71 @@ function Fixtures.me()
     }
 end
 
+local realRead   -- Me.Read as the module defined it, kept once so repeated starts do not wrap a wrapper
+
+-- A fresh game and session for "You", who has accepted the sharing screen and holds the key "k", with the board and
+-- the two applications taken. opts.consent = false: no record and no answers. Returns Session.
+function Fixtures.start(opts)
+    opts = opts or {}
+    local Mock = require("mock_api").install()
+    local Me, Account, Session = require("model/me"), require("model/account"), require("model/session")
+    Mock.player.name = "You"   -- the demo player's levels stay (controller ruling B1)
+    realRead = realRead or Me.Read
+    Me.Read = function()
+        if Me.Name() == "You" then return Fixtures.me() end
+        return realRead()
+    end
+    if opts.consent ~= false then
+        Account.Save("You", { consent = Account.SHARING_VERSION, key = "k", settings = {} })
+    end
+    Session.Reset()
+    if opts.consent ~= false then Fixtures.answers() end
+    return Session
+end
+
+-- What Fixtures.start takes after its reset: the board, and a sync with my two applications.
+function Fixtures.answers()
+    local Session = require("model/session")
+    Session.TakeBoard(Fixtures.board())
+    Session.TakeSync(Fixtures.sync({ applications = {
+        Fixtures.application("a1", "n3", "DPS", "waiting"),
+        Fixtures.application("a2", "n6", "DPS", "declined"),
+    } }))
+end
+
+local function mySeat() return { id = "p_me", name = "You", status = "Not ready", away = false } end
+
+-- I host a copy of the board notice (default n1) under the ID n_mine, alone in seat 1, with three applicants.
+function Fixtures.host(noticeId)
+    local party = Fixtures.party(noticeId or "n1", "host")
+    party.id, party.host = "n_mine", { id = "p_me", name = "You" }
+    for _, s in ipairs(party.seats) do s.member = nil end
+    party.seats[1].member = mySeat()
+    local function values(killCount)
+        local levels = {}
+        for _, skill in ipairs(Choices.SKILLS) do levels[skill] = 99 end
+        return { levels = levels, kills = killCount, time = 292 }
+    end
+    local applicants = {
+        Fixtures.applicant("a_1", "Mossgiant", "DPS", { hasLoadout = true, values = values(412) }),
+        Fixtures.applicant("a_2", "Quillon", "DPS", { hasLoadout = true, values = values(4) }),
+        Fixtures.applicant("a_3", "Sedge", "Any role", { values = values(230) }),
+    }
+    require("model/session").TakeSync(Fixtures.sync({ cursor = "b.2", nextPollSeconds = 5, notice = party,
+                                                      applicants = applicants }))
+end
+
+-- I sit in seat 4 of n1, with the demo group's statuses and chat, accepted through the application a_9.
+function Fixtures.member()
+    local party = Fixtures.party("n1", "member", { seat = 4, messages = Fixtures.demoMessages() })
+    local statuses = { Harrow = "Ready", Tindra = "Ready", Mossgiant = "5 minutes", You = "Not ready" }
+    for _, s in ipairs(party.seats) do
+        if s.member then s.member.status = statuses[s.member.name] or s.member.status end
+    end
+    require("model/session").TakeSync(Fixtures.sync({ cursor = "b.2", nextPollSeconds = 3, notice = party,
+        applications = { Fixtures.application("a_9", "n1", "DPS", "accepted") } }))
+end
+
 -- The demo's gear snapshot: the owner's melee/range Amascut preset, as logged on Beta (2026-12-09).
 function Fixtures.loadout()
     local function item(id, count) return { id = id, count = count or 1 } end

@@ -49,7 +49,7 @@ end
 
 function ApplicationsView.Act(row)
     if row.action == "open" then
-        if inPartyOf(row.noticeId) or Session.OpenParty(row.id) then built.actions.openParty() end
+        built.actions.openParty()
     elseif row.action == "withdraw" then
         Session.Withdraw(row.id)
     end
