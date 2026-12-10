@@ -258,7 +258,17 @@ function T.a_mass_shows_six_key_seats_and_counts_the_rest()
     for _, c in ipairs(Fake.find(dlg, "ComboBox")) do
         if not c.destroyed and c.options.entries[#c.options.entries].label:find("^Any role") then roleCombos = roleCombos + 1 end
     end
-    assert(roleCombos == 6, roleCombos); assert(Fake.has(dlg, "34 more open seats (any role)"))
+    assert(roleCombos == 6, roleCombos); assert(Fake.has(dlg, "+34 more"))
+end
+-- The count stands in the second row of role boxes, in its label's place: a row of its own made the form outgrow
+-- the dialog and scroll, and after the boxes it was cut off at the form's edge.
+function T.a_masss_open_seat_count_shares_the_last_role_row()
+    local dlg = open(); PostView.Set("boss", "aod"); PostView.Set("purpose", "mass"); PostView.Set("size", 40); redraw()
+    local count
+    for _, t in ipairs(Fake.find(dlg, "Text")) do if not t.destroyed and t.content == "+34 more" then count = t end end
+    local sameRow = 0
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do if not c.destroyed and c.parent == count.parent then sameRow = sameRow + 1 end end
+    assert(sameRow == 3, sameRow)
 end
 function T.leaving_mass_shrinks_to_the_usual_size()
     open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "mass"); PostView.Set("size", 50)
@@ -312,6 +322,15 @@ local function editVorago(purpose, seatCount, members, achievement)
     end
     n.seats = seats; Session.TakeSync(sync)
     return PostView.Open({}, Session.MyNotice())
+end
+-- A task this build does not know (the game added it since) opens as the boss's first task, so Save sends the
+-- task on screen; a known one is kept.
+function T.an_edit_with_an_unknown_task_goes_for_the_first()
+    local dlg = editVorago("achievements", 7, 1, 999999)
+    local goal = comboWith(dlg, "Vorago (HM) (perfect)")
+    assert(PostView.Draft().achievement == 3836 and selected(goal).value == 3836)
+    dlg = editVorago("achievements", 7, 1, 3866)
+    assert(PostView.Draft().achievement == 3866 and selected(comboWith(dlg, "Vorago (HM) (perfect)")).value == 3866)
 end
 function T.edit_offers_only_bosses_that_can_hold_the_members()
     local dlg = editVorago("mass", 20, 12)

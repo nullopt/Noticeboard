@@ -126,13 +126,9 @@ local function setSize(size)
     end
 end
 
--- After a purpose or boss change: a mass names roles for its first seats only, and an Achievements notice goes for
--- one of the boss's tasks (the first, unless the one picked is still on the list).
-local function fitPurpose()
-    setSize(#draft.seats)
-    if draft.purpose == "mass" then
-        for i = Bosses.MASS_KEY_SEATS + 1, #draft.seats do draft.seats[i].role = Bosses.ANY_ROLE end
-    end
+-- An Achievements notice goes for one of the boss's tasks: the first, unless the one it names is on the list.
+-- That covers a boss change, and an edit of a task this build does not know, which "Going for" could not show.
+local function fitGoal()
     if draft.purpose == "achievements" then
         local tasks, kept = Achievements.ForBoss(draft.boss), false
         for _, a in ipairs(tasks) do kept = kept or a.id == draft.achievement end
@@ -140,6 +136,15 @@ local function fitPurpose()
     else
         draft.achievement = nil
     end
+end
+
+-- After a purpose or boss change: a mass names roles for its first seats only, and the goal fits the boss.
+local function fitPurpose()
+    setSize(#draft.seats)
+    if draft.purpose == "mass" then
+        for i = Bosses.MASS_KEY_SEATS + 1, #draft.seats do draft.seats[i].role = Bosses.ANY_ROLE end
+    end
+    fitGoal()
 end
 
 local function setPurpose(purpose)
@@ -254,27 +259,31 @@ local function addStarts(form)
     end)
 end
 
--- One box per seat; a mass has boxes for its key seats only, and a line counting the open seats after them.
+-- One box per seat; a mass has boxes for its key seats only, and counts the open seats after them.
 local function addRoles(form, b)
     local roles = {}
     for _, role in ipairs(b.roles) do roles[#roles + 1] = role end
     roles[#roles + 1] = Bosses.ANY_ROLE
     local shown = #draft.seats
     if draft.purpose == "mass" then shown = math.min(shown, Bosses.MASS_KEY_SEATS) end
+    -- A mass counts its other seats in the label's place on the last row of boxes ("+34 more"; the preview says
+    -- what they are). A row of its own made the form outgrow the dialog and scroll, and after the boxes the
+    -- count was cut off at the form's edge.
+    local extra = #draft.seats - shown
+    local lastRowStart = shown - (shown - 1) % ROLES_PER_ROW
     local row
     for i = 1, shown do
         local seat = draft.seats[i]
         if (i - 1) % ROLES_PER_ROW == 0 then
             row = form:AddContainer({ direction = "row" })
-            row:AddText({ text = i == 1 and "Roles" or "", width = LABEL_WIDTH, maxLines = 1 })
+            if i > 1 and i == lastRowStart and extra > 0 then
+                row:AddText({ text = "+" .. extra .. " more", colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
+            else
+                row:AddText({ text = i == 1 and "Roles" or "", width = LABEL_WIDTH, maxLines = 1 })
+            end
         end
         Combo.Add(row, strings(roles, i == 1 and " (me)" or nil), seat.role, function(v) PostView.Set("role", v, i) end,
             { width = i == 1 and 150 or 130 })
-    end
-    if #draft.seats > shown then
-        line(form, "", function(r)
-            r:AddText({ text = (#draft.seats - shown) .. " more open seats (any role)", colour = Theme.MUTED, maxLines = 1 })
-        end)
     end
 end
 
@@ -526,6 +535,7 @@ end
 function PostView.Open(parent, notice)
     PostView.Close()
     draft = notice and copy(notice) or PostView.DefaultDraft()
+    fitGoal()
     local here = MyWorld.Read()   -- the world you are on, if the server lists it; you can still pick another
     if here and Worlds.Get(here) then draft.world = here end
     start = notice and "keep" or "now"
