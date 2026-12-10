@@ -148,4 +148,62 @@ function T.no_action_is_sent_before_accepting_whatever_is_shown()
     Session.ShowCard("a_1", function() end); Session.TakeDown(); Session.Leave(); Session.DeleteEverything(function() end)
     assert(#Mock.requests == 0 and #alerts > 0 and alerts[1].data.text == "Accept what Noticeboard reads and sends first.")
 end
+local function hostSync(parts)
+    local party = Fixtures.party("n1", "host", { seat = 1, id = "n_mine", autoAccept = parts.autoAccept ~= false })
+    return Fixtures.sync({ notice = party, nextPollSeconds = 5, cursor = parts.cursor or "b.2", applicants = Json.Array(parts.applicants or {}) })
+end
+local meets = Fixtures.meets
+local function count() return #Mock.requests end
+function T.taking_a_state_sends_nothing_and_a_follow_up_accepts_one()
+    start(); local before = count(); Session.TakeSync(hostSync({ applicants = { meets("a_1", "Mossgiant"), meets("a_2", "Quillon") } })); assert(count() == before)
+    Session.FollowUp(); assert(count() == before + 1 and last().path == "/applications/a_1/accept")
+    Session.FollowUp(); assert(count() == before + 1)   -- one follow-up at a time
+end
+function T.auto_accept_skips_the_tried_and_the_switched_off()
+    start(); Session.TakeSync(hostSync({ applicants = { meets("a_1", "Mossgiant") } })); Session.FollowUp()
+    Mock.answer(last(), { status = 409, data = '{"error":"no_seat"}' }); local before = count()
+    for _, a in ipairs(alerts) do assert(a.kind ~= "error") end   -- a follow-up fails quietly
+    Session.TakeSync(hostSync({ applicants = { meets("a_1", "Mossgiant") }, cursor = "b.3" })); Session.FollowUp(); assert(count() == before)
+    start(); before = count(); Session.TakeSync(hostSync({ applicants = { meets("a_1", "Mossgiant") }, autoAccept = false })); Session.FollowUp(); assert(count() == before)
+    start(); before = count(); Session.TakeSync(hostSync({ applicants = { Fixtures.applicant("a_1", "Mossgiant", "DPS") } })); Session.FollowUp(); assert(count() == before)
+end
+function T.values_go_again_when_the_notice_changes()
+    start(); local before = count()   -- start() already showed a1 waiting on n3 at version 1
+    local app = Fixtures.application("a1", "n3", "DPS", "waiting"); app.notice.version = 2
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = Json.Array({ app }) })); Session.FollowUp()
+    assert(count() == before + 1 and last().path == "/applications/a1/values" and body().values.levels.Prayer == 99)
+    Mock.answer(last(), { status = 200, data = Json.Encode({ sync = Fixtures.sync({ cursor = "b.3", applications = Json.Array({ app }) }) }) })
+    Session.FollowUp(); assert(count() == before + 1)
+end
+local function applyThenSeeVersion2()
+    Session.Apply("n2", "DPS"); local app = Fixtures.application("a_9", "n2", "DPS", "waiting"); app.notice.version = 2
+    Mock.answer(last(), { status = 201, data = Json.Encode({ id = "a_9", sync = Fixtures.sync({ cursor = "b.2", nextPollSeconds = 5, applications = Json.Array({ app }) }) }) })
+end
+function T.an_edit_that_lands_before_my_application_is_noticed()
+    start(); applyThenSeeVersion2(); local before = count()   -- my values were built from version 1
+    Session.FollowUp(); assert(count() == before + 1 and last().path == "/applications/a_9/values")
+end
+function T.a_resend_carries_the_gear_i_applied_with()
+    start(); Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", {}, 19); applyThenSeeVersion2()
+    Mock.setInv("INV", { [1] = { 999, 1 } }, 28); Session.FollowUp(); assert(body().values.loadout.pack[1].id == 385)
+end
+local function asked(cursor)
+    local app = Fixtures.application("a_5", "n2", "DPS", "waiting"); app.needsValues = true
+    Session.TakeSync(Fixtures.sync({ cursor = cursor, applications = Json.Array({ app }) })); return app
+end
+function T.values_go_when_the_server_asks_but_once_for_a_version()
+    start(); local before = count(); local app = asked("b.2"); Session.FollowUp(); assert(count() == before + 1 and last().path == "/applications/a_5/values")
+    Mock.answer(last(), { status = 200, data = Json.Encode({ sync = Fixtures.sync({ cursor = "b.3", applications = Json.Array({ app }) }) }) })
+    Session.FollowUp(); assert(count() == before + 1)   -- still asked for, already sent for this version
+end
+function T.a_failed_resend_is_tried_once_more_after_30_seconds()
+    start(); Session.Tick(1000); asked("b.2"); Session.FollowUp(); local before = count(); Mock.fail(last(), { timedOut = true }); assert(#alerts == 0)
+    Session.Tick(1000 + 1499); Session.FollowUp(); assert(count() == before)
+    Session.Tick(1000 + 1500); Session.FollowUp(); assert(count() == before + 1)
+    Mock.fail(last(), { timedOut = true }); Session.Tick(9000); Session.FollowUp(); assert(count() == before + 1)
+end
+function T.a_sync_raises_its_news()
+    start("member"); local party = Fixtures.party("n1", "member", { seat = 4 }); party.seats[2].member = nil
+    Session.TakeSync(Fixtures.sync({ notice = party, cursor = "b.5" })); assert(#alerts == 1 and alerts[1].kind == "left" and alerts[1].data.name == "Tindra")
+end
 return T

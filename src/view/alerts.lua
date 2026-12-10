@@ -1,18 +1,25 @@
 -- Screen 7: alerts over the game, shown with PrettyUI's achievement popup.
 local Session = require("model/session")
-local Format = require("model/format")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")
-local Theme = require("view/theme")
 
 local Alerts = {}
 
 local shown = {}   -- popups that may still be on screen, destroyed at shutdown
 
-local function bossName(notice)
+local function bossName(notice)   -- anything with a .boss
     local boss = Bosses.Get(notice.boss)
     return boss and boss.name or tostring(notice.boss)
 end
+
+local ENDED_TEXT = {
+    closed = "The host took the notice down.",
+    host_gone = "The host was away for too long.",
+    expired = "The group ran out of time.",
+    removed = "The host removed you from the group.",
+    away = "You were away for too long, so your seat was freed.",
+    restart = "Noticeboard restarted, so the group was lost.",
+}
 
 local TEXTS = {
     accepted = function(d)
@@ -20,12 +27,15 @@ local TEXTS = {
             Worlds.CardLabel(d.notice.world) .. ". You are " .. d.role .. ". Open the party to see what to do next."
     end,
     message = function(d) return d.from, d.text end,
-    applicant = function(d) return d.name .. " wants to join as " .. d.role, d.line end,
-    left = function(d) return d.name .. " left the group", "Their " .. d.role .. " seat is back on the board." end,
-    starting = function(d)
-        return bossName(d.notice) .. " starts in " .. d.minutes .. " minutes",
-            Format.Start(d.notice.startAt, d.now) .. Theme.SEP .. Worlds.CardLabel(d.notice.world)
+    applicant = function(d)
+        if (d.more or 0) > 0 then return d.name .. " and " .. d.more .. " more have applied", "Open My group to see them." end
+        return d.name .. " wants to join as " .. d.role, d.line
     end,
+    allReady = function() return "Everyone is ready", "Complete the group to take it off the board." end,
+    ended = function(d)
+        return bossName(d) .. " group ended", ENDED_TEXT[d.reason] or "The group has ended."
+    end,
+    left = function(d) return d.name .. " left the group", "Their " .. d.role .. " seat is back on the board." end,
     error = function(d) return "Noticeboard", d.text end,
 }
 

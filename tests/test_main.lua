@@ -8,7 +8,12 @@ local Window = require("view/window")
 local T = {}
 -- Runs after the open_* tests and before shutdown (tests run in name order).
 function T.popup_on_auto_accept()
-    -- Task 9: a sync that seats me in n1 (from no group) creates exactly one AchievementPopup
+    local Session = require("model/session")
+    Session.TakeSync(Fixtures.sync({ cursor = "b.8" }))   -- from no group
+    local function popups() local n = 0; for _, r in ipairs(Fake.roots) do if r.kind == "AchievementPopup" then n = n + 1 end end; return n end
+    local before = popups()
+    Fixtures.member()
+    assert(popups() == before + 1)
 end
 function T.launcher_opens_the_window()
     Mock.fire("ContentLayerReady", { component = { width = 229, height = 243 } })

@@ -128,6 +128,9 @@ function Fixtures.applicant(id, name, role, parts)
     return a
 end
 
+-- An applicant who meets every requirement.
+function Fixtures.meets(id, name) return Fixtures.applicant(id, name, "DPS", { meetsAll = true }) end
+
 function Fixtures.application(id, noticeId, role, status)
     return { id = id, role = role, status = status, reason = "", needsValues = false, notice = boardNotice(find(noticeId)) }
 end
