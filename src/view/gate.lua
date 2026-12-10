@@ -35,10 +35,11 @@ local function heading(host, text)
     host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
 end
 
+-- An indented line is a fill-width text straight on the dialog, moved in by INDENT. In a row the text kept its
+-- one-line width and the client cut long lines off at the dialog's edge; on the page it wraps.
+local PAGE_PADDING, INDENT = 14, 12   -- PrettyUI's default page padding either side; the indent within it
 local function bullet(host, text)
-    local row = host:AddContainer({ direction = "row" })
-    row:AddContainer({ width = 12 })
-    row:AddText({ text = text, grow = 1 })
+    host:AddText({ text = text, x = PAGE_PADDING + INDENT, width = -(PAGE_PADDING + INDENT + PAGE_PADDING), widthAnchor = 1.0 })
 end
 
 local function addBody(window, ticks)

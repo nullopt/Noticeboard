@@ -92,4 +92,19 @@ function T.the_windows_own_close_forgets_the_screen_too()
     d.args[1].onDismiss(); local again = 0; d.Destroy = function() again = again + 1 end
     require("view/gate").Close(); assert(again == 0)
 end
+-- Each indented line wraps across the page: a fill-width text straight on the dialog, never one squeezed into a
+-- row (a row gave it its one-line width, and the client cut the long lines off at the dialog's edge).
+function T.indented_lines_wrap_across_the_page()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    local long = "When you apply to a group: the levels that notice asks for"
+    local found
+    for _, t in ipairs(Fake.find(d, "Text")) do
+        if (t.options.text or ""):find(long, 1, true) then found = t end
+    end
+    assert(found, "the long line is on the screen")
+    assert(not (found.parent.kind == "Container" and found.parent.options.direction == "row"), "the line is not squeezed into a row")
+    assert(found.options.widthAnchor == 1.0 and (found.options.width or 0) < 0, "it fills the width, less its indent")
+    assert((found.options.maxLines or 0) == 0, "it may take as many lines as it needs")
+end
+
 return T
