@@ -13,6 +13,12 @@ function UiLog.Write(text)
     PersistentDB:Set(REPORT_KEY, table.concat(lines, "\n"))
 end
 
+-- Forgets the log, kept and in memory: "Delete everything" removes it with the rest.
+function UiLog.Clear()
+    lines = {}
+    PersistentDB:Delete(REPORT_KEY)
+end
+
 local function describe(err)
     if debug and debug.traceback then return debug.traceback(tostring(err), 2) end
     return tostring(err)

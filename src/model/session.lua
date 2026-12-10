@@ -518,7 +518,7 @@ function Session.ShowCard(applicantId, onCard)
     })
 end
 
--- Forgets the account on this computer and starts afresh: at once when nothing may be sent (no key yet, or the
+-- Forgets the account and the plugin's log on this computer and starts afresh: at once when nothing may be sent (no key yet, or the
 -- sharing screen not accepted), else only once the server has deleted it, or says it knows no account for the key
 -- (no_key: nothing is left there to delete). The reset also drops every queued request.
 function Session.DeleteEverything(onDone)
@@ -527,6 +527,7 @@ function Session.DeleteEverything(onDone)
     local function forget()
         if name then Account.Forget(name) end
         Session.Reset()
+        UiLog.Clear()   -- after the reset, whose listeners (an open board) write to the log
         if onDone then onDone() end
     end
     if ready ~= "ok" or type(key) ~= "string" or key == "" then forget(); return end

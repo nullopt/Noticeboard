@@ -111,6 +111,13 @@ function T.delete_everything_forgets_the_account_only_when_the_server_agrees()
     Session.DeleteEverything(function() done = true end); Mock.answer(last(), { status = 200, data = "{}" })
     assert(done and Mock.db.account_You == nil and Session.Ready() == "consent" and Session.Role() == "none")
 end
+-- "Delete everything" means the plugin's own log too: it goes, and the next line starts a fresh one.
+function T.delete_everything_clears_the_plugins_log()
+    start("host"); local UiLog = require("view/uilog"); UiLog.Write("before")
+    Session.DeleteEverything(); Mock.answer(last(), { status = 200, data = "{}" })
+    assert(Mock.db.ui_report == nil, "the log is gone: " .. tostring(Mock.db.ui_report))
+    UiLog.Write("after"); assert(not tostring(Mock.db.ui_report):find("before", 1, true), "the old lines do not come back")
+end
 -- Final review 6: the server knows no account for my key (no_key), so there is nothing left there to delete: the
 -- account is forgotten here too, without registering and without an error.
 function T.delete_everything_refused_for_an_unknown_key_forgets_the_account()
