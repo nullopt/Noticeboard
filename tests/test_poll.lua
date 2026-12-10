@@ -115,6 +115,21 @@ function T.a_hidden_window_does_not_poll()
     start(); local visible = false; Poll.VisibleWhen(function() return visible end); Poll.Start(); run(600); assert(count() == 0)
     visible = true; run(30); assert(count() == 1)
 end
+-- Final review 5: a sync answer that arrives after the window was hidden starts no follow-up (an auto-accept or
+-- values); the next answer once it is seen again does.
+function T.a_sync_answered_while_hidden_starts_no_follow_up()
+    start(); local visible = true; Poll.VisibleWhen(function() return visible end); Poll.Start(); run(30); assert(count() == 1)
+    visible = false; answerSync(hosting({ meets("a_1", "Mossgiant") })); assert(count() == 1 and #Session.Applicants() == 1)
+    run(600); assert(count() == 1)
+    visible = true; run(300); assert(count() == 2 and last().path:find("^/sync")); Mock.answer(last(), { status = 204 })
+    assert(count() == 3 and last().path == "/applications/a_1/accept")
+end
+-- Final review 7: a Retry-After longer than ten minutes waits ten minutes.
+function T.a_long_retry_after_waits_ten_minutes_at_most()
+    start(); Poll.Start(); run(30); local at = count()
+    Mock.answer(last(), { status = 429, data = '{"error":"slow_down"}', header = "Retry-After: 86400" }); Poll.SetTab(2)
+    run(30000 - 60); assert(count() == at); run(120); assert(count() == at + 1)
+end
 function T.a_refusal_that_cannot_get_better_stops_the_loop()
     start(); Poll.Start(); run(30); Mock.answer(last(), { status = 403, data = '{"error":"banned"}' }); local at = count()
     assert(alerts[#alerts].kind == "error" and alerts[#alerts].data.text == "This account or connection is blocked from Noticeboard.")

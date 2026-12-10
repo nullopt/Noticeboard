@@ -1,6 +1,7 @@
 -- The poll loop. While the main window is open and can be seen, it asks the server for my sync and for the board,
 -- at the pace the server sets (nextPollSeconds; 0 means no schedule). It looks every 25 logic ticks (half a second;
--- 50 ticks are one second) and never sends while a request is in flight. It requires no view.
+-- 50 ticks are one second) and never sends while a request is in flight. It knows no view: the window's visibility
+-- comes in through VisibleWhen, and it uses view/uilog only to log a failing callback.
 local Session = require("model/session")
 local Me = require("model/me")
 local Api = require("net/api")
@@ -16,6 +17,7 @@ local TICKS_PER_SECOND = 50
 local CHECK_TICKS = 25
 local REFRESH_TICKS = 250   -- the board is fetched at most once in 5 seconds when asked for
 local MAX_WAIT = 120        -- seconds: the longest wait after failures
+local MAX_RETRY_AFTER = 600 -- seconds: the longest the server's Retry-After is obeyed
 local FALLBACK_SECONDS = 5  -- the interval a failure doubles when the server gave 0
 -- Refusals that cannot get better by trying again: the loop stops until the window opens again.
 local FINAL = { banned = true, invalid = true, consent = true }
@@ -76,13 +78,15 @@ local function succeeded(which)
     Session.SetOnline(true)
 end
 
--- Holds the poll back: as long as the server said, else its interval doubled for each failure in a row, at most
--- two minutes.
+-- Holds the poll back: as long as the server said (at most ten minutes), else its interval doubled for each failure
+-- in a row, at most two minutes.
 local function failed(which, result, interval)
     local hold = holds[which]
     hold.failures = hold.failures + 1
     local wait = result.retryAfter
-    if type(wait) ~= "number" then
+    if type(wait) == "number" then
+        wait = math.min(MAX_RETRY_AFTER, wait)
+    else
         if interval <= 0 then interval = FALLBACK_SECONDS end
         wait = math.min(MAX_WAIT, interval * 2 ^ hold.failures)
     end
@@ -112,7 +116,8 @@ local function sendSync()
         if result.ok then
             syncForced = false
             succeeded("sync")
-            Session.FollowUp()
+            -- an answer that arrives once the window is hidden is taken, but sends nothing more
+            if not visibleWhen or visibleWhen() then Session.FollowUp() end
         elseif not final(result) then
             failed("sync", result, Session.NextSyncSeconds() or 0)
         end
