@@ -91,4 +91,13 @@ function T.fixtures_return_new_tables_each_call()
     local x, y = Fixtures.board(), Fixtures.board(); x.notices[1].host.name = "Z"; assert(y.notices[1].host.name == "Harrow")
     local l = Fixtures.loadout(); l.pack[1].id = 1; assert(Fixtures.loadout().pack[1].id == 58328)
 end
+function T.the_achievement_travels_only_with_the_achievements_purpose()
+    local d = draft(); d.purpose, d.achievement = "achievements", 3866
+    assert(Json.Encode(Wire.NoticeInput(d, 0)):find('"achievement":3866', 1, true))
+    d.purpose = "speed"; assert(not Json.Encode(Wire.NoticeInput(d, 0)):find("achievement", 1, true))
+end
+function T.a_board_notice_keeps_its_achievement()
+    local raw = Fixtures.board().notices[1]; raw.achievement = 3866
+    assert(Wire.Notice(raw).achievement == 3866 and Wire.Notice(Fixtures.board().notices[2]).achievement == nil)
+end
 return T

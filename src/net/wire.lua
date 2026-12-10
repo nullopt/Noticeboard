@@ -17,7 +17,8 @@ end
 -- The fields of a notice the board and a party share.
 local function noticeFields(src)
     return {
-        id = src.id, boss = src.boss, mode = src.mode, purpose = src.purpose, host = src.host and src.host.name,
+        id = src.id, boss = src.boss, mode = src.mode, purpose = src.purpose, achievement = src.achievement,
+        host = src.host and src.host.name,
         hostId = src.host and src.host.id, world = src.world, startAt = src.startAt, postedAt = src.postedAt,
         loot = src.loot, requirements = copy(src.requirements or {}), autoAccept = src.autoAccept, version = src.version,
     }
@@ -93,7 +94,8 @@ function Wire.NoticeInput(draft, startIn)
     for i, r in ipairs(draft.requirements or {}) do reqs[i] = requirementInput(r) end
     return { boss = draft.boss, mode = draft.mode, purpose = draft.purpose, seats = Json.Array(seats), hostSeat = 1,
              world = draft.world, startIn = startIn, loot = draft.loot, requirements = Json.Array(reqs),
-             autoAccept = draft.autoAccept }
+             autoAccept = draft.autoAccept,
+             achievement = draft.purpose == "achievements" and draft.achievement or nil }
 end
 
 -- What the server accepts: kills 0..1,000,000, time 1..86,400, points 0..100,000. Anything else is left out.
