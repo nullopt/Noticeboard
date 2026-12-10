@@ -32,6 +32,12 @@ end
 function T.demo_applicants_share_except_sedge()
     local loadout = require("fixtures").loadout()
     assert(loadout.worn.weapon.id == 53426 and #loadout.pack == L.PACK_SLOTS)
+    -- Sedge, the third applicant, shares no loadout (a sync applicant carries none; the card adds it for the others)
+    local Session, Fixtures = require("model/session"), require("fixtures")
+    Fixtures.start(); Fixtures.host()
+    local list = Session.Applicants()
+    assert(list[1].hasLoadout and list[2].hasLoadout and not list[3].hasLoadout and list[3].values.loadout == nil)
+    assert(Fixtures.me().loadout == nil and Fixtures.me().items == nil)
 end
 -- Capture reads the game's backpack (INV) and worn (WORN) inventories into a snapshot.
 function T.capture_reads_pack_and_worn()

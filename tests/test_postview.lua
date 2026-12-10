@@ -74,7 +74,7 @@ function T.start_in_fifteen_minutes() open(); PostView.Set("start", "15"); asser
 function T.edit_keeps_members()   -- Task 8: afterwards the world is 68 and two seats are filled
     Fixtures.start(); Fixtures.host(); Session.Accept(Session.Applicants()[1].id)
     Mock.friendsWorld = "World 68"; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
-    assert(dlg)
+    assert(require("model/notice").Filled(Session.MyNotice()) == 1 and Session.MyNotice().world == 84)
 end
 function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()   -- Task 8
     Fixtures.start(); Fixtures.host(); local world = Session.MyNotice().world
