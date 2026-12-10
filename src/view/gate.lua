@@ -11,12 +11,23 @@ local open   -- the dialog on screen, if any; forgotten when it closes itself, s
 
 local function forget() open = nil end
 
--- An action that forgets the dialog before it closes it (onClick returning true closes it).
+-- A button that forgets the dialog before it destroys it, so a later Close never destroys it twice.
 local function closing(fn)
     return function()
+        local dialog = open
         forget()
         if fn then fn() end
-        return true
+        if dialog then dialog:Destroy() end
+    end
+end
+
+-- The buttons sit under the text, right-aligned, as post.lua's do. They are not dialog actions: PrettyUI pins
+-- those over the bottom of the content, where they covered its last line.
+local function addButtons(window, buttons)
+    local row = window:AddContainer({ direction = "row" })
+    row:AddContainer({ grow = 1 })
+    for _, b in ipairs(buttons) do
+        row:AddFancyButton(b.label, b.onClick, b.variant and { variant = b.variant } or nil)
     end
 end
 
@@ -62,8 +73,11 @@ function GateView.Open(parent, onReady)
     if ready == "logged_out" then
         open = prettyui.Dialog.new(parent, {
             categoryID = "auto", title = "Noticeboard", width = 600, height = 620, modal = true,
-            actions = { { label = "Close", onClick = closing() } }, onDismiss = forget,
-            content = function(window) window:AddText("Log in to a world to use Noticeboard.") end,
+            onDismiss = forget,
+            content = function(window)
+                window:AddText("Log in to a world to use Noticeboard.")
+                addButtons(window, { { label = "Close", onClick = closing() } })
+            end,
         })
         return open
     end
@@ -71,7 +85,7 @@ function GateView.Open(parent, onReady)
     for _, c in ipairs(Sharing.Choices()) do
         if c.selected then values[#values + 1] = c.value end
     end
-    local actions
+    local buttons
     local function ticks(window)
         if ready == "ok" then
             window:AddText({ text = "You accepted this. Change what is shared in Settings.", colour = Theme.MUTED })
@@ -80,9 +94,9 @@ function GateView.Open(parent, onReady)
         window:AddCheckboxButton(Sharing.Choices(), { maxLines = 0, onChange = function(_, ticked) values = ticked end })
     end
     if ready == "ok" then
-        actions = { { label = "Close", onClick = closing() } }
+        buttons = { { label = "Close", onClick = closing() } }
     else
-        actions = {
+        buttons = {
             { label = "Not now", onClick = closing() },
             { label = onReady and "Accept and open the board" or "Accept", variant = "positive", onClick = closing(function()
                 Sharing.Apply(values)
@@ -94,8 +108,8 @@ function GateView.Open(parent, onReady)
     end
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto", title = GateView.TITLE, width = 600, height = 620, modal = true,
-        actions = actions, onDismiss = forget,
-        content = function(window) addBody(window, ticks) end,
+        onDismiss = forget,
+        content = function(window) addBody(window, ticks); addButtons(window, buttons) end,
     })
     return open
 end

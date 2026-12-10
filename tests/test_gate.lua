@@ -63,4 +63,33 @@ end
 function T.shutdown_closes_the_sharing_screen()
     fresh({ consent = false }); Window.Open(); assert(#dialogs() == 1); Window.Shutdown(); assert(#dialogs() == 0)
 end
+-- Bug: dialog actions are pinned over the bottom of the content and covered its last line. The buttons are a
+-- row at the end of the body instead, after the last line of text.
+local function lastTextAndButtons(d)
+    local order, last = {}, nil
+    local function walk(n)
+        if n.kind == "Text" and n.content == "You can change what is shared, or delete everything, in the plugin's settings." then last = #order + 1 end
+        order[#order + 1] = n
+        for _, c in ipairs(n.children) do walk(c) end
+    end
+    walk(d.window)
+    local firstButton
+    for i, n in ipairs(order) do if n.kind == "FancyButton" and not firstButton then firstButton = i end end
+    return last, firstButton
+end
+function T.the_buttons_are_in_the_content_after_the_last_line()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    assert(#d.actions == 0)
+    local last, button = lastTextAndButtons(d); assert(last and button and button > last)
+    assert(#Fake.find(d, "FancyButton") == 2)
+    fresh(); require("view/gate").Open({}); d = dialogs()[1]
+    assert(#d.actions == 0 and #Fake.find(d, "FancyButton") == 1)
+    fresh(); Mock.player = nil; Window.Open(); d = dialogs()[1]
+    assert(#d.actions == 0 and #Fake.find(d, "FancyButton") == 1)
+end
+function T.the_windows_own_close_forgets_the_screen_too()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    d.args[1].onDismiss(); local again = 0; d.Destroy = function() again = again + 1 end
+    require("view/gate").Close(); assert(again == 0)
+end
 return T
