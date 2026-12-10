@@ -304,13 +304,12 @@ function T.the_hosts_party_table_fits_its_column()
     assert(sum <= 436, sum)
     assert(cols[#cols].width >= 80, "Remove needs 80 to show its label")   -- it does not stretch
 end
--- The party and applicants tables each sit in a box of their own, like the messages: placed straight in the column,
--- a table took the column's width before the client had laid it out, and kept its minimum width on a wide window.
-function T.the_party_tables_fill_through_a_box_of_their_own()
-    local page = asHost(build()); local left = columns(page)
-    for _, key in ipairs({ "role", "player" }) do
-        local box = tableOf(page, key).parent
-        assert(box ~= left and box.kind == "Container" and box.parent == left and box.options.width == nil, key)
+-- Every table here fills its column and stretches its columns into the room. The PrettyUI the game loads stretches
+-- only when told to, even with fillWidth, so the party table kept its minimum width on a wide window.
+function T.every_table_stretches_to_fill()
+    local page = asHost(build())
+    for _, key in ipairs({ "role", "player", "time" }) do
+        local t = tableOf(page, key); assert(t.options.fillWidth == true and t.options.stretch == true, key)
     end
 end
 function T.a_poll_keeps_the_tab_while_its_shape_holds()

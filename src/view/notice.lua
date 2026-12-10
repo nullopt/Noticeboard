@@ -78,7 +78,7 @@ local function addRequirements(window, summary)
         rows[i] = { requirement = Check.Label(result.req), you = Check.HaveText(result), state = result.state }
     end
     window:AddTable({
-        fillWidth = true,
+        fillWidth = true, stretch = true,   -- said outright: the game's PrettyUI stretches only when told
         height = HEADER_HEIGHT + ROW_HEIGHT * #rows,
         rowHeight = ROW_HEIGHT,
         headerHeight = HEADER_HEIGHT,

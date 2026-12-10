@@ -105,4 +105,9 @@ function T.going_for_shows_on_an_achievements_notice()
     local d = NoticeView.Open({}, n); assert(Fake.has(d, "Going for") and Fake.has(d, "Vorago (HM) (perfect)"))
     assert(not Fake.has(open("n2"), "Going for"))
 end
+-- A fill-width table stretches its columns into the room: the PrettyUI the game loads does so only when told to.
+function T.its_tables_stretch_to_fill()
+    local tables = Fake.find(open("n5"), "Table"); assert(#tables > 0)
+    for _, t in ipairs(tables) do assert(t.options.fillWidth == true and t.options.stretch == true) end
+end
 return T

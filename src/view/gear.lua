@@ -49,7 +49,7 @@ local function addRequirements(window, notice, values)
     end
     -- PrettyUI reads a table's columns when it is built, so each is complete before it is added.
     for _, t in ipairs(tables) do
-        window:AddTable({ fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
+        window:AddTable({ fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
                           height = HEADER_HEIGHT + ROW_HEIGHT, columns = t.columns, rows = { t.row } })
     end
 end

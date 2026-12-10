@@ -340,4 +340,9 @@ function T.a_boss_change_falls_back_to_a_purpose_that_holds_the_members()
     editVorago("achievements", 7, 6, 3866); PostView.Set("boss", "croesus"); redraw()   -- Croesus: no tasks, 4 seats usually
     local d = PostView.Draft(); assert(d.purpose == "mass" and #d.seats == 7 and d.achievement == nil, d.purpose .. " " .. #d.seats)
 end
+-- A fill-width table stretches its columns into the room: the PrettyUI the game loads does so only when told to.
+function T.its_tables_stretch_to_fill()
+    local tables = Fake.find(open(), "Table"); assert(#tables > 0)
+    for _, t in ipairs(tables) do assert(t.options.fillWidth == true and t.options.stretch == true) end
+end
 return T

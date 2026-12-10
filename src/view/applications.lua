@@ -79,7 +79,7 @@ function ApplicationsView.Build(page, actions)
     end
     built = { actions = actions }
     built.table = page:AddTable({
-        fillWidth = true,
+        fillWidth = true, stretch = true,   -- said outright: the game's PrettyUI stretches only when told
         grow = 1,
         height = 200,
         rowHeight = 40,

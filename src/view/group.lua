@@ -137,16 +137,14 @@ local function messagesSignature(party)
     return tostring(party.notice.id) .. "#" .. tostring(last and last.seq) .. "#" .. #party.messages
 end
 
--- A box for a table that fills a column, as the messages list has. Placed straight in a grown column, a table took
--- the column's width before the client had laid the column out, and kept its minimum width on a wide window; a box
--- of its own hears its real width once the client has it.
-local function box(column) return column:AddContainer({}) end
-
 -- A table as high as its rows (at least one), under the header.
 local function fitHeight(rows) return HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows) end
 
+-- stretch is said outright: the PrettyUI the game loads stretches only when told to, even with fillWidth, and a
+-- table that did not kept its minimum width on a wide window.
 local function table_(host, columns, rows, options)
-    local opts = { fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns, rows = rows }
+    local opts = { fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns,
+                   rows = rows }
     for k, v in pairs(options or {}) do opts[k] = v end
     opts.height = opts.height or fitHeight(rows)
     return host:AddTable(opts)
@@ -255,7 +253,7 @@ local function addParty(column, party, isHost)
         local shown = shownParty()
         return "Party" .. Theme.SEP .. (shown and Notice.SeatsText(shown.notice) or "")
     end)
-    built.party = addPartyTable(box(column), party, isHost, true)
+    built.party = addPartyTable(column, party, isHost, true)
 end
 
 -- Under the left column: what closing the window does.
@@ -413,7 +411,7 @@ local function buildHost(root, notice, party)
     end)
     local rows = applicantRows(notice, Session.Applicants())
     built.sigs.applicants = rowsSignature(rows, APPLICANT_KEYS)
-    built.applicants = table_(box(left), {
+    built.applicants = table_(left, {
         { key = "player", label = "Player", width = 85 },
         { key = "wants", label = "Wants", width = 70 },
         { key = "check", label = "Check", width = 180 },

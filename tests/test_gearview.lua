@@ -164,4 +164,9 @@ function T.a_shared_name_is_warned_about()
     local d = GearView.Open({}, Session.MyNotice(), a); assert(Fake.has(d.window, "Another account is using this name. Check who you invite."))
     assert(d.window.children[1].content == "Another account is using this name. Check who you invite.")
 end
+-- A fill-width table stretches its columns into the room: the PrettyUI the game loads does so only when told to.
+function T.its_tables_stretch_to_fill()
+    local tables = Fake.find(open(1).window, "Table"); assert(#tables > 0)
+    for _, t in ipairs(tables) do assert(t.options.fillWidth == true and t.options.stretch == true) end
+end
 return T

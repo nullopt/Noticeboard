@@ -63,4 +63,9 @@ end
 function T.the_note_says_when_other_applications_go()
     local page = build(); assert(Fake.has(page, "When you are accepted into a group, your other applications are withdrawn for you."))
 end
+-- A fill-width table stretches its columns into the room: the PrettyUI the game loads does so only when told to.
+function T.its_tables_stretch_to_fill()
+    local page = build(); local tables = Fake.find(page, "Table"); assert(#tables > 0)
+    for _, t in ipairs(tables) do assert(t.options.fillWidth == true and t.options.stretch == true) end
+end
 return T

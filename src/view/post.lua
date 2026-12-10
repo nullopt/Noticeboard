@@ -327,7 +327,7 @@ local function addRequirements(form)
     form:AddTitle("Requirements")
     local parts = open.parts
     parts.requirements = form:AddTable({
-        fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
+        fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,   -- stretch said outright: the game's PrettyUI stretches only when told
         height = HEADER_HEIGHT + ROW_HEIGHT * REQUIREMENT_ROWS, emptyText = "No requirements", rows = requirementRows(),
         columns = {
             { key = "kind", label = "Type", width = 130 },
