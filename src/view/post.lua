@@ -7,6 +7,7 @@ local Worlds = require("model/worlds")
 local MyWorld = require("model/myworld")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
+local Achievements = require("data/achievements")
 local Theme = require("view/theme")
 local Combo = require("view/combo")
 local Card = require("view/card")
@@ -102,8 +103,20 @@ function PostView.Draft()
     return draft
 end
 
+-- The most seats the draft may have: the boss's instance limit for a Mass, its usual team size otherwise.
+local function sizeLimit(purpose)
+    return Bosses.SizeLimit(boss(), purpose or draft.purpose)
+end
+
+-- A purpose is offered when the boss has what it needs (Achievements needs combat tasks) and its size limit holds
+-- everyone already seated. Mass holds the most, so it is always offered.
+local function offers(purpose)
+    if purpose == "achievements" and #Achievements.ForBoss(draft.boss) == 0 then return false end
+    return sizeLimit(purpose) >= minimumSize()
+end
+
 local function setSize(size)
-    size = math.max(minimumSize(), math.min(size, boss().maxSize))
+    size = math.max(minimumSize(), math.min(size, sizeLimit()))
     while #draft.seats < size do draft.seats[#draft.seats + 1] = { role = Bosses.ANY_ROLE } end
     -- Shrink from the end, never removing a seat someone sits in.
     local i = #draft.seats
@@ -113,13 +126,35 @@ local function setSize(size)
     end
 end
 
+-- After a purpose or boss change: a mass names roles for its first seats only, and an Achievements notice goes for
+-- one of the boss's tasks (the first, unless the one picked is still on the list).
+local function fitPurpose()
+    setSize(#draft.seats)
+    if draft.purpose == "mass" then
+        for i = Bosses.MASS_KEY_SEATS + 1, #draft.seats do draft.seats[i].role = Bosses.ANY_ROLE end
+    end
+    if draft.purpose == "achievements" then
+        local tasks, kept = Achievements.ForBoss(draft.boss), false
+        for _, a in ipairs(tasks) do kept = kept or a.id == draft.achievement end
+        if not kept then draft.achievement = tasks[1] and tasks[1].id end
+    else
+        draft.achievement = nil
+    end
+end
+
+local function setPurpose(purpose)
+    draft.purpose = purpose
+    fitPurpose()
+end
+
 local function setBoss(id)
     draft.boss = id
     local b = boss()
     draft.mode = b.modes[1]
     for i, seat in ipairs(draft.seats) do seat.role = i == 1 and b.roles[1] or Bosses.ANY_ROLE end
     draft.requirements = {}
-    setSize(#draft.seats)
+    if not offers(draft.purpose) then draft.purpose = "experienced" end
+    fitPurpose()
 end
 
 local function applyStart()
@@ -141,7 +176,8 @@ local SETTERS = {
     boss = setBoss,
     size = setSize,
     mode = function(v) draft.mode = v end,
-    purpose = function(v) draft.purpose = v end,
+    purpose = setPurpose,
+    achievement = function(v) if draft.purpose == "achievements" then draft.achievement = v end end,
     loot = function(v) draft.loot = v end,
     world = function(v) draft.world = v or nil end,   -- false is "Pick a world"
     autoAccept = function(v) draft.autoAccept = v == true end,
@@ -154,9 +190,10 @@ local SETTERS = {
 }
 
 -- The part of the form a field's change makes stale, besides the preview (which every change redraws).
-local STALE = { boss = "boss", size = "roles" }
+local STALE = { boss = "boss", size = "roles", purpose = "purpose" }
 
--- Fields: boss, mode, purpose, size, world, start ("now", "15" or "30"), loot, autoAccept, role (with a seat index).
+-- Fields: boss, mode, purpose, achievement (a task ID), size, world, start ("now", "15" or "30"), loot, autoAccept,
+-- role (with a seat index).
 function PostView.Set(field, value, index)
     local setter = SETTERS[field]
     if not setter then return end
@@ -216,12 +253,16 @@ local function addStarts(form)
     end)
 end
 
+-- One box per seat; a mass has boxes for its key seats only, and a line counting the open seats after them.
 local function addRoles(form, b)
     local roles = {}
     for _, role in ipairs(b.roles) do roles[#roles + 1] = role end
     roles[#roles + 1] = Bosses.ANY_ROLE
+    local shown = #draft.seats
+    if draft.purpose == "mass" then shown = math.min(shown, Bosses.MASS_KEY_SEATS) end
     local row
-    for i, seat in ipairs(draft.seats) do
+    for i = 1, shown do
+        local seat = draft.seats[i]
         if (i - 1) % ROLES_PER_ROW == 0 then
             row = form:AddContainer({ direction = "row" })
             row:AddText({ text = i == 1 and "Roles" or "", width = LABEL_WIDTH, maxLines = 1 })
@@ -229,6 +270,25 @@ local function addRoles(form, b)
         Combo.Add(row, strings(roles, i == 1 and " (me)" or nil), seat.role, function(v) PostView.Set("role", v, i) end,
             { width = i == 1 and 150 or 130 })
     end
+    if #draft.seats > shown then
+        line(form, "", function(r)
+            r:AddText({ text = (#draft.seats - shown) .. " more open seats (any role)", colour = Theme.MUTED, maxLines = 1 })
+        end)
+    end
+end
+
+local function goalItems()
+    local out = {}
+    for i, a in ipairs(Achievements.ForBoss(draft.boss)) do out[i] = { label = a.name, value = a.id } end
+    return out
+end
+
+-- "Going for": the task an Achievements notice names. Nothing for any other purpose.
+local function addGoal(form)
+    if draft.purpose ~= "achievements" then return end
+    line(form, "Going for", function(row)
+        Combo.Add(row, goalItems(), draft.achievement, function(v) PostView.Set("achievement", v) end, { width = 300 })
+    end)
 end
 
 local function requirementRows()
@@ -287,7 +347,15 @@ local function worldItems()
 end
 
 local function modeItems() return strings(boss().modes, " mode") end
-local function sizeItems() return range(minimumSize(), boss().maxSize, 1) end
+local function sizeItems() return range(minimumSize(), sizeLimit(), 1) end
+
+local function purposeItems()
+    local out = {}
+    for _, p in ipairs(Choices.PURPOSES) do
+        if offers(p.id) then out[#out + 1] = { label = p.name, value = p.id } end
+    end
+    return out
+end
 
 local function addForm(form)
     local parts = open.parts
@@ -297,8 +365,9 @@ local function addForm(form)
         parts.mode = Combo.Add(row, modeItems(), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
     end)
     line(form, "Purpose", function(row)
-        Combo.Add(row, itemsOf(Choices.PURPOSES), draft.purpose, function(v) PostView.Set("purpose", v) end, { width = 200 })
+        parts.purpose = Combo.Add(row, purposeItems(), draft.purpose, function(v) PostView.Set("purpose", v) end, { width = 200 })
     end)
+    parts.goal = Holder.Add(form, addGoal)
     line(form, "Group size", function(row)
         parts.size = Combo.Add(row, sizeItems(), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
         row:AddText({ text = "World", width = 50, maxLines = 1 })
@@ -348,7 +417,7 @@ local function build()
     addActions(open.form)
 end
 
--- The parts of the form made stale since the last redraw: boss, roles, starts, requirements, pending.
+-- The parts of the form made stale since the last redraw: boss, purpose, roles, requirements, pending.
 local stale = {}
 
 -- Draws the stale parts again in place, and the preview, which every change touches.
@@ -357,8 +426,13 @@ local function refresh()
     stale = {}
     if parts.boss then
         Combo.SetItems(p.mode, modeItems(), draft.mode)
+        parts.purpose, parts.requirements = true, true
+    end
+    if parts.purpose then
+        Combo.SetItems(p.purpose, purposeItems(), draft.purpose)
         Combo.SetItems(p.size, sizeItems(), #draft.seats)
-        parts.roles, parts.requirements = true, true
+        Holder.Redraw(p.goal)
+        parts.roles = true
     end
     if parts.roles then Holder.Redraw(p.roles) end
     if parts.requirements then

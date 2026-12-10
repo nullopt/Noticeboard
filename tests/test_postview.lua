@@ -243,4 +243,62 @@ function T.pinning_again_while_the_first_is_in_flight_does_not_hang_the_form()
     local dlg2 = PostView.Open({}); Fake.click(dlg2, "Pin it to the board")   -- the session is not reset: the first is still in flight
     assert(not pinButton(dlg2).disabled and not dlg2.destroyed)
 end
+function T.mass_is_offered_and_goes_up_to_the_instance_limit()
+    local dlg = open(); PostView.Set("boss", "vorago"); redraw()
+    assert(comboWith(dlg, "Mass")); PostView.Set("purpose", "mass"); redraw()
+    PostView.Set("size", 50); assert(#PostView.Draft().seats == 50)
+    PostView.Set("size", 51); assert(#PostView.Draft().seats == 50)
+end
+function T.other_purposes_keep_the_usual_size()
+    open(); PostView.Set("boss", "vorago"); redraw(); PostView.Set("size", 50); assert(#PostView.Draft().seats == 7)
+end
+function T.a_mass_shows_six_key_seats_and_counts_the_rest()
+    local dlg = open(); PostView.Set("boss", "aod"); PostView.Set("purpose", "mass"); PostView.Set("size", 40); redraw()
+    local roleCombos = 0
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do
+        if not c.destroyed and c.options.entries[#c.options.entries].label:find("^Any role") then roleCombos = roleCombos + 1 end
+    end
+    assert(roleCombos == 6, roleCombos); assert(Fake.has(dlg, "34 more open seats (any role)"))
+end
+function T.leaving_mass_shrinks_to_the_usual_size()
+    open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "mass"); PostView.Set("size", 50)
+    PostView.Set("role", "Bomb tank", 2); PostView.Set("purpose", "speed"); redraw()
+    local d = PostView.Draft(); assert(#d.seats == 7 and d.seats[2].role == "Bomb tank" and d.seats[7].role == "Any role")
+end
+function T.entering_mass_opens_seats_past_the_sixth()
+    open(); PostView.Set("boss", "vorago"); PostView.Set("size", 7); PostView.Set("role", "DPS", 7)
+    PostView.Set("purpose", "mass"); assert(PostView.Draft().seats[7].role == "Any role")
+end
+function T.achievements_shows_going_for_with_the_bosses_tasks()
+    local dlg = open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "achievements"); redraw()
+    local goal = comboWith(dlg, "Vorago (HM) (perfect)"); assert(goal and #goal.options.entries == 38)
+    assert(PostView.Draft().achievement == 3836 and Fake.has(dlg, "Going for"))
+    PostView.Set("achievement", 3866); assert(PostView.Draft().achievement == 3866)
+    PostView.Set("purpose", "speed"); redraw()
+    assert(PostView.Draft().achievement == nil and not Fake.has(dlg, "Going for"))
+end
+function T.croesus_has_no_achievements_purpose()
+    local dlg = open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "achievements"); redraw()
+    PostView.Set("boss", "croesus"); redraw()
+    local d = PostView.Draft(); assert(d.purpose == "experienced" and d.achievement == nil and not Fake.has(dlg, "Going for"))
+    assert(not labels(comboWith(dlg, "Mass")):find("Achievements", 1, true))
+end
+function T.edit_hides_purposes_too_small_for_the_members()
+    Fixtures.start(); local sync = Fixtures.hostSync(); local n = sync.notice
+    n.boss, n.purpose, n.mode = "vorago", "mass", "Normal"
+    local seats = { n.seats[1] }
+    for i = 2, 20 do
+        seats[i] = { role = "Any role", member = i <= 12 and { id = "p_m" .. i, name = "M" .. i, status = "Not ready", away = false } or nil }
+    end
+    n.seats = seats; Session.TakeSync(sync)
+    local dlg = PostView.Open({}, Session.MyNotice())
+    assert(labels(comboWith(dlg, "Mass")) == "Mass", labels(comboWith(dlg, "Mass")))
+end
+function T.a_purpose_pick_keeps_every_other_combo_box()
+    local dlg = open(); local before = liveCombos(dlg); PostView.Set("purpose", "speed"); redraw(); assert(noneDestroyed({ before[1] }))
+end
+function T.pinning_an_achievements_notice_sends_its_goal()
+    local dlg = open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "achievements"); PostView.Set("achievement", 3866); redraw()
+    Fake.click(dlg, "Pin it to the board"); assert(body().achievement == 3866 and body().purpose == "achievements")
+end
 return T
