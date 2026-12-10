@@ -11,7 +11,7 @@ local function answered(edit)
 end
 local function open() Fixtures.start(); Mock.friendsWorld = "World 84"; return PostView.Open({}) end
 local T = {}
-function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 3 and d.seats[1].role == "Base tank") end
+function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 2 and d.seats[1].role == "Base tank") end
 function T.preview_matches_the_draft() local dlg = open(); assert(Fake.has(dlg, "0m") and Fake.has(dlg, "1 / 5") and Fake.has(dlg, "3 DPS, Any role")) end
 -- The world combo box: every world, starting on the one the friends list says you are on.
 local function worldCombo(dlg)
@@ -40,22 +40,18 @@ function T.achievement_points_stop_at_the_highest_score()
     assert(last.value == 2208 and last.label == "2,208" and #amounts.options.entries == 8, last.label .. " of " .. #amounts.options.entries)
 end
 function T.you_can_pick_another_world() open(); PostView.Set("world", 68); assert(PostView.Draft().world == 68) end
-function T.a_world_missing_from_the_list_goes_first()
-    Fixtures.start(); Mock.friendsWorld = "World 999"; local combo = worldCombo(PostView.Open({}))
-    assert(combo.options.entries[1].label == "999" and selected(combo).value == 999 and #combo.options.entries == 141)
-end
 function T.no_world_read_means_pick_one_before_pinning()
     Fixtures.start(); Mock.friendsWorld = nil; local dlg = PostView.Open({})
     assert(PostView.Draft().world == nil and selected(worldCombo(dlg)).label == "Pick a world")
     assert(not pcall(Fake.click, dlg, "Pin it to the board") and Session.Role() == "none")
     PostView.Set("world", 84); Mock.fire("Logic", {})
     Fake.click(dlg, "Pin it to the board"); assert(last().path == "/notices" and body().world == 84)
-    answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().world == 84)
+    assert(not dlg.destroyed); answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().world == 84)
 end
 function T.pin()
     local dlg = open(); assert(PostView.Draft().boss == "amascut"); Fake.click(dlg, "Pin it to the board")
     local b = body(); assert(last().path == "/notices" and b.boss == "amascut" and b.startIn == 0 and #b.seats == 5)
-    answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().boss == "amascut")
+    assert(not dlg.destroyed); answered(); assert(dlg.destroyed and Session.Role() == "host" and Session.MyNotice().boss == "amascut")
 end
 -- The buttons are drawn in the form, not as dialog actions: PrettyUI pins dialog actions to the bottom of
 -- the content and its relayout measures them by where they already sit, so every rebuild pushed them lower.
@@ -79,7 +75,7 @@ function T.group_size() open(); PostView.Set("size", 3); assert(#PostView.Draft(
 function T.requirements_stop_at_eight()
     open(); for _ = 1, 10 do PostView.AddRequirement({ type = "kills", min = 5 }) end; assert(#PostView.Draft().requirements == 8)
 end
-function T.remove_requirement() open(); PostView.RemoveRequirement(1); assert(#PostView.Draft().requirements == 2 and PostView.Draft().requirements[1].type == "kills") end
+function T.remove_requirement() open(); PostView.RemoveRequirement(1); assert(#PostView.Draft().requirements == 1 and PostView.Draft().requirements[1].type == "kills") end
 function T.start_in_fifteen_minutes() open(); PostView.Set("start", "15"); assert(PostView.Draft().startAt == Session.Now() + 15) end
 -- An edit sends the seats' roles only, and its start only when the host picked a new one: the server keeps who sits where.
 function T.edit_keeps_members()
@@ -171,8 +167,8 @@ end
 function T.requirements_update_in_place()
     local dlg = open(); local reqs = Fake.find(dlg, "Table")[1]
     PostView.AddRequirement({ type = "kills", min = 5 }); Mock.fire("Logic", {})
-    assert(not reqs.destroyed and #reqs.options.rows == 4)
-    for _ = 1, 4 do PostView.AddRequirement({ type = "kills", min = 5 }) end; Mock.fire("Logic", {})
+    assert(not reqs.destroyed and #reqs.options.rows == 3)
+    for _ = 1, 5 do PostView.AddRequirement({ type = "kills", min = 5 }) end; Mock.fire("Logic", {})
     local add; for _, b in ipairs(Fake.find(dlg, "SimpleButton")) do if b.content == "Add" then add = b end end
     assert(add.disabled and #reqs.options.rows == 8)
 end
@@ -180,7 +176,66 @@ function T.the_preview_follows_each_pick()
     local dlg = open(); PostView.Set("size", 3); Mock.fire("Logic", {}); assert(Fake.has(dlg, "1 / 3"))
 end
 function T.closing_cancels_a_pending_redraw()
-    local dlg = open(); Fake.choose(dlg, 1, "croesus"); Fake.click(dlg, "Pin it to the board")
+    local dlg = open(); Fake.choose(dlg, 1, "croesus"); Fake.click(dlg, "Cancel")
     local before = #dlg.window.children; Mock.fire("Logic", {}); assert(#dlg.window.children == before and dlg.destroyed)
+end
+local function comboWith(dlg, label)
+    for _, c in ipairs(Fake.find(dlg, "ComboBox")) do
+        for _, e in ipairs(c.options.entries) do if e.label == label then return c end end
+    end
+end
+local function labels(combo) local out = {}; for i, e in ipairs(combo.options.entries) do out[i] = e.label end; return table.concat(out, ",") end
+local function redraw() Mock.fire("Logic", { logicTick = 1 }) end   -- the form redraws on the next tick
+local function pinButton(dlg) for _, b in ipairs(Fake.find(dlg, "FancyButton")) do if b.content == "Pin it to the board" then return b end end end
+local function created() return Json.Encode({ id = "n_9", sync = Fixtures.sync() }) end
+function T.starts_offers_now_15_and_30()
+    local dlg = open(); assert(labels(comboWith(dlg, "In 15 minutes")) == "Now,In 15 minutes,In 30 minutes" and PostView.StartIn() == 0)
+    PostView.Set("start", "30"); assert(PostView.StartIn() == 30 and PostView.Draft().startAt == Session.Now() + 30)
+end
+function T.an_edit_keeps_the_start_unless_one_is_picked()
+    Fixtures.start(); Fixtures.host(); local dlg = PostView.Open({}, Session.MyNotice()); local was = PostView.Draft().startAt
+    assert(labels(comboWith(dlg, "In 15 minutes")) == "Keep the start time,Now,In 15 minutes,In 30 minutes" and PostView.StartIn() == nil)
+    PostView.Set("start", "15"); assert(PostView.StartIn() == 15)
+    PostView.Set("start", "keep"); assert(PostView.StartIn() == nil and PostView.Draft().startAt == was)
+end
+function T.only_the_servers_requirement_types_are_offered()
+    local dlg = open(); assert(labels(comboWith(dlg, "Level")) == "Level,Kill count,Best time,Achievement points" and comboWith(dlg, "Wearing") == nil)
+    assert(#PostView.Draft().requirements == 2 and PostView.Draft().requirements[1].type == "level" and PostView.Draft().requirements[2].type == "kills")
+end
+function T.unlisted_world_is_not_offered()
+    Fixtures.start(); Mock.friendsWorld = "World 999"; local dlg = PostView.Open({})   -- a world neither list has
+    assert(PostView.Draft().world == nil and worldCombo(dlg).options.entries[1].label == "Pick a world" and not pcall(Fake.click, dlg, "Pin it to the board"))
+    PostView.Set("world", 84); redraw(); local before = #Mock.requests; Fake.click(dlg, "Pin it to the board"); assert(#Mock.requests == before + 1)
+end
+function T.pinning_sends_the_form_and_closes_when_the_server_agrees()
+    local dlg = open(); PostView.Set("start", "15"); redraw(); Fake.click(dlg, "Pin it to the board")
+    local r = last(); local b = body()
+    assert(r.path == "/notices" and b.world == 84 and b.startIn == 15 and b.hostSeat == 1 and not dlg.destroyed)
+    assert(not pcall(Fake.click, dlg, "Pin it to the board"))   -- waiting for the answer
+    Mock.answer(r, { status = 201, data = created() }); assert(dlg.destroyed)
+end
+function T.a_refused_notice_keeps_the_form()
+    local dlg = open(); PostView.Set("purpose", "speed"); Fake.click(dlg, "Pin it to the board")
+    Mock.answer(last(), { status = 429, data = '{"error":"too_many_notices"}' })
+    assert(not dlg.destroyed and PostView.Draft().purpose == "speed"); local before = #Mock.requests
+    Fake.click(dlg, "Pin it to the board"); assert(#Mock.requests == before + 1)   -- the button works again
+end
+function T.an_answer_after_cancel_does_nothing()
+    local dlg = open(); Fake.click(dlg, "Pin it to the board"); local r = last(); Fake.click(dlg, "Cancel")
+    local dlg2 = open(); Mock.answer(r, { status = 201, data = created() })
+    assert(dlg.destroyed and not dlg2.destroyed and not pinButton(dlg2).disabled)
+end
+function T.a_redraw_while_waiting_keeps_the_button_off()
+    local dlg = open(); Fake.click(dlg, "Pin it to the board"); PostView.Set("mode", "Hard"); redraw(); assert(pinButton(dlg).disabled)
+end
+function T.fifteen_and_thirty_reach_the_server_through_the_form()
+    for _, n in ipairs({ 15, 30 }) do
+        local dlg = open(); PostView.Set("start", tostring(n)); Fake.click(dlg, "Pin it to the board"); assert(body().startIn == n)
+        Mock.answer(last(), { status = 201, data = created() })
+    end
+end
+function T.an_edit_sends_no_start_when_kept()
+    Fixtures.start(); Fixtures.host(); local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
+    assert(last().path == "/notices/n_mine/edit" and body().startIn == nil and not dlg.destroyed)
 end
 return T

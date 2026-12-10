@@ -206,4 +206,14 @@ function T.a_sync_raises_its_news()
     start("member"); local party = Fixtures.party("n1", "member", { seat = 4 }); party.seats[2].member = nil
     Session.TakeSync(Fixtures.sync({ notice = party, cursor = "b.5" })); assert(#alerts == 1 and alerts[1].kind == "left" and alerts[1].data.name == "Tindra")
 end
+-- An answer the session cannot take must still tell the form it is over, or the form would wait forever.
+function T.a_malformed_answer_still_ends_the_wait()
+    start(); local results = {}
+    local draft = { boss = "solak", mode = "Normal", purpose = "learner", world = 84, loot = "split", autoAccept = false, requirements = {},
+                    seats = { { role = "Base tank", member = "You" }, { role = "DPS" } } }
+    Session.Pin(draft, 0, function(ok) results[#results + 1] = ok end)
+    Mock.answer(last(), { status = 201, data = Json.Encode({ id = "n_9", sync = { notice = { boss = "solak", seats = { 5 } } } }) })
+    assert(#results == 1 and results[1] == false, "onDone ran once, with false")
+    local before = #Mock.requests; Session.Pin(draft, 0); assert(#Mock.requests == before + 1, "the action is free to send again")
+end
 return T

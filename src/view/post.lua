@@ -15,13 +15,11 @@ local UiLog = require("view/uilog")
 local PostView = {}
 
 local MAX_REQUIREMENTS = 8
-local DAY = 1440
 local ROW_HEIGHT, HEADER_HEIGHT = 26, 26
-local WEEKDAYS = { "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed" }
 
 local open      -- { dialog, window, form, editing }
 local draft
-local start     -- { mode = "now"|"15"|"30"|"set", day = 0..7, slot = 0..47 }
+local start     -- "keep" (an edit, start untouched), "now", "15" or "30"
 local pending   -- the requirement being built: { type, what, value }
 
 local MAX_POINTS = 2208   -- the highest combat score in the game, from the owner on 2026-12-09
@@ -31,7 +29,6 @@ local TYPES = {
     { label = "Kill count", value = "kills" },
     { label = "Best time", value = "time" },
     { label = "Achievement points", value = "points" },
-    { label = "Wearing", value = "gear" },
 }
 
 local function copy(value)
@@ -60,13 +57,11 @@ local function valueItems(kind)
         out[#out + 1] = { label = Format.Number(MAX_POINTS), value = MAX_POINTS }
         return out
     end
-    local tiers = range(60, 100, 5, function(v) return "Tier " .. v end)
-    table.insert(tiers, 8, { label = "Tier 92", value = 92 })   -- between 90 and 95
-    return tiers
+    return {}
 end
 
 local function whatItems(kind)
-    local list = kind == "level" and Choices.SKILLS or kind == "gear" and Choices.SLOTS or nil
+    local list = kind == "level" and Choices.SKILLS or nil
     if not list then return { { label = "-", value = false } } end
     local out = {}
     for i, name in ipairs(list) do out[i] = { label = name, value = name } end
@@ -97,8 +92,7 @@ function PostView.DefaultDraft()
         seats = { { role = "Base tank", member = me.name }, { role = "DPS" }, { role = "DPS" }, { role = "DPS" },
                   { role = Bosses.ANY_ROLE } },
         world = nil, startAt = nil, loot = "split",
-        requirements = { { type = "level", skill = "Necromancy", min = 99 }, { type = "kills", min = 25 },
-                         { type = "gear", slot = "Weapon", tier = 95 } },
+        requirements = { { type = "level", skill = "Necromancy", min = 99 }, { type = "kills", min = 25 } },
         autoAccept = false,
     }
 end
@@ -127,18 +121,17 @@ local function setBoss(id)
     setSize(#draft.seats)
 end
 
-local function dayStart(minutes)
-    return math.floor(minutes / DAY) * DAY
+local function applyStart()
+    if start == "keep" then draft.startAt = open and open.keptStart
+    elseif start == "now" then draft.startAt = nil
+    elseif start == "15" or start == "30" then draft.startAt = Session.Now() + tonumber(start) end
 end
 
-local function applyStart()
-    local now = Session.Now()
-    if start.mode == "now" then draft.startAt = nil
-    elseif start.mode == "15" or start.mode == "30" then draft.startAt = now + tonumber(start.mode)
-    else
-        local at = dayStart(now) + start.day * DAY + start.slot * 30
-        if at <= now then draft.startAt = nil else draft.startAt = at end
-    end
+-- What the form would send: 0, 15 or 30 minutes from now, or nil to keep an edited notice's start.
+local START_IN = { now = 0, ["15"] = 15, ["30"] = 30 }
+
+function PostView.StartIn()
+    return START_IN[start]
 end
 
 local redraw
@@ -153,20 +146,16 @@ local SETTERS = {
     autoAccept = function(v) draft.autoAccept = v == true end,
     role = function(v, index) if draft.seats[index] then draft.seats[index].role = v end end,
     start = function(v)
-        if type(v) == "number" then
-            local now = Session.Now()
-            start.mode, start.day, start.slot = "set", math.floor((v - dayStart(now)) / DAY), math.floor((v % DAY) / 30)
-        else
-            start.mode = v
-        end
+        if START_IN[v] == nil and not (v == "keep" and open and open.editing) then return end
+        start = v
         applyStart()
     end,
 }
 
 -- The part of the form a field's change makes stale, besides the preview (which every change redraws).
-local STALE = { boss = "boss", size = "roles", start = "starts" }
+local STALE = { boss = "boss", size = "roles" }
 
--- Fields: boss, mode, purpose, size, world, start ("now", "15", "30" or minutes), loot, autoAccept, role (with a seat index).
+-- Fields: boss, mode, purpose, size, world, start ("now", "15" or "30"), loot, autoAccept, role (with a seat index).
 function PostView.Set(field, value, index)
     local setter = SETTERS[field]
     if not setter then return end
@@ -228,21 +217,17 @@ local function strings(list, suffix)
     return out
 end
 
+local function startItems()
+    local items = {
+        { label = "Now", value = "now" }, { label = "In 15 minutes", value = "15" }, { label = "In 30 minutes", value = "30" },
+    }
+    if open.editing then table.insert(items, 1, { label = "Keep the start time", value = "keep" }) end
+    return items
+end
+
 local function addStarts(form)
     line(form, "Starts", function(row)
-        Combo.Add(row, {
-            { label = "Now", value = "now" }, { label = "In 15 minutes", value = "15" },
-            { label = "In 30 minutes", value = "30" }, { label = "Set a time", value = "set" },
-        }, start.mode, function(v) PostView.Set("start", v) end, { width = 150 })
-        if start.mode ~= "set" then return end
-        local now, days = Session.Now(), {}
-        for d = 0, 7 do
-            local label = d == 0 and "Today" or d == 1 and "Tomorrow" or WEEKDAYS[(math.floor(now / DAY) + d) % 7 + 1]
-            days[#days + 1] = { label = label, value = d }
-        end
-        Combo.Add(row, days, start.day, function(v) start.day = v; applyStart(); redraw() end, { width = 120 })
-        Combo.Add(row, range(0, 47, 1, function(slot) return Format.Clock(slot * 30) end), start.slot,
-            function(v) start.slot = v; applyStart(); redraw() end, { width = 90 })
+        open.parts.start = Combo.Add(row, startItems(), start, function(v) PostView.Set("start", v) end, { width = 170 })
     end)
 end
 
@@ -280,7 +265,6 @@ local function pendingRequirement()
     local kind, what, value = pending.type, pending.what, pending.value
     if kind == "level" then return { type = kind, skill = what, min = value } end
     if kind == "time" then return { type = kind, max = value } end
-    if kind == "gear" then return { type = kind, slot = what, tier = value } end
     return { type = kind, min = value }
 end
 
@@ -300,7 +284,7 @@ local function addRequirements(form)
     local row = form:AddContainer({ direction = "row" })
     Combo.Add(row, TYPES, pending.type, function(v) resetPending(v); redraw("pending") end, { width = 190 })
     parts.what = Combo.Add(row, whatItems(pending.type), pending.what, function(v) pending.what = v end,
-        { width = 140, disabled = pending.type ~= "level" and pending.type ~= "gear" })
+        { width = 140, disabled = pending.type ~= "level" })
     parts.value = Combo.Add(row, valueItems(pending.type), pending.value, function(v) pending.value = v end, { width = 130 })
     parts.add = row:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
         { width = 50, disabled = #draft.requirements >= MAX_REQUIREMENTS })
@@ -309,15 +293,10 @@ local function addRequirements(form)
     })
 end
 
--- Every world, starting on the one you are on (see Open). A world missing from the list, such as a Beta
--- world, goes first so it can still be the one selected; with no world yet, "Pick a world" goes first.
+-- Every world, starting on the one you are on (see Open); with no world yet, "Pick a world" goes first.
 local function worldItems()
     local items = {}
-    if not draft.world then
-        items[1] = { label = "Pick a world", value = false }
-    elseif not Worlds.Get(draft.world) then
-        items[1] = { label = Worlds.ShortLabel(draft.world), value = draft.world }
-    end
+    if not draft.world then items[1] = { label = "Pick a world", value = false } end
     for _, e in ipairs(Worlds.Entries()) do items[#items + 1] = { label = e.label, value = e.id } end
     return items
 end
@@ -341,7 +320,7 @@ local function addForm(form)
         Combo.Add(row, worldItems(), draft.world or false, function(v) PostView.Set("world", v) end, { width = 270 })
     end)
     parts.roles = section(form, function(host) addRoles(host, boss()) end)
-    parts.starts = section(form, addStarts)
+    addStarts(form)
     line(form, "Loot", function(row)
         Combo.Add(row, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end, { width = 150 })
     end)
@@ -351,10 +330,15 @@ end
 local function addPreview(column)
     column:AddTitle("How it will look")
     open.parts.preview = section(column, function(host) Card.Add(host, draft, Session.Me(), Session.Now()) end)
-    column:AddText({ text = "Your notice comes down by itself when the group is full or you log out.", colour = Theme.MUTED })
+    column:AddText({ text = "Your notice comes down by itself when the group is full, or 15 minutes after you close Noticeboard.", colour = Theme.MUTED })
 end
 
 local save
+
+-- Whether the button may be pressed: the world is one the server knows, and no save is waiting for its answer.
+local function canPin()
+    return Worlds.Get(draft.world) ~= nil and not open.saving
+end
 
 -- Cancel and Pin sit under the form, right-aligned. They are not dialog actions: PrettyUI pins those to the
 -- bottom of the content, and its relayout measures them by where they already sit, so each rebuild of the
@@ -363,9 +347,9 @@ local function addActions(host)
     local row = host:AddContainer({ direction = "row" })
     row:AddContainer({ grow = 1 })
     row:AddFancyButton("Cancel", function() UiLog.Safely(PostView.Close) end)
-    -- No world, no notice: nobody could find the group.
+    -- No listed world, no notice: nobody could find the group.
     open.parts.pin = row:AddFancyButton(open.editing and "Save changes" or "Pin it to the board",
-        function() UiLog.Safely(save) end, { variant = "positive", disabled = draft.world == nil })
+        function() UiLog.Safely(save) end, { variant = "positive", disabled = not canPin() })
 end
 
 -- Built once per Open. Picks then redraw only the parts they change (see refresh): every combo box builds
@@ -392,17 +376,16 @@ local function refresh()
         parts.roles, parts.requirements = true, true
     end
     if parts.roles then redrawSection(p.roles) end
-    if parts.starts then redrawSection(p.starts) end
     if parts.requirements then
         p.requirements:SetRows(requirementRows())
         p.add:SetDisabled(#draft.requirements >= MAX_REQUIREMENTS)
     end
     if parts.pending then
         Combo.SetItems(p.what, whatItems(pending.type), pending.what)
-        p.what:SetDisabled(pending.type ~= "level" and pending.type ~= "gear")
+        p.what:SetDisabled(pending.type ~= "level")
         Combo.SetItems(p.value, valueItems(pending.type), pending.value)
     end
-    p.pin:SetDisabled(draft.world == nil)
+    p.pin:SetDisabled(not canPin())
     redrawSection(p.preview)
 end
 
@@ -443,28 +426,42 @@ local function finish()
     return true
 end
 
--- The server takes a start of now, in 15 or in 30 minutes; any other start sends none, which an edit reads as
--- "keep the start".
-local START_IN = { now = 0, ["15"] = 15, ["30"] = 30 }
-
+-- Sends the form and waits for the server: the button stays off until it answers. A yes closes the form; a
+-- refusal leaves it as it was (the error popup says why). An answer for a form closed meanwhile does nothing.
 save = function()
-    local startIn = START_IN[start.mode]
-    if open.editing then Session.Edit(draft, startIn) else Session.Pin(draft, startIn) end
-    PostView.Close()
+    if open.saving then return end
+    local mine = open
+    mine.saving = true
+    open.parts.pin:SetDisabled(true)
+    local function onDone(ok)
+        if open ~= mine then return end
+        if ok then
+            PostView.Close()
+        else
+            mine.saving = false
+            mine.parts.pin:SetDisabled(not canPin())
+        end
+    end
+    local sent, err = pcall(function()
+        if mine.editing then Session.Edit(draft, PostView.StartIn(), onDone)
+        else Session.Pin(draft, PostView.StartIn(), onDone) end
+    end)
+    if not sent then
+        mine.saving = false
+        mine.parts.pin:SetDisabled(not canPin())
+        error(err, 0)
+    end
 end
 
 -- notice: my notice to edit, or nil to post a new one.
 function PostView.Open(parent, notice)
     PostView.Close()
     draft = notice and copy(notice) or PostView.DefaultDraft()
-    draft.world = MyWorld.Read() or draft.world   -- the world you are on; you can still pick another
-    start = { mode = draft.startAt and "set" or "now", day = 0, slot = 0 }
-    if draft.startAt then
-        start.day = math.floor((draft.startAt - dayStart(Session.Now())) / DAY)
-        start.slot = math.floor((draft.startAt % DAY) / 30)
-    end
+    local here = MyWorld.Read()   -- the world you are on, if the server lists it; you can still pick another
+    if here and Worlds.Get(here) then draft.world = here end
+    start = notice and "keep" or "now"
     resetPending("level")
-    open = { editing = notice ~= nil }
+    open = { editing = notice ~= nil, keptStart = draft.startAt }
     open.dialog = prettyui.Dialog.new(parent, {
         categoryID = "auto",
         title = notice and "Edit your notice" or "Post a notice",

@@ -303,16 +303,20 @@ local function send(key, request, on)
     local ok, err = pcall(request, function(result)
         if state ~= mine then return end
         mine.inFlight[key] = nil
+        local handled = true
         if result.ok then
             local body = type(result.body) == "table" and result.body or {}
-            if on.ok then on.ok(body) end
-            if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
+            -- A malformed answer must not leave on.done unheard: a form waiting on it would hang.
+            handled = UiLog.Safely(function()
+                if on.ok then on.ok(body) end
+                if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
+            end)
         else
             Session.RaiseError(result)
             if STALE[result.error] then mine.wantsSync = true end
             if on.fail then on.fail(result) end
         end
-        if on.done then on.done(result.ok == true) end
+        if on.done then on.done(result.ok == true and handled) end
     end)
     if not ok then
         mine.inFlight[key] = nil   -- a request that could not be built does not leave the action stuck
