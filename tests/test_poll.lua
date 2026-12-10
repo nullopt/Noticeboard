@@ -37,9 +37,13 @@ local function runAnswering(ticks, boardPace)
     end
 end
 
-local function answerHostSync(nextPollSeconds)
+-- The answer in which I host a notice: alone, or with a second member in seat 2.
+local function answerHostSync(nextPollSeconds, withMember)
     local sync = Fixtures.hostSync()
     sync.cursor, sync.nextPollSeconds = "b.4", nextPollSeconds
+    if withMember then
+        sync.notice.seats[2].member = { id = "p_2", name = "Quillon", status = "Not ready", away = false }
+    end
     Mock.answer(last(), { status = 200, data = Json.Encode(sync) })
 end
 
@@ -54,11 +58,22 @@ function T.a_fast_server_pace_is_held_to_five_seconds()
     assert(count() - at >= 8 and count() - at <= 12, count() - at)
 end
 
-function T.a_fast_server_pace_in_a_group_is_held_to_three_seconds()
+function T.a_host_on_their_own_is_held_to_five_seconds()
     start()
     Poll.Start()
     run(30)
     answerHostSync(0.1)
+    Poll.SetTab(2)
+    local at = count()
+    runAnswering(3000)
+    assert(count() - at >= 8 and count() - at <= 12, count() - at)
+end
+
+function T.a_fast_server_pace_in_a_group_is_held_to_three_seconds()
+    start()
+    Poll.Start()
+    run(30)
+    answerHostSync(0.1, true)
     Poll.SetTab(2)
     local at = count()
     runAnswering(3000)
@@ -76,10 +91,30 @@ function T.a_fast_board_pace_is_held_to_twenty_seconds()
     Mock.answer(last(), { status = 200, data = Json.Encode(board) })
     local at = count()
     runAnswering(3000, 0.1)
-    assert(count() - at <= 3, count() - at)
+    assert(count() - at >= 2 and count() - at <= 3, count() - at)
 end
 
-function T.nothing_is_sent_before_start()start(); run(3000); assert(count() == 0) end
+-- A server pace of 0.1 is held to 20 seconds, then tripled in a group: one board in 60 seconds, not one in 20.
+function T.a_fast_board_pace_in_a_group_is_held_to_sixty_seconds()
+    start()
+    Poll.Start()
+    run(30)
+    answerHostSync(0, true)
+    run(30)
+    local board = Fixtures.board()
+    board.nextPollSeconds = 0.1
+    Mock.answer(last(), { status = 200, data = Json.Encode(board) })
+    local boards = 0
+    for _ = 1, 3100 / 25 do
+        run(25)
+        local r = last()
+        if r.active and r.path == "/board" then boards = boards + 1 end
+        answerPending(0.1)
+    end
+    assert(boards == 1, boards)
+end
+
+function T.nothing_is_sent_before_start() start(); run(3000); assert(count() == 0) end
 function T.start_syncs_then_fetches_the_board()
     start(); Poll.Start(); run(30); assert(count() == 1 and last().path == "/sync?cursor=")
     answerSync({ cursor = "b.4" }); run(30); assert(count() == 2 and last().path == "/board"); answerBoard(); assert(#Session.Notices() == 8)

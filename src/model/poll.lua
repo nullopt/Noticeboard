@@ -1,9 +1,12 @@
 -- The poll loop. While the main window is open and can be seen, it asks the server for my sync and for the board,
--- at the pace the server sets (nextPollSeconds; 0 means no schedule). It looks every 25 logic ticks (half a second;
--- 50 ticks are one second) and never sends while a request is in flight. It knows no view: the window's visibility
--- comes in through VisibleWhen, and it uses view/uilog only to log a failing callback.
+-- at the pace the server sets (nextPollSeconds; 0 means no schedule), raised to at least 20 seconds for the board and
+-- 5 seconds for the sync (3 seconds while in a group of two or more). Opening the window fetches the board and sends
+-- a sync at once, and the Refresh button fetches the board, at most once in 5 seconds. It looks every 25 logic ticks
+-- (half a second; 50 ticks are one second) and never sends while a request is in flight. It knows no view: the
+-- window's visibility comes in through VisibleWhen, and it uses view/uilog only to log a failing callback.
 local Session = require("model/session")
 local Me = require("model/me")
+local Notice = require("model/notice")
 local MyWorld = require("model/myworld")
 local Api = require("net/api")
 local Http = require("net/http")
@@ -20,8 +23,8 @@ local REFRESH_TICKS = 250   -- the board is fetched at most once in 5 seconds wh
 local MAX_WAIT = 120        -- seconds: the longest wait after failures
 local MAX_RETRY_AFTER = 600 -- seconds: the longest the server's Retry-After is obeyed
 local FALLBACK_SECONDS = 5  -- the interval a failure doubles when the server gave 0
-local MIN_BOARD_SECONDS = 20         -- the board is never fetched more often than this
-local MIN_SYNC_SECONDS = 5           -- the sync is never sent more often than this
+local MIN_BOARD_SECONDS = 20         -- the server's board pace is raised to at least this
+local MIN_SYNC_SECONDS = 5           -- the server's sync pace is raised to at least this
 local MIN_SYNC_SECONDS_IN_GROUP = 3  -- ... or this, while in a group
 -- Refusals that cannot get better by trying again: the loop stops until the window opens again.
 local FINAL = { banned = true, invalid = true, consent = true }
@@ -39,17 +42,23 @@ local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until: 
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
+-- A group is a party with at least two members seated; a host on their own or an applicant is not in one.
+local function inGroup()
+    local party = Session.Party()
+    return party ~= nil and Notice.Filled(party.notice) >= 2
+end
+
 -- The sync interval in use: the server's pace, held to the minimum; 0 means no schedule.
 local function syncSeconds()
     local seconds = Session.NextSyncSeconds() or 0
     if seconds <= 0 then return 0 end
-    return math.max(seconds, Session.Role() ~= "none" and MIN_SYNC_SECONDS_IN_GROUP or MIN_SYNC_SECONDS)
+    return math.max(seconds, inGroup() and MIN_SYNC_SECONDS_IN_GROUP or MIN_SYNC_SECONDS)
 end
 
 local function boardSeconds()
     local seconds = Session.NextBoardSeconds() or 0
     if seconds > 0 then seconds = math.max(seconds, MIN_BOARD_SECONDS) end
-    if Session.Role() ~= "none" then seconds = seconds * 3 end   -- a player in a group is not looking for one
+    if inGroup() then seconds = seconds * 3 end   -- a player in a group is not looking for one
     return seconds
 end
 
@@ -90,8 +99,8 @@ local function succeeded(which)
     Session.SetOnline(true)
 end
 
--- Holds the poll back: its interval doubled for each failure in a row (at most two minutes), or the server's
--- Retry-After (at most ten minutes) when that is longer. The longer of the two is used.
+-- Holds the poll back for the longer of: its interval doubled for each failure in a row (at most two minutes), and
+-- the server's Retry-After (at most ten minutes).
 local function failed(which, result, interval)
     local hold = holds[which]
     hold.failures = hold.failures + 1
