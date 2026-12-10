@@ -74,8 +74,8 @@ local function build()
         width = size.width, height = size.height, minWidth = size.minWidth, minHeight = size.minHeight,
         resizable = true,
         scrollable = false,
-        -- The close button, and Window.Close: polling stops, requests are dropped, and the window's dialogs go with
-        -- it.
+        -- The close button, and Window.Close: polling stops, requests are dropped, the marquee pauses, and the
+        -- window's dialogs close.
         onClose = function()
             open = false
             Poll.Stop()

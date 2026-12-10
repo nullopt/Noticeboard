@@ -3,6 +3,7 @@ require("mock_api").install()
 local Session, Window = require("model/session"), require("view/window")
 local Fixtures = require("fixtures")
 local Marquee = require("view/marquee")
+local Http = require("net/http")
 local function lastDialog() for i = #Fake.roots, 1, -1 do local r = Fake.roots[i]; if r.kind == "Dialog" and not r.destroyed then return r end end end
 local T = {}
 local windowTick = 1000
@@ -137,11 +138,16 @@ function T.closing_leaves_no_tick_running()
     Fixtures.start()
     Window.Open()
     Window.Refresh()
+    runTicks(30)
+    assert(Http.Busy(), "a request is in flight")
     assert(Mock.subscribers.Logic["noticeboard-marquee"], "the board's long titles start the marquee")
     assert(Mock.subscribers.Logic["noticeboard-poll"])
     Window.Close()
     assert(Mock.subscribers.Logic["noticeboard-marquee"] == nil)
     assert(Mock.subscribers.Logic["noticeboard-poll"] == nil)
+    for key in pairs(Mock.subscribers.Logic or {}) do
+        assert(not key:find("^noticeboard"), key)
+    end
     Window.Shutdown()
 end
 function T.opening_again_starts_the_marquee()
