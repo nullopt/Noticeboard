@@ -9,10 +9,14 @@ local Choices = require("data/choices")
 local Presets = require("data/presets")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
+local Holder = require("view/holder")
+local Alerts = require("view/alerts")
 
 local GroupView = {}
 
-local built          -- { page, actions, root }
+-- { page, actions, root, shape, and what a poll updates in place: party, messages, applicants, partyHeading,
+-- applicantsHeading }
+local built
 local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
 -- Sizes from the mockup (screen 5): table rows 24 high under a 30-unit header, messages five rows deep, the
 -- say buttons four to a row and the host's three.
@@ -21,8 +25,8 @@ local MESSAGE_ROWS = 5
 local SAY_PER_ROW, HOST_PER_ROW = 4, 3
 local CELL_PADDING = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
 local FRAME = 0x716B61FF -- the thin line around the messages
--- The tab is rebuilt on most changes, so the message list's place is kept here: the last message it showed
--- and where it was scrolled to.
+-- The message list's place, kept across rebuilds: the last message it showed (its notice and number: every answer
+-- brings new tables) and where it was scrolled to.
 local chat = { last = nil, scrollY = 0 }
 
 local function bossName(notice)
@@ -77,11 +81,27 @@ local function buttonRows(host, buttons, perRow)
     end
 end
 
--- Buttons at the right of their row.
+-- Buttons at the right of their row; a positive one is drawn as PrettyUI's positive button.
 local function rightButtons(host, buttons)
     local row = host:AddContainer({ direction = "row" })
     row:AddContainer({ grow = 1, height = 1 })
-    for _, b in ipairs(buttons) do row:AddSimpleButton(b.text, b.action) end
+    for _, b in ipairs(buttons) do
+        if b.positive then row:AddFancyButton(b.text, b.action, { variant = "positive" }) else row:AddSimpleButton(b.text, b.action) end
+    end
+end
+
+-- A heading that carries a count ("Party - 3 / 5"), in a holder so a poll redraws it alone when its text changes.
+local function countHeading(host, textOf)
+    local h = { textOf = textOf }
+    h.section = Holder.Add(host, function(inner)
+        h.text = textOf()
+        title(inner, h.text)
+    end)
+    return h
+end
+
+local function redrawHeading(h)
+    if h and h.textOf() ~= h.text then Holder.Redraw(h.section) end
 end
 
 local function presetButtons(host, hostOnly, enabled, world, perRow)
@@ -96,10 +116,13 @@ local function presetButtons(host, hostOnly, enabled, world, perRow)
     buttonRows(host, buttons, perRow)
 end
 
+-- A table as high as its rows (at least one), under the header.
+local function fitHeight(rows) return HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows) end
+
 local function table_(host, columns, rows, options)
     local opts = { fillWidth = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns, rows = rows }
     for k, v in pairs(options or {}) do opts[k] = v end
-    opts.height = opts.height or opts.headerHeight + ROW_HEIGHT * math.max(1, #rows)
+    opts.height = opts.height or fitHeight(rows)
     return host:AddTable(opts)
 end
 
@@ -121,8 +144,13 @@ end
 
 local function statusColour(status)
     if status == "Ready" then return Theme.STATUS.ready end
-    if status == "Not ready" then return Theme.MUTED end
+    if status == "Not ready" or status == "Away" then return Theme.MUTED end
     return Theme.STATUS.soon   -- "5 minutes", "10 minutes"
+end
+
+-- The group on show: the open one, or a completed one the server still reports (up to 15 minutes).
+local function shownParty()
+    return Session.Party() or Session.Finished()
 end
 
 local function partyRows(party)
@@ -131,7 +159,8 @@ local function partyRows(party)
         if m.name then
             local player = m.name
             if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
-            rows[i] = { role = m.role, player = player, status = m.status, statusColour = statusColour(m.status) }
+            local status = m.away and "Away" or m.status
+            rows[i] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status) }
         else
             rows[i] = { role = m.role, player = "open on the board", status = "", muted = true }
         end
@@ -139,14 +168,37 @@ local function partyRows(party)
     return rows
 end
 
-local function addParty(column, party)
-    title(column, "Party" .. Theme.SEP .. Notice.SeatsText(party.notice))
+-- The host's Remove, on every seated member but me.
+local function renderRemove(cell, row, width, height)
+    if not row.id or row.me then return nil end
+    return prettyui.SimpleButton.new(cell, "Remove", function() act(Session.Remove, row.id) end,
+        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
+end
+
+-- Role, Player, Status, and for the host a last column with Remove.
+local function addPartyTable(host, party, withRemove)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
-    built.party = table_(column, {
+    local columns = {
         { key = "role", label = "Role", width = 90, render = colouredCell("role", plain) },
         { key = "player", label = "Player", width = 130, render = colouredCell("player", plain) },
         { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
-    }, partyRows(party))
+    }
+    if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
+    return table_(host, columns, partyRows(party))
+end
+
+local function addParty(column, party, isHost)
+    built.partyHeading = countHeading(column, function()
+        local shown = shownParty()
+        return "Party" .. Theme.SEP .. (shown and Notice.SeatsText(shown.notice) or "")
+    end)
+    built.party = addPartyTable(column, party, isHost)
+end
+
+-- Under the left column: what closing the window does.
+local function addClosingNote(column, isHost)
+    column:AddText({ text = "Keep this window open. Closing it stops Noticeboard: after 2 minutes you show as away, and after 15 "
+        .. (isHost and "your notice comes down." or "your seat is freed."), colour = Theme.MUTED })
 end
 
 local function messageRows(party)
@@ -160,7 +212,8 @@ end
 -- On the last message when it is new (one came in, or I pressed a chat button), else where I left it.
 -- PrettyUI's Table has no scroll method; its scroll view has (Table:Rebuild uses it), and clamps.
 local function placeMessages(list, party)
-    local last = party.messages[#party.messages]
+    local m = party.messages[#party.messages]
+    local last = m and (tostring(party.notice.id) .. "#" .. tostring(m.seq)) or nil
     local view = list.scrollView
     if view then view:SetScrollPosition(last ~= chat.last and #party.messages * ROW_HEIGHT or chat.scrollY) end
     chat.last = last
@@ -218,7 +271,23 @@ local function addSteps(column)
     })
 end
 
+-- Above "You are not in a group.": why my group ended, or the group I completed, with its members.
+local function addAfterwards(root)
+    local ended = Session.Ended()
+    if ended then
+        local endedTitle, sentence = Alerts.Text("ended", ended)
+        title(root, endedTitle)
+        root:AddText(sentence)
+    end
+    local finished = Session.Finished()
+    if finished then
+        title(root, "Your " .. bossName(finished.notice) .. " group is complete.")
+        built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, false)
+    end
+end
+
 local function buildNone(root)
+    addAfterwards(root)
     root:AddText("You are not in a group.")
     root:AddText({ text = "Post a notice, or apply to one on the board.", colour = Theme.MUTED })
     root:AddSimpleButton("Post a notice", function() built.actions.post() end)
@@ -232,8 +301,9 @@ end
 
 local function buildMember(root, party)
     local left, right = columns(root)
-    addParty(left, party)
+    addParty(left, party, false)
     addSteps(left)
+    addClosingNote(left, false)
     addTalk(right, party, false, { { text = "Leave group", action = function() act(Session.Leave) end } })
 end
 
@@ -247,7 +317,10 @@ end
 local function applicantRows(notice, applicants)
     local rows = {}
     for i, a in ipairs(applicants) do
-        rows[i] = { id = a.id, player = a.values.name, wants = a.role, check = (Check.HostLine(Check.All(notice, a.values))) }
+        local player, check = a.values.name or "", (Check.HostLine(Check.All(notice, a.values)))
+        if a.away then player = player .. " (away)" end
+        if a.nameShared then check = "Shared name. " .. check end
+        rows[i] = { id = a.id, player = player, wants = a.role, check = check }
     end
     return rows
 end
@@ -269,21 +342,26 @@ end
 -- where a member has Leave group.
 local function buildHost(root, notice, party)
     local left, right = columns(root)
-    addParty(left, party)
-    local applicants = Session.Applicants()
-    title(left, "Applicants" .. Theme.SEP .. #applicants .. " waiting")
-    table_(left, {
+    addParty(left, party, true)
+    built.applicantsHeading = countHeading(left, function()
+        return "Applicants" .. Theme.SEP .. #Session.Applicants() .. " waiting"
+    end)
+    built.applicants = table_(left, {
         { key = "player", label = "Player", width = 85 },
         { key = "wants", label = "Wants", width = 70 },
         { key = "check", label = "Check", width = 180 },
         { label = "", width = 64, stretch = false, render = renderShow },
-    }, applicantRows(notice, applicants), { emptyText = "No one has applied yet." })
-    addTalk(right, party, true, {
-        { text = "Edit notice", action = function()
-            if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
-        end },
-        { text = "Take it down", action = function() act(Session.TakeDown) end },
-    })
+    }, applicantRows(notice, Session.Applicants()), { emptyText = "No one has applied yet." })
+    addClosingNote(left, true)
+    local buttons = {}
+    if party.notice.allReady then
+        buttons[#buttons + 1] = { text = "Complete group", positive = true, action = function() act(Session.Complete) end }
+    end
+    buttons[#buttons + 1] = { text = "Edit notice", action = function()
+        if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
+    end }
+    buttons[#buttons + 1] = { text = "Take it down", action = function() act(Session.TakeDown) end }
+    addTalk(right, party, true, buttons)
 end
 
 -- The window title while I am in a group: "Amascut - Experienced - World 84", plus the loot rule as a member.
@@ -297,35 +375,68 @@ end
 function GroupView.Build(page, actions)
     if built and built.root then built.root:Destroy() end
     built = { page = page, actions = actions }
+    chat = { last = nil, scrollY = 0 }   -- a new tab opens on the last message
     GroupView.Refresh()
 end
 
--- A chat change (my own message) changes only the messages and the statuses, and my own message is never a
--- step (steps come from the host, who has no steps list), so the two tables take their new rows in place:
--- rebuilding the tab's buttons and tables stalls the game for a moment. False when there are no tables.
-local function refreshChat()
-    local party = Session.Party()
-    if not (party and built.party and built.messages) then return false end
-    keepScroll()
-    built.party:SetRows(partyRows(party))
-    built.messages:SetRows(messageRows(party), true)
-    placeMessages(built.messages, party)
-    return true
+-- What the tab is built around. A poll that leaves it the same costs no rebuild: my role, the notice and its
+-- version (an edit), its state and whether everyone is ready, the host's steps, and an ended or completed group.
+local function shape()
+    local parts = { Session.Role() }
+    local party = shownParty()
+    if party then
+        local n = party.notice
+        parts[#parts + 1] = table.concat({ tostring(n.id), tostring(n.version), tostring(n.state), tostring(n.allReady == true) }, ",")
+    else
+        parts[#parts + 1] = ""
+    end
+    local steps = {}
+    for i, step in ipairs(Session.Steps()) do steps[i] = step.id end
+    parts[#parts + 1] = table.concat(steps, ",")
+    local ended = Session.Ended()
+    parts[#parts + 1] = ended and table.concat({ tostring(ended.noticeId), tostring(ended.reason), tostring(ended.at) }, ",") or ""
+    parts[#parts + 1] = Session.Finished() and "finished" or ""
+    return table.concat(parts, "|")
 end
 
--- what is Session's change: "chat" updates the tables in place, anything else rebuilds the tab.
-function GroupView.Refresh(what)
+-- The same shape: the tables take their new rows and the counted headings redraw alone, so a status, an away
+-- flag, a message, an applicant or a member joining creates only the rows' cells.
+local function update()
+    local party = shownParty()
+    if party and built.party then built.party:SetRows(partyRows(party)) end
+    redrawHeading(built.partyHeading)
+    local notice = Session.MyNotice()
+    if notice and built.applicants then
+        local rows = applicantRows(notice, Session.Applicants())
+        built.applicants:SetSize(nil, fitHeight(rows))   -- PrettyUI tells the layout; the same height changes nothing
+        built.applicants:SetRows(rows)
+    end
+    redrawHeading(built.applicantsHeading)
+    if Session.Party() and built.messages then
+        keepScroll()
+        built.messages:SetRows(messageRows(party), true)
+        placeMessages(built.messages, party)
+    end
+end
+
+-- Takes Session's latest state. A changed shape rebuilds the tab; otherwise it updates in place.
+function GroupView.Refresh()
     if not built then return end
-    if what == "chat" and refreshChat() then return end
-    keepScroll()
-    built.messages, built.party = nil, nil
-    if built.root then built.root:Destroy() end
-    built.root = built.page:AddContainer({})
     local role = Session.Role()
     if role ~= "member" then ticked = {} end
     -- The gear window shows one applicant; it goes once they are no longer waiting.
     local showing = GearView.Showing()
     if showing and (role ~= "host" or not findApplicant(showing)) then GearView.Close() end
+    local now = shape()
+    if built.root and now == built.shape then
+        update()
+        return
+    end
+    built.shape = now
+    keepScroll()
+    built.messages, built.party, built.applicants, built.partyHeading, built.applicantsHeading = nil, nil, nil, nil, nil
+    if built.root then built.root:Destroy() end
+    built.root = built.page:AddContainer({})
     local party = Session.Party()
     if role == "member" and party then
         buildMember(built.root, party)

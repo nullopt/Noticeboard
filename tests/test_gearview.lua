@@ -140,4 +140,28 @@ function T.opening_another_closes_the_first()
     local first = open(1); local second = GearView.Open({}, Session.MyNotice(), Session.Applicants()[2])
     assert(first.destroyed and not second.destroyed and GearView.Showing() == "a_2")
 end
+function T.sources_are_worded_without_verified()
+    assert(GearView.SourcesLine({ levels = { Ranged = 99 }, levelSources = { Ranged = "hiscores" } }) == "Levels are from the hiscores.")
+    assert(GearView.SourcesLine({ levels = { Ranged = 99 }, levelSources = { Ranged = "plugin" } }) == "Levels were checked by their plugin.")
+    assert(GearView.SourcesLine({ levels = { Ranged = 99, Magic = 90 }, levelSources = { Ranged = "plugin", Magic = "hiscores" } })
+        == "Magic from the hiscores. Ranged checked by their plugin.")
+    assert(GearView.SourcesLine({}) == "")
+end
+-- Ruling N10: kill counts, times and points always come from the applicant's plugin, and the window says so.
+function T.kills_time_and_points_are_worded_as_checked_by_their_plugin()
+    local line = "Kill count, best time and points were checked by their plugin."
+    assert(GearView.SourcesLine({ kills = { amascut = 412 } }) == line and GearView.SourcesLine({ points = 10 }) == line)
+    assert(GearView.SourcesLine({ levels = { Ranged = 99 }, levelSources = { Ranged = "hiscores" }, times = { amascut = 292 } })
+        == "Levels are from the hiscores. " .. line)
+    assert(not GearView.SourcesLine({ levels = { Ranged = 99 }, kills = { amascut = 1 } }):lower():find("verified", 1, true))
+end
+function T.the_window_shows_the_sources_line()
+    local d = open(1); assert(Fake.has(d.window, "Levels were checked by their plugin. Kill count, best time and points were checked by their plugin."))
+    assert(not Fake.has(d.window, "Checked by their plugin."))
+end
+function T.a_shared_name_is_warned_about()
+    Fixtures.start(); Fixtures.host(); local a = Session.Applicants()[3]; a.nameShared = true   -- Sedge shares no gear, so no card is fetched
+    local d = GearView.Open({}, Session.MyNotice(), a); assert(Fake.has(d.window, "Another account is using this name. Check who you invite."))
+    assert(d.window.children[1].content == "Another account is using this name. Check who you invite.")
+end
 return T

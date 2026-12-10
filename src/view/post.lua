@@ -11,6 +11,7 @@ local Theme = require("view/theme")
 local Combo = require("view/combo")
 local Card = require("view/card")
 local UiLog = require("view/uilog")
+local Holder = require("view/holder")
 
 local PostView = {}
 
@@ -181,22 +182,6 @@ local LABEL_WIDTH = 100
 local ROLES_PER_ROW = 3
 local REQUIREMENT_ROWS = 3   -- rows shown before the table scrolls
 
--- A part of the form drawn again on its own: a holder that keeps its place in the form, around the content
--- fill(inner) adds, which each redraw replaces.
-local function section(host, fill)
-    local s = { holder = host:AddContainer({}), fill = fill }
-    s.inner = s.holder:AddContainer({})
-    fill(s.inner)
-    return s
-end
-
-local function redrawSection(s)
-    s.inner:Destroy()
-    s.inner = s.holder:AddContainer({})
-    s.fill(s.inner)
-    s.holder:RefreshLayout()
-end
-
 -- A row of the form: the label, then the controls added by fill(row).
 local function line(form, label, fill)
     local row = form:AddContainer({ direction = "row" })
@@ -319,7 +304,7 @@ local function addForm(form)
         row:AddText({ text = "World", width = 50, maxLines = 1 })
         Combo.Add(row, worldItems(), draft.world or false, function(v) PostView.Set("world", v) end, { width = 270 })
     end)
-    parts.roles = section(form, function(host) addRoles(host, boss()) end)
+    parts.roles = Holder.Add(form, function(host) addRoles(host, boss()) end)
     addStarts(form)
     line(form, "Loot", function(row)
         Combo.Add(row, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end, { width = 150 })
@@ -329,7 +314,7 @@ end
 
 local function addPreview(column)
     column:AddTitle("How it will look")
-    open.parts.preview = section(column, function(host) Card.Add(host, draft, Session.Me(), Session.Now()) end)
+    open.parts.preview = Holder.Add(column, function(host) Card.Add(host, draft, Session.Me(), Session.Now()) end)
     column:AddText({ text = "Your notice comes down by itself when the group is full, or 15 minutes after you close Noticeboard.", colour = Theme.MUTED })
 end
 
@@ -375,7 +360,7 @@ local function refresh()
         Combo.SetItems(p.size, sizeItems(), #draft.seats)
         parts.roles, parts.requirements = true, true
     end
-    if parts.roles then redrawSection(p.roles) end
+    if parts.roles then Holder.Redraw(p.roles) end
     if parts.requirements then
         p.requirements:SetRows(requirementRows())
         p.add:SetDisabled(#draft.requirements >= MAX_REQUIREMENTS)
@@ -386,7 +371,7 @@ local function refresh()
         Combo.SetItems(p.value, valueItems(pending.type), pending.value)
     end
     p.pin:SetDisabled(not canPin())
-    redrawSection(p.preview)
+    Holder.Redraw(p.preview)
 end
 
 -- Redraws happen on the next game tick, never inside a pick: PrettyUI's combo box still uses itself after its

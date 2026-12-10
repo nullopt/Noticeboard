@@ -1,6 +1,7 @@
 -- Screen 6: my applications. One row per application, with the button that fits its status.
 local Session = require("model/session")
 local Format = require("model/format")
+local Notice = require("model/notice")
 local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Theme = require("view/theme")
@@ -10,7 +11,9 @@ local ApplicationsView = {}
 
 local built   -- { table, actions }
 
-local STATUS = { accepted = "Accepted", waiting = "Waiting for the host", declined = "Not this time" }
+local STATUS = { accepted = "Accepted", waiting = "Waiting for the host", declined = "Not this time", closed = "Closed" }
+-- A closed application with one of these reasons says why instead.
+local CLOSED_BECAUSE = { boss_changed = "The group changed boss" }
 local ACTION = { accepted = "open", waiting = "withdraw" }
 local BUTTON = { open = "Open party", withdraw = "Withdraw" }
 
@@ -26,11 +29,19 @@ local function actionFor(app)
     return ACTION[app.status]
 end
 
+-- The server leaves an application to a full group waiting, as a seat may open again; the row says why nothing
+-- happens. Its notice is the application's own copy, which the server sends again whenever the seats change.
+local function statusOf(app)
+    if app.status == "closed" then return CLOSED_BECAUSE[app.reason] or STATUS.closed end
+    if app.status == "waiting" and app.notice and #Notice.OpenRoles(app.notice) == 0 then return "Waiting, group is full" end
+    return STATUS[app.status] or app.status
+end
+
 function ApplicationsView.Rows()
     local rows, now = {}, Session.Now()
     for i, app in ipairs(Session.Applications()) do
         local notice = Session.FindNotice(app.noticeId)
-        local row = { id = app.id, role = app.role, status = STATUS[app.status] or app.status }
+        local row = { id = app.id, role = app.role, status = statusOf(app) }
         if notice then
             local boss = Bosses.Get(notice.boss)
             row.boss = boss and boss.name or tostring(notice.boss)
@@ -86,7 +97,7 @@ function ApplicationsView.Build(page, actions)
     })
     -- In a container: added text cannot be destroyed without leaving a gap in the layout.
     built.note = page:AddContainer({})
-    built.note:AddText({ text = "Once you open a party, your other applications are withdrawn for you.", colour = Theme.MUTED })
+    built.note:AddText({ text = "When you are accepted into a group, your other applications are withdrawn for you.", colour = Theme.MUTED })
 end
 
 function ApplicationsView.Refresh()

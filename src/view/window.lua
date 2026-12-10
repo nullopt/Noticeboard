@@ -36,7 +36,7 @@ function Window.Refresh(what)
     UiLog.Safely(refreshTitle)
     UiLog.Safely(BoardView.Refresh)
     UiLog.Safely(ApplicationsView.Refresh)
-    UiLog.Safely(GroupView.Refresh, what)
+    UiLog.Safely(GroupView.Refresh)
 end
 
 function Window.Init()

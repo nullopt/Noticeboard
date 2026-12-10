@@ -41,4 +41,26 @@ function T.no_open_button_while_in_another_group()
     local row; for _, r in ipairs(View.Rows()) do if r.id == "a_9" then row = r end end
     assert(row.status == "Accepted" and row.action == nil)
 end
+function T.a_closed_application_says_why()
+    Fixtures.start(); local app = Fixtures.application("a_7", "n2", "DPS", "closed"); app.reason = "boss_changed"
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = require("net/json").Array({ app }) }))
+    local row = View.Rows()[1]; assert(row.status == "The group changed boss" and row.action == nil)
+end
+function T.a_closed_application_otherwise_says_closed()
+    Fixtures.start(); local app = Fixtures.application("a_7", "n2", "DPS", "closed")
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = require("net/json").Array({ app }) }))
+    local row = View.Rows()[1]; assert(row.status == "Closed" and row.action == nil)
+end
+function T.a_waiting_application_says_when_the_group_is_full()
+    Fixtures.start(); assert(View.Rows()[1].status == "Waiting for the host")
+    local app = Fixtures.application("a1", "n3", "DPS", "waiting"); for _, seat in ipairs(app.notice.seats) do seat.taken = true end
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = require("net/json").Array({ app }) }))
+    local row = View.Rows()[1]; assert(row.status == "Waiting, group is full" and row.action == "withdraw")
+end
+function T.withdraw_asks_the_server()
+    build(); View.Act(View.Rows()[1]); assert(Mock.requests[#Mock.requests].path == "/applications/a1/withdraw")
+end
+function T.the_note_says_when_other_applications_go()
+    local page = build(); assert(Fake.has(page, "When you are accepted into a group, your other applications are withdrawn for you."))
+end
 return T

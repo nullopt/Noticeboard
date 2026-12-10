@@ -66,8 +66,7 @@ function T.a_chat_button_updates_the_tab_in_place()
     assert(#log.options.rows == 5 and party.options.rows[4].status == "Not ready")
     Fake.click(page, "Ready"); assert(last().path == "/notices/n1/messages" and last().body == '{"preset":"ready"}')
     said("ready", "Ready")
-    -- Task 14: tableOf(page, "time") == log and tableOf(page, "role") == party (every changed sync rebuilds the tab until then)
-    log, party = tableOf(page, "time"), tableOf(page, "role")
+    assert(tableOf(page, "time") == log and tableOf(page, "role") == party)
     assert(#log.options.rows == 6 and party.options.rows[4].status == "Ready" and log.scrollView.scrollY == 6 * 24)
 end
 -- A rebuild with no new message (an applicant, a status) keeps where I had scrolled to.
@@ -122,7 +121,7 @@ end
 -- Accept, Decline and the gear live in the applicant's own window, not on the tab.
 function T.host_tab_has_no_applicant_card()
     local page = host(build()); assert(#Fake.find(page, "ItemGrid") == 0 and not pcall(Fake.click, page, "Accept"))
-    assert(not Fake.has(page, "Checked by their plugin."))
+    assert(not Fake.has(page, "Levels were checked by their plugin.") and not Fake.has(page, "Levels are from the hiscores."))
 end
 -- Quillon shared their gear, so the window waits for their card from the server; Sedge did not, so theirs opens at once.
 function T.show_opens_that_applicants_gear()
@@ -186,5 +185,96 @@ function T.host_screen_is_two_columns()
     assert(left and Fake.has(left, "Party - 1 / 5") and Fake.has(left, "Applicants - 3 waiting") and not Fake.has(left, "What to do now"))
     assert(Fake.has(right, "Messages") and Fake.has(right, "Say something") and Fake.has(right, "Host only"))
     assert(pcall(Fake.click, right, "Edit notice") and not pcall(Fake.click, right, "Leave group"))
+end
+local cursor = 10
+-- Each takes one more sync, which change(party, applicants) may alter first, and returns the page. build() also
+-- returns what the actions saw, so change is used only when it is a function.
+local function sync(page, party, applicants, parts)
+    cursor = cursor + 1; parts = parts or {}
+    parts.notice, parts.applicants, parts.cursor = party, Json.Array(applicants or {}), "b." .. cursor
+    parts.nextPollSeconds = parts.nextPollSeconds or 3
+    Session.TakeSync(Fixtures.sync(parts)); return page
+end
+local function asMember(page, change)
+    local party = Fixtures.party("n1", "member", { seat = 4 }); if type(change) == "function" then change(party) end; return sync(page, party)
+end
+local function asHost(page, change)
+    local party = Fixtures.party("n1", "host", { seat = 4, id = "n_mine" }); party.host = { id = "p_me", name = "You" }
+    local applicants = { Fixtures.applicant("a_1", "Mossgiant", "DPS"), Fixtures.applicant("a_2", "Quillon", "DPS") }
+    if type(change) == "function" then change(party, applicants) end; return sync(page, party, applicants)
+end
+local function row(page, key, i) return tableOf(page, key).options.rows[i] end
+-- The button a table's last column draws for a row, or nil.
+local function lastCell(page, key, i)
+    local t = tableOf(page, key); return t.options.columns[#t.options.columns].render({}, t.options.rows[i], 64, 24)
+end
+function T.an_away_member_says_away()
+    local page = asMember(build(), function(party) party.seats[2].member.away = true end); assert(row(page, "role", 2).status == "Away")
+    assert(row(page, "role", 2).statusColour == Theme.MUTED)
+end
+function T.the_host_can_remove_a_member_but_not_themselves()
+    local page = asHost(build()); assert(lastCell(page, "role", 4) == nil and lastCell(page, "role", 5) == nil)   -- me, and an open seat
+    local button = lastCell(page, "role", 2); button.action(button); local r = Mock.requests[#Mock.requests]
+    assert(r.path == "/notices/n_mine/remove" and r.body == '{"playerId":"p_tindra"}')
+end
+function T.complete_group_appears_when_everyone_is_ready()
+    local page = asHost(build()); assert(not pcall(Fake.click, page, "Complete group"))
+    asHost(page, function(party) party.allReady = true end); Fake.click(page, "Complete group")
+    assert(Mock.requests[#Mock.requests].path == "/notices/n_mine/complete")
+end
+function T.a_shared_name_and_an_away_applicant_are_flagged()
+    local page = asHost(build(), function(_, applicants) applicants[1].nameShared, applicants[2].away = true, true end)
+    assert(row(page, "player", 1).check:find("^Shared name%. ") and row(page, "player", 2).player == "Quillon (away)")
+end
+function T.the_tab_says_what_closing_the_window_does()
+    local page = asHost(build())
+    assert(Fake.has(page, "Keep this window open. Closing it stops Noticeboard: after 2 minutes you show as away, and after 15 your notice comes down."))
+    page = asMember(build())
+    assert(Fake.has(page, "Keep this window open. Closing it stops Noticeboard: after 2 minutes you show as away, and after 15 your seat is freed."))
+end
+function T.an_ended_group_says_why()
+    local page = sync(build(), nil, nil, { nextPollSeconds = 0, ended = { noticeId = "n1", boss = "amascut", reason = "host_gone", at = Fixtures.NOW } })
+    assert(Fake.has(page, "Amascut group ended") and Fake.has(page, "The host was away for too long.") and Fake.has(page, "You are not in a group."))
+end
+function T.a_completed_group_lists_its_members()
+    local page = sync(build(), Fixtures.party("n1", "member", { seat = 4, state = "completed" }), nil, { nextPollSeconds = 0 })
+    assert(Fake.has(page, "Your Amascut group is complete.") and row(page, "role", 1).player:find("Harrow", 1, true))
+    assert(not pcall(Fake.click, page, "Leave group"))
+end
+function T.a_poll_keeps_the_tab_while_its_shape_holds()
+    local page = asHost(build()); local party, applicants = tableOf(page, "role"), tableOf(page, "player")
+    asHost(page, function(p, apps)
+        p.seats[2].member.status, p.seats[3].member.away = "Ready", true; p.messages = { Fixtures.message(1, "Tindra", "omw") }
+        apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role")
+    end)
+    assert(tableOf(page, "role") == party and tableOf(page, "player") == applicants and not party.destroyed)
+    assert(row(page, "role", 2).status == "Ready" and row(page, "role", 3).status == "Away" and #applicants.options.rows == 3)
+    assert(Fake.has(page, "Applicants - 3 waiting") and not Fake.has(page, "Applicants - 2 waiting"))
+end
+function T.a_member_joining_updates_the_count_in_place()
+    local page = asMember(build()); local party = tableOf(page, "role"); assert(Fake.has(page, "Party - 4 / 5"))
+    asMember(page, function(p) p.seats[5].member = { id = "p_wren", name = "Wren", status = "Not ready", away = false } end)
+    assert(tableOf(page, "role") == party and Fake.has(page, "Party - 5 / 5") and row(page, "role", 5).player == "Wren")
+end
+local function liveBoxes(page) return Fake.find(page, "CheckboxButton") end
+function T.a_host_step_arriving_updates_the_checklist()
+    local page = asMember(build()); assert(Fake.has(page, "Nothing yet. The host will say what to do.") and #liveBoxes(page) == 0)
+    asMember(page, function(p) p.messages = { Fixtures.message(1, "Harrow", "hop", 84) } end)
+    assert(#liveBoxes(page) == 1 and liveBoxes(page)[1].args[1][1].text == "Hop to world 84" and not Fake.has(page, "Nothing yet. The host will say what to do."))
+end
+function T.going_offline_does_not_touch_the_tab()
+    local page = asMember(build()); local party = tableOf(page, "role"); Session.SetOnline(false); Session.SetOnline(true); assert(tableOf(page, "role") == party)
+end
+-- A poll answer holds new tables for the same messages: with no new message, the list stays where I scrolled it.
+function T.a_poll_keeps_the_messages_where_i_left_them()
+    local page = join(build()); tableOf(page, "time").scrollView.scrollY = 24
+    local s = Fixtures.memberSync(); s.cursor = "b.9"; s.notice.seats[1].member.status = "Not ready"; Session.TakeSync(s)
+    assert(tableOf(page, "time").scrollView.scrollY == 24)
+end
+-- More applicants than the table was built for: it grows to show them all, as a rebuilt one would.
+function T.the_applicants_table_grows_with_a_new_applicant()
+    local page = asHost(build()); local t = tableOf(page, "player")
+    asHost(page, function(_, apps) apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role") end)
+    assert(t.size and t.size[2] == 30 + 3 * 24)
 end
 return T

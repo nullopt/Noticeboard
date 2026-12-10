@@ -93,6 +93,41 @@ local function addGear(window, notice, loadout)
     addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout, Loadout.Highlights(notice))
 end
 
+-- Where the values came from, as one muted line: a level from the hiscores or checked by their plugin (a level
+-- without a source is the plugin's), and kill counts, times and points, which only their plugin reads. "" when
+-- there is nothing to say.
+local KEPT_BY_PLUGIN = "Kill count, best time and points were checked by their plugin."
+
+local function levelsLine(values)
+    local skills = {}
+    for skill in pairs(values.levels or {}) do skills[#skills + 1] = skill end
+    if #skills == 0 then return nil end
+    table.sort(skills)
+    local sources = values.levelSources or {}
+    local function from(skill) return sources[skill] == "hiscores" and "hiscores" or "plugin" end
+    local hiscores = 0
+    for _, skill in ipairs(skills) do
+        if from(skill) == "hiscores" then hiscores = hiscores + 1 end
+    end
+    if hiscores == #skills then return "Levels are from the hiscores." end
+    if hiscores == 0 then return "Levels were checked by their plugin." end
+    local parts = {}
+    for _, skill in ipairs(skills) do
+        local source = from(skill) == "hiscores" and "from the hiscores." or "checked by their plugin."
+        parts[#parts + 1] = skill .. " " .. source
+    end
+    return table.concat(parts, " ")
+end
+
+local function hasAny(t) return type(t) == "table" and next(t) ~= nil end
+
+function GearView.SourcesLine(values)
+    local parts = {}
+    parts[#parts + 1] = levelsLine(values)
+    if hasAny(values.kills) or hasAny(values.times) or values.points ~= nil then parts[#parts + 1] = KEPT_BY_PLUGIN end
+    return table.concat(parts, " ")
+end
+
 function GearView.Close()
     if open then open.dialog:Destroy() end
     open = nil
@@ -126,11 +161,15 @@ function GearView.Open(parent, notice, applicant)
             { label = "Accept", variant = "positive", onClick = function() return decide(Session.Accept, applicant.id) end },
         },
         content = function(window)
+            if applicant.nameShared then
+                window:AddText({ text = "Another account is using this name. Check who you invite.", colour = Theme.RESULT.missed })
+            end
             if loadout then
                 window:AddText({ text = "Gear at " .. Format.Clock(loadout.at) .. ", when they applied", colour = Theme.MUTED })
             end
             addRequirements(window, notice, values)
-            window:AddText({ text = "Checked by their plugin.", colour = Theme.MUTED })
+            local sources = GearView.SourcesLine(values)
+            if sources ~= "" then window:AddText({ text = sources, colour = Theme.MUTED }) end
             addGear(window, notice, loadout)
         end,
     })
