@@ -30,7 +30,8 @@ local STEP_TEXT = {
     instance = function(m) return "Join " .. m.from .. "'s instance" end,
 }
 
--- Listeners get what changed: "board" when only the board did, "online" when only the connection did, else nil.
+-- Listeners get what changed: "board" when only the board did, "online" when only the connection did, "reset" when
+-- the session started afresh (another character, or a delete), else nil.
 local function changed(what)
     for _, fn in ipairs(changeListeners) do fn(what) end
 end
@@ -89,7 +90,7 @@ function Session.Reset()
             if name then Account.Save(name, record) end
         end,
     })
-    changed()
+    changed("reset")
 end
 
 function Session.SameIdentity()
@@ -109,8 +110,21 @@ function Session.AcceptSharing()
     saveRecord()
 end
 
-function Session.Settings() return state.record.settings end
-function Session.SaveSettings() saveRecord() end
+-- The name of the character the session belongs to, or nil when it has none (the client started at the lobby).
+function Session.Name() return state.name end
+
+-- The settings of whoever is playing now: another character starts afresh first, as RefreshMe does, since nothing
+-- may have asked who is playing since they logged in (the board window shut).
+function Session.Settings()
+    if not Session.SameIdentity() then Session.Reset() end
+    return state.record.settings
+end
+
+-- Saves the settings. Changes made before another character logged in were the last one's: they are dropped.
+function Session.SaveSettings()
+    if not Session.SameIdentity() then Session.Reset(); return end
+    saveRecord()
+end
 
 function Session.Me() return state.me end
 

@@ -35,9 +35,10 @@ function T.the_sharing_tab_opens_the_screen()
     local view = mount(); Fake.click(view, "What Noticeboard reads and sends")
     assert(#dialogs() == 1 and dialogs()[1].args[1].title == "What Noticeboard reads and sends")
 end
+-- PrettyUI hands onChange the ticked values, then the box clicked and whether it is now ticked.
 function T.a_changed_box_is_saved()
-    local box = Fake.find(mount(), "CheckboxButton")[1]; box.options.onChange(box, { "levels", "points" })
-    assert(Mock.db.account_You.settings.shareKills == false and Mock.db.account_You.settings.shareGear == false)
+    local box = Fake.find(mount(), "CheckboxButton")[1]; box.options.onChange(box, { "levels", "points", "gear" }, "kills", false)
+    assert(Mock.db.account_You.settings.shareKills == false and Mock.db.account_You.settings.shareGear == true)
 end
 function T.alerts_has_two_choices() assert(#Fake.find(mount(), "CheckboxButton")[2].args[1] == 2) end
 function T.nobody_is_hidden_at_first() assert(Fake.has(mount(), "You have not hidden anyone.")) end
@@ -51,5 +52,58 @@ function T.settings_before_accepting_send_nothing()
     local box = Fake.find(view, "CheckboxButton")[1]; box.options.onChange(box, { "levels" })
     Fake.click(view, "What Noticeboard reads and sends"); Fake.click(view, "Delete everything stored about me")
     Fake.click(Fake.roots[#Fake.roots], "Delete"); assert(#Mock.requests == 0)
+end
+local Account, Json = require("model/account"), require("net/json")
+local function ticks(view)
+    local out = {}; for _, c in ipairs(Fake.find(view, "CheckboxButton")[1].args[1]) do out[c.value] = c.selected end; return out
+end
+-- Final review 1: another character logs in while the board window is shut, so nothing has asked who is playing.
+-- A tick is theirs (only the box clicked: the others on screen were the last character's), the view then shows
+-- their ticks, and an application sends what they chose.
+function T.a_tick_after_switching_character_is_the_new_characters()
+    local view = mount()
+    Account.Save("Other", { consent = Account.SHARING_VERSION, key = "k2", settings = { shareKills = false } })
+    Mock.player.name = "Other"
+    local box = Fake.find(view, "CheckboxButton")[1]; box.options.onChange(box, { "levels", "kills", "points" }, "gear", false)
+    assert(Mock.db.account_Other.settings.shareGear == false and Mock.db.account_Other.settings.shareKills == false)
+    assert(Mock.db.account_You.settings.shareGear ~= false)
+    local now = Fake.roots[#Fake.roots]; assert(view.destroyed and now.kind == "SimpleView" and not now.destroyed)
+    local shown = ticks(now); assert(shown.kills == false and shown.points == true and shown.gear == false)
+    assert(Session.Ready() == "ok"); Session.TakeBoard(Fixtures.board())
+    Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", { [4] = { 4151, 1 } }, 19)
+    Session.Apply("n2", "DPS"); local r = Mock.requests[#Mock.requests]
+    assert(r.path == "/notices/n2/apply" and r.headers["X-Noticeboard-Key"] == "k2" and Json.Decode(r.body).values.loadout == nil)
+end
+function T.an_alert_tick_after_switching_character_is_the_new_characters()
+    local view = mount(); Mock.player.name = "Other"
+    local box = Fake.find(view, "CheckboxButton")[2]; box.options.onChange(box, { "alerts" }, "alertSound", false)
+    assert(Mock.db.account_Other.settings.alertSound == false and Mock.db.account_Other.settings.alerts == true)
+    assert(Mock.db.account_You.settings.alertSound ~= false)
+end
+-- Show again names the player, so a list drawn for the last character takes nobody off the new one's list.
+function T.show_again_after_switching_character_touches_only_the_name_shown()
+    local view = mount({ "Brindle", "Stagshead" }); Session.SaveSettings()
+    Account.Save("Other", { consent = Account.SHARING_VERSION, settings = { hidden = { "Stagshead", "Wren" } } })
+    Mock.player.name = "Other"
+    local list = Fake.find(view, "List")[1]; list.options.onChange(list, 1, true); Fake.click(view, "Show again")
+    local hidden = Mock.db.account_Other.settings.hidden; assert(#hidden == 2 and hidden[1] == "Stagshead" and hidden[2] == "Wren")
+    assert(#Mock.db.account_You.settings.hidden == 2)
+end
+-- The client started at the lobby: there is nobody to save a tick for, so the view says so instead of ticks.
+function T.at_the_lobby_the_view_asks_to_log_in()
+    Fixtures.start(); local player = Mock.player; Mock.player = nil; Session.Reset()
+    View.Mount({ width = 572, height = 300 }); local view = Fake.roots[#Fake.roots]
+    assert(#Fake.find(view, "CheckboxButton") == 0 and Fake.has(view, "Log in to change these."))
+    Mock.player = player; View.Mount({ width = 572, height = 300 }); view = Fake.roots[#Fake.roots]   -- logged in, opened again
+    assert(not Fake.has(view, "Log in to change these."))
+    local box = Fake.find(view, "CheckboxButton")[1]; box.options.onChange(box, { "levels", "kills", "points" }, "gear", false)
+    assert(Mock.db.account_You.settings.shareGear == false)
+end
+-- A reset redraws the view; a board, a sync or the connection does not.
+function T.only_a_reset_redraws_the_view()
+    local view = mount(); Session.TakeBoard(Fixtures.board()); Fixtures.host(); Session.SetOnline(false); Session.SetOnline(true)
+    assert(not view.destroyed)
+    Session.Reset(); local now = Fake.roots[#Fake.roots]; assert(view.destroyed and now.kind == "SimpleView" and not now.destroyed)
+    View.Destroy(); Session.Reset(); assert(Fake.roots[#Fake.roots] == now)   -- a destroyed view stays destroyed
 end
 return T

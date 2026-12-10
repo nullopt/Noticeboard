@@ -9,18 +9,15 @@ local Window = require("view/window")
 local SettingsView = {}
 
 local view, layer, confirm   -- confirm: the open "Delete everything?" dialog, if any
+local subscribed = false
+local changing, stale = false, false   -- a change is being made; a reset came during it
+
+local LOGGED_OUT = "Log in to change these."
 
 local ALERTS = {
     { text = "Show alerts over the game", value = "alerts" },
     { text = "Play a sound", value = "alertSound" },
 }
-
-local function contains(values, wanted)
-    for _, v in ipairs(values) do
-        if v == wanted then return true end
-    end
-    return false
-end
 
 -- Checkbox choices for the alerts, each selected from its setting.
 local function alertChoices()
@@ -29,15 +26,39 @@ local function alertChoices()
     return out
 end
 
+-- Makes a change the player asked for. Reading the settings first resets the session if another character is
+-- playing, which redraws this view; the redraw waits until the change is made, so it shows it.
+local function change(fn)
+    changing = true
+    UiLog.Safely(fn)
+    changing = false
+    if stale then
+        stale = false
+        UiLog.Safely(SettingsView.Mount, layer)
+    end
+end
+
+local function onSessionChange(what)
+    if what ~= "reset" or not view then return end
+    if changing then stale = true else UiLog.Safely(SettingsView.Mount, layer) end
+end
+
+-- A change applies only the box clicked: the other ticks on screen may be the last character's.
 local function addSharing(page)
     page:AddTitle("What hosts see when you apply")
-    page:AddCheckboxButton(Sharing.Choices(), {
-        maxLines = 0,
-        onChange = function(_, values)
-            Sharing.Apply(values)
-            Session.SaveSettings()
-        end,
-    })
+    if Session.Name() == nil then
+        page:AddText(LOGGED_OUT)
+    else
+        page:AddCheckboxButton(Sharing.Choices(), {
+            maxLines = 0,
+            onChange = function(_, _, value, selected)
+                change(function()
+                    Sharing.Set(value, selected)
+                    Session.SaveSettings()
+                end)
+            end,
+        })
+    end
     page:AddText({ text = "Switching one off means a host sees \"not shared\" for it, and any requirement that needs it shows as not checked.",
                    colour = Theme.MUTED })
     page:AddSimpleButton("What Noticeboard reads and sends", function() GateView.Open(Window.Parent()) end)
@@ -51,19 +72,25 @@ local function addSharing(page)
             cancelLabel = "Cancel",
             confirmLabel = "Delete",
             confirmVariant = "negative",
-            onConfirm = function()
-                Session.DeleteEverything(function() UiLog.Safely(SettingsView.Mount, layer) end)
-            end,
+            onConfirm = function() Session.DeleteEverything() end,   -- its reset redraws the view
         })
     end)
 end
 
 local function addAlerts(page)
+    if Session.Name() == nil then
+        page:AddText(LOGGED_OUT)
+        return
+    end
     page:AddCheckboxButton(alertChoices(), {
-        onChange = function(_, values)
-            local settings = Session.Settings()
-            for _, c in ipairs(ALERTS) do settings[c.value] = contains(values, c.value) end
-            Session.SaveSettings()
+        onChange = function(_, _, value, selected)
+            change(function()
+                local settings = Session.Settings()
+                for _, c in ipairs(ALERTS) do
+                    if c.value == value then settings[value] = selected == true end
+                end
+                Session.SaveSettings()
+            end)
         end,
     })
 end
@@ -74,17 +101,22 @@ local function addHidden(page)
         page:AddText("You have not hidden anyone.")
         return
     end
-    local chosen
+    local chosen   -- the name picked: the list on screen may be the last character's
     local entries = {}
     for i, name in ipairs(hidden) do entries[i] = { label = name, id = i } end
     page:AddList({ entries = entries, maxSelected = 1, height = 120,
-                   onChange = function(_, entryID, selected) chosen = selected and entryID or nil end })
+                   onChange = function(_, entryID, selected) chosen = selected and hidden[entryID] or nil end })
     page:AddText({ text = "This list stays on your computer.", colour = Theme.MUTED })
     page:AddSimpleButton("Show again", function()
         if not chosen then return end
-        table.remove(hidden, chosen)
-        Session.SaveSettings()
-        UiLog.Safely(SettingsView.Mount, layer)
+        change(function()
+            local names = Session.Settings().hidden
+            for i = #names, 1, -1 do
+                if names[i] == chosen then table.remove(names, i) end
+            end
+            Session.SaveSettings()
+            stale = true   -- the list is drawn again without the name
+        end)
     end)
 end
 
@@ -94,9 +126,15 @@ function SettingsView.Destroy()
     view, confirm = nil, nil
 end
 
+-- Drawn again whenever the session resets, so it always shows the settings of the character playing.
 function SettingsView.Mount(component)
+    if not subscribed then
+        subscribed = true
+        Session.OnChange(onSessionChange)
+    end
     SettingsView.Destroy()
     layer = component
+    Session.Settings()   -- another character playing resets first, so this draw shows theirs
     view = prettyui.SimpleView.new(component, { categoryID = "auto", width = component.width, height = component.height })
     local tabs = view:AddTabs({ { text = "Sharing" }, { text = "Alerts" }, { text = "Hidden players" } }, { grow = 1 })
     addSharing(tabs:GetPage(1))

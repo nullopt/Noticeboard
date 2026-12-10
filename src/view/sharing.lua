@@ -35,4 +35,11 @@ function Sharing.Apply(values)
     end
 end
 
+-- Sets the one switch for the box clicked (its value), leaving the others as they are.
+function Sharing.Set(value, selected)
+    for _, c in ipairs(CHOICES) do
+        if c.key and c.value == value then Session.Settings()[c.key] = selected == true end
+    end
+end
+
 return Sharing

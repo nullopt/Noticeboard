@@ -44,7 +44,7 @@ function T.popup_on_auto_accept()
 end
 function T.launcher_opens_the_window()
     Mock.fire("ContentLayerReady", { component = { width = 229, height = 243 } })
-    Fake.click(Fake.roots[1], "Open the board")
+    Fake.click(Fake.roots[#Fake.roots], "Open the board")   -- the launcher, just made
     local windows = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then windows = windows + 1 end end
     assert(windows == 1)
 end

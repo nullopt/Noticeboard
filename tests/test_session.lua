@@ -87,6 +87,19 @@ end
 function T.settings_are_saved_with_the_account()
     Fixtures.start(); Session.Settings().shareGear = false; Session.SaveSettings(); assert(Mock.db.account_You.settings.shareGear == false)
 end
+-- Final review 1: settings belong to whoever is playing now, even when nothing else has asked since they logged in.
+function T.settings_follow_the_character_playing()
+    Fixtures.start(); Fixtures.host(); Mock.player.name = "Other"
+    Session.Settings().shareGear = false; Session.SaveSettings()
+    assert(Mock.db.account_Other.settings.shareGear == false and Mock.db.account_You.settings.shareGear == nil and Session.Role() == "none")
+    Fixtures.start(); local player = Mock.player; Mock.player = nil; Session.Reset()   -- started at the lobby
+    Mock.player = player; Session.Settings().shareGear = false; Session.SaveSettings()
+    assert(Mock.db.account_You.settings.shareGear == false)
+end
+function T.saving_settings_for_a_character_who_left_saves_nothing()
+    Fixtures.start(); Session.Settings().shareGear = false; Mock.player.name = "Other"; Session.SaveSettings()
+    assert(Mock.db.account_You.settings.shareGear == nil and Mock.db.account_Other == nil and Session.Settings().shareGear == true)
+end
 -- Carried from Task 7: reading my stats again under another character starts that character afresh, so the last
 -- character's group never sits beside the newcomer's stats.
 function T.refreshing_me_as_another_character_resets()
