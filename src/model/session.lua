@@ -559,7 +559,9 @@ function Session.DeleteEverything(onDone)
         end,
         fail = function() answered = true end,
         done = function(ok)
-            if not ok and not answered then Session.RaiseError({ error = "network" }) end
+            -- A press while the first delete is still waiting is refused with done(false) and says nothing.
+            local refused = state.inFlight["Delete"] ~= nil
+            if not ok and not answered and not refused then Session.RaiseError({ error = "network" }) end
         end,
     })
 end

@@ -184,6 +184,17 @@ function T.a_delete_dropped_before_its_answer_raises_an_error()
     Session.DropRequests()
     assert(#alerts == 1 and alerts[1].kind == "error" and not done and Mock.db.account_You ~= nil)
 end
+function T.pressing_delete_again_while_it_is_sending_says_nothing()
+    start("host")
+    local done = 0
+    Session.DeleteEverything(function() done = done + 1 end)
+    local first = last()
+    local before = #Mock.requests
+    Session.DeleteEverything(function() done = done + 1 end)
+    assert(#Mock.requests == before and #alerts == 0 and done == 0)
+    Mock.answer(first, { status = 200, data = "{}" })
+    assert(done == 1 and #alerts == 0 and Mock.db.account_You == nil)
+end
 function T.no_action_is_sent_before_accepting()
     Fixtures.start({ consent = false }); alerts = {}; Session.Apply("n2", "DPS"); Session.Withdraw("a1"); Session.Send("ready")
     assert(#Mock.requests == 0)
