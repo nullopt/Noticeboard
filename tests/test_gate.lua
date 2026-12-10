@@ -1,0 +1,56 @@
+local Fake = require("fake_prettyui").install()
+local Mock = require("mock_api").install()
+local Fixtures = require("fixtures")
+local Session = require("model/session")
+local Window = require("view/window")
+local T = {}
+local function dialogs() local out = {}; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then out[#out + 1] = r end end; return out end
+local function windows() local n = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then n = n + 1 end end; return n end
+local function fresh(opts) Window.Shutdown(); Fake.install(); Fixtures.start(opts); Window.Init() end
+function T.logged_out_says_so()
+    fresh(); Mock.player = nil; Window.Open()
+    assert(#dialogs() == 1 and Fake.has(dialogs()[1], "Log in to a world to use Noticeboard.") and windows() == 0 and #Mock.requests == 0)
+end
+function T.the_sharing_screen_says_what_is_sent()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    assert(windows() == 0 and Fake.has(d, "Your display name, so hosts and group members can see who you are."))
+    assert(Fake.has(d, "The notices you post and the preset messages you send.") and #Fake.find(d, "CheckboxButton") == 1 and #Mock.requests == 0)
+end
+function T.not_now_stores_nothing_and_sends_nothing()
+    fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Not now")
+    assert(Session.Ready() == "consent" and Mock.db.account_You == nil and windows() == 0 and #Mock.requests == 0)
+end
+function T.accepting_stores_consent_and_opens_the_board()
+    fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
+    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 1 and windows() == 1 and #dialogs() == 0)
+end
+function T.a_box_unticked_on_the_sharing_screen_is_saved()
+    fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]
+    boxes.options.onChange(boxes, { "levels", "kills", "points" }); Fake.click(dialogs()[1], "Accept and open the board")
+    assert(Mock.db.account_You.settings.shareGear == false and Mock.db.account_You.settings.shareKills == true)
+end
+function T.the_screen_lists_what_is_read_sent_and_kept()
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    assert(d.args[1].title == "What Noticeboard reads and sends")
+    for _, line in ipairs({ "It reads from your game", "It sends to the server", "It keeps on this computer",
+                            "It never reads anything about another player from the game.", "Your display name and your skill levels.",
+                            "The server keeps an ended notice, application or group for 15 minutes, then removes it." }) do
+        assert(Fake.has(d, line), line)
+    end
+end
+function T.opened_again_after_accepting_it_only_closes()
+    fresh(); require("view/gate").Open({}); local d = dialogs()[1]
+    assert(d.args[1].title == "What Noticeboard reads and sends" and Fake.has(d, "It sends to the server"))
+    assert(Fake.has(d, "You accepted this. Change what is shared in Settings.") and #Fake.find(d, "CheckboxButton") == 0)
+    assert(not pcall(Fake.click, d, "Accept") and not pcall(Fake.click, d, "Not now"))
+    Fake.click(d, "Close"); assert(#dialogs() == 0 and Session.Ready() == "ok" and windows() == 0 and #Mock.requests == 0)
+end
+function T.accepting_from_settings_does_not_open_the_board()
+    fresh({ consent = false }); require("view/gate").Open({}); Fake.click(dialogs()[1], "Accept")
+    assert(Session.Ready() == "ok" and windows() == 0 and #dialogs() == 0)
+end
+function T.another_character_meets_the_sharing_screen_again()
+    fresh(); Window.Open(); assert(windows() == 1); Window.Close()
+    Mock.player = { name = "Other", levels = {} }; Window.Open(); assert(#dialogs() == 1 and Session.Me().name == "Other")
+end
+return T

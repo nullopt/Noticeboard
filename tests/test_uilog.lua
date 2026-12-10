@@ -14,6 +14,7 @@ function T.log_is_capped()
     assert(count == 200 and Mock.db.ui_report:find("line 250", 1, true))
 end
 function T.a_failed_window_build_is_logged_and_retried()
+    require("fixtures").start()
     local Window = require("view/window")
     local realNew = prettyui.Window.new
     prettyui.Window.new = function() error("no window today") end

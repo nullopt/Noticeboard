@@ -1,0 +1,93 @@
+-- The sharing screen: what Noticeboard reads, sends and keeps. Nothing of the plugin opens until it is accepted.
+local Session = require("model/session")
+local Sharing = require("view/sharing")
+local Theme = require("view/theme")
+
+local GateView = {}
+
+GateView.TITLE = "What Noticeboard reads and sends"
+
+local open   -- the dialog on screen, if any
+
+local function heading(host, text)
+    host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
+end
+
+local function bullet(host, text)
+    local row = host:AddContainer({ direction = "row" })
+    row:AddContainer({ width = 12 })
+    row:AddText({ text = text, grow = 1 })
+end
+
+local function addBody(window, ticks)
+    window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK. Nothing is sent until you accept.")
+    heading(window, "It reads from your game")
+    bullet(window, "Your display name and your skill levels.")
+    bullet(window, "Your kill count and best kill time at each boss, and your combat achievement points.")
+    bullet(window, "What you are wearing and carrying, at the moment you apply to a group.")
+    bullet(window, "The world you are on, to fill in the form when you post a notice.")
+    window:AddText("It never reads anything about another player from the game.")
+    heading(window, "It sends to the server")
+    bullet(window, "Your display name, so hosts and group members can see who you are.")
+    bullet(window, "The notices you post and the preset messages you send.")
+    bullet(window, "When you apply to a group: the levels that notice asks for, and what you leave ticked below. A kill count, a best time or your points go only when that notice asks for them.")
+    ticks(window)
+    window:AddText("Your levels are also checked against the public hiscores. A host you apply to sees what you sent.")
+    window:AddText("The server keeps an ended notice, application or group for 15 minutes, then removes it.")
+    heading(window, "It keeps on this computer")
+    bullet(window, "The key the server gave you, and your settings.")
+    window:AddText("You can change what is shared, or delete everything, in the plugin's settings.")
+end
+
+function GateView.Close()
+    if open then open:Destroy() end
+    open = nil
+end
+
+-- onReady: called after the player accepts (the board's Open, from the launcher).
+function GateView.Open(parent, onReady)
+    GateView.Close()
+    local ready = Session.Ready()
+    if ready == "logged_out" then
+        open = prettyui.Dialog.new(parent, {
+            categoryID = "auto", title = "Noticeboard", width = 600, height = 620, modal = true,
+            actions = { { label = "Close" } },
+            content = function(window) window:AddText("Log in to a world to use Noticeboard.") end,
+        })
+        return open
+    end
+    local values = {}
+    for _, c in ipairs(Sharing.Choices()) do
+        if c.selected then values[#values + 1] = c.value end
+    end
+    local actions
+    local function ticks(window)
+        if ready == "ok" then
+            window:AddText({ text = "You accepted this. Change what is shared in Settings.", colour = Theme.MUTED })
+            return
+        end
+        window:AddCheckboxButton(Sharing.Choices(), { maxLines = 0, onChange = function(_, ticked) values = ticked end })
+    end
+    if ready == "ok" then
+        actions = { { label = "Close" } }
+    else
+        actions = {
+            { label = "Not now" },
+            { label = onReady and "Accept and open the board" or "Accept", variant = "positive", onClick = function()
+                Sharing.Apply(values)
+                Session.SaveSettings()
+                Session.AcceptSharing()
+                if onReady then onReady() end
+                return true
+            end },
+        }
+    end
+    open = prettyui.Dialog.new(parent, {
+        categoryID = "auto", title = GateView.TITLE, width = 600, height = 620, modal = true,
+        actions = actions,
+        content = function(window) addBody(window, ticks) end,
+    })
+    return open
+end
+
+return GateView

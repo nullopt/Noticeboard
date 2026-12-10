@@ -1,23 +1,18 @@
--- Screen 8: sharing, alerts and hidden players, in the client's settings layer. Nothing is saved yet.
+-- Screen 8: sharing, alerts and hidden players, in the client's settings layer. Changes are saved as they are made.
 local Session = require("model/session")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
+local Sharing = require("view/sharing")
+local GateView = require("view/gate")
+local Window = require("view/window")
 
 local SettingsView = {}
 
 local view, layer, confirm   -- confirm: the open "Delete everything?" dialog, if any
 
-local SHARING = {
-    { text = "Your name and levels (always shared)", value = "levels", selected = true, disabled = true },
-    { text = "Kill counts and best times, for the boss you apply to", value = "kills", key = "shareKills" },
-    { text = "Combat achievement points", value = "points", key = "sharePoints" },
-    { text = "What you are wearing and carrying, at the moment you apply", value = "gear", key = "shareGear" },
-}
-
 local ALERTS = {
     { text = "Show alerts over the game", value = "alerts" },
     { text = "Play a sound", value = "alertSound" },
-    { text = "Alert me 15 minutes before a scheduled group", value = "alertBeforeStart" },
 }
 
 local function contains(values, wanted)
@@ -27,53 +22,48 @@ local function contains(values, wanted)
     return false
 end
 
--- Checkbox choices for a group, each selected from its setting.
-local function choices(list, keyOf)
+-- Checkbox choices for the alerts, each selected from its setting.
+local function alertChoices()
     local settings, out = Session.Settings(), {}
-    for i, c in ipairs(list) do
-        local key = keyOf(c)
-        out[i] = { text = c.text, value = c.value, disabled = c.disabled,
-                   selected = c.selected or (key ~= nil and settings[key] == true) }
-    end
+    for i, c in ipairs(ALERTS) do out[i] = { text = c.text, value = c.value, selected = settings[c.value] == true } end
     return out
 end
 
 local function addSharing(page)
     page:AddTitle("What hosts see when you apply")
-    page:AddCheckboxButton(choices(SHARING, function(c) return c.key end), {
+    page:AddCheckboxButton(Sharing.Choices(), {
         maxLines = 0,
         onChange = function(_, values)
-            local settings = Session.Settings()
-            for _, c in ipairs(SHARING) do
-                if c.key then settings[c.key] = contains(values, c.value) end
-            end
+            Sharing.Apply(values)
+            Session.SaveSettings()
         end,
     })
     page:AddText({ text = "Switching one off means a host sees \"not shared\" for it, and any requirement that needs it shows as not checked.",
                    colour = Theme.MUTED })
+    page:AddSimpleButton("What Noticeboard reads and sends", function() GateView.Open(Window.Parent()) end)
     page:AddDivider()
     page:AddSimpleButton("Delete everything stored about me", function()
         if confirm then confirm:Destroy() end
         confirm = prettyui.Confirm.new(layer, {
             categoryID = "auto",
             title = "Delete everything?",
-            body = "This clears your applications, your notice, your group and these settings.",
+            body = "This removes your notice, your applications and your group from the server, and your key and settings from this computer.",
             cancelLabel = "Cancel",
             confirmLabel = "Delete",
             confirmVariant = "negative",
             onConfirm = function()
-                Session.Reset()
-                UiLog.Safely(SettingsView.Mount, layer)
+                Session.DeleteEverything(function() UiLog.Safely(SettingsView.Mount, layer) end)
             end,
         })
     end)
 end
 
 local function addAlerts(page)
-    page:AddCheckboxButton(choices(ALERTS, function(c) return c.value end), {
+    page:AddCheckboxButton(alertChoices(), {
         onChange = function(_, values)
             local settings = Session.Settings()
             for _, c in ipairs(ALERTS) do settings[c.value] = contains(values, c.value) end
+            Session.SaveSettings()
         end,
     })
 end
@@ -93,6 +83,7 @@ local function addHidden(page)
     page:AddSimpleButton("Show again", function()
         if not chosen then return end
         table.remove(hidden, chosen)
+        Session.SaveSettings()
         UiLog.Safely(SettingsView.Mount, layer)
     end)
 end

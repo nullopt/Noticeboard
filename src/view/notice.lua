@@ -85,6 +85,22 @@ local function addRequirements(window, summary)
     })
 end
 
+-- What applying really sends, from the notice's requirements and the sharing switches.
+local function sharingLine(notice)
+    local has = {}
+    for _, req in ipairs(notice.requirements or {}) do has[req.type] = true end
+    local settings = Session.Settings()
+    local text = "Applying shares these with the host: your name"
+    if has.level then text = text .. ", the levels this notice asks for" end
+    if settings.shareKills and (has.kills or has.time) then
+        text = text .. ", your " .. (has.kills and has.time and "kill count and best time" or has.kills and "kill count" or "best time")
+            .. " at this boss"
+    end
+    if settings.sharePoints and has.points then text = text .. ", your combat achievement points" end
+    if settings.shareGear then text = text .. " and what you are wearing and carrying right now" end
+    return text .. "."
+end
+
 function NoticeView.Close()
     if open then open:Destroy() end
     open = nil
@@ -135,8 +151,7 @@ function NoticeView.Open(parent, notice)
                 Combo.Add(applyRow, items, chosen, function(role) chosen = role end, { width = 160, grow = 1 })
             end
             addRequirements(right, summary)
-            right:AddText({ text = "Applying shares these with the host: your levels, your " .. bossName(notice)
-                .. " kill count and best time, and what you are wearing and carrying right now.", colour = Theme.MUTED })
+            right:AddText({ text = sharingLine(notice), colour = Theme.MUTED })
             window:AddText({ text = verdictLine(summary), colour = Theme.TONE[tone], marginTop = 8 })
         end,
     })

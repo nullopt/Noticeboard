@@ -75,4 +75,12 @@ function T.apply_as_sits_in_the_left_column()
     local node = box.parent; while node and not (node.parent and node.parent.options.direction == "row") do node = node.parent end
     assert(node and node == node.parent.children[1])
 end
+function T.the_sharing_line_says_what_is_sent()
+    local function line(id, mutate) Fixtures.start(); if mutate then mutate(Session.Settings()) end
+        return NoticeView.Open({}, Session.FindNotice(id)) end
+    assert(Fake.has(line("n1"), "Applying shares these with the host: your name, the levels this notice asks for, your kill count and best time at this boss and what you are wearing and carrying right now."))
+    assert(Fake.has(line("n4", function(s) s.shareGear = false end), "Applying shares these with the host: your name."))
+    assert(Fake.has(line("n3", function(s) s.shareGear = false end), "Applying shares these with the host: your name, the levels this notice asks for, your kill count at this boss."))
+    assert(Fake.has(line("n5", function(s) s.shareKills, s.shareGear = false, false end), "Applying shares these with the host: your name, the levels this notice asks for, your combat achievement points."))
+end
 return T

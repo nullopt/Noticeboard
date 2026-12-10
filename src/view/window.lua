@@ -8,6 +8,7 @@ local ApplicationsView = require("view/applications")
 local GroupView = require("view/group")
 local PostView = require("view/post")
 local GearView = require("view/gear")
+local GateView = require("view/gate")
 
 local Window = {}
 
@@ -87,6 +88,10 @@ end
 
 -- A build that fails is logged and torn down, so the next Open tries again.
 function Window.Open()
+    if Session.Ready() ~= "ok" then   -- nothing opens until the sharing screen is accepted
+        UiLog.Safely(GateView.Open, Window.Parent(), Window.Open)
+        return
+    end
     UiLog.Write("open")
     UiLog.Safely(Session.RefreshMe)   -- a kill made while the window was shut
     if not window and not UiLog.Safely(build) then
@@ -122,6 +127,7 @@ function Window.Shutdown()
     NoticeView.Close()
     PostView.Close()
     GearView.Close()
+    GateView.Close()
     if window then window:Destroy() end
     if launcher then launcher:Destroy() end
     window, tabs, launcher = nil, nil, nil
