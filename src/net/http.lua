@@ -76,7 +76,7 @@ local function start(entry)
     if not ok and current == entry then
         current = nil   -- let go first: a callback fired by Cancel is dropped
         if entry.request then pcall(entry.request.Cancel, entry.request) end
-        finish(entry, { ok = false, status = 0, error = "network" })
+        finish(entry, networkError())
     end
 end
 

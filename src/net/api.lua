@@ -71,14 +71,10 @@ local function keyed(method, path, body, onDone, noRegister)
         local mine = generation
         Http.Send(method, path, body, { [HEADER] = key }, function(result)
             if result.error ~= "no_key" or retried or noRegister or mine ~= generation then onDone(result); return end
-            if registering or currentKey() ~= key then
-                -- another call is already replacing the key, or has: wait for it, then repeat with the new key
-                if registering then
-                    register(function(r) if r.ok then send(true) else onDone(r) end end)
-                else
-                    send(true)
-                end
+            if not registering and currentKey() ~= key then
+                send(true)   -- another call has already replaced the key: repeat with the new one
             else
+                -- replace the key, or wait for the call already replacing it; then repeat with the new key
                 register(function(r) if r.ok then send(true) else onDone(r) end end)
             end
         end)
