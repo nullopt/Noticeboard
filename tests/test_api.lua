@@ -114,4 +114,10 @@ function T.consent_withdrawn_during_a_registration_saves_no_key_and_sends_nothin
     ok(2, '{"key":"new","playerId":"p_2"}')
     assert(saves == 0 and saved.key == nil and #Mock.requests == 2 and got.error == "consent")
 end
+function T.no_key_after_consent_was_withdrawn_does_not_register()
+    fresh("old"); local got; Api.Sync("", function(r) got = r end)
+    saved.allowed = false
+    Mock.answer(Mock.requests[1], { status = 401, data = '{"error":"no_key"}' })
+    assert(#Mock.requests == 1 and got.error == "consent")
+end
 return T

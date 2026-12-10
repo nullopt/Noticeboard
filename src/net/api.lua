@@ -32,6 +32,7 @@ end
 
 -- Runs resume(result) once a registration has answered; starts one unless one is in flight.
 local function register(resume)
+    if not cfg.allowed() then resume(consent()); return end   -- the name is sent only with consent
     waiting[#waiting + 1] = resume
     if registering then return end
     registering = true
