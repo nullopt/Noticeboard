@@ -16,6 +16,9 @@ function T.demo_verdicts()
 end
 function T.demo_worlds_exist() local W = require("model/worlds"); for _, n in ipairs(Demo.notices) do assert(W.Get(n.world), n.id) end end
 function T.sort() assert(ids(Board.Sort(Demo.notices, Demo.me)) == "n7,n8,n1,n4,n2,n3,n6,n5", ids(Board.Sort(Demo.notices, Demo.me))) end
+-- The notice I host, or the group I am in, goes first whatever its match.
+function T.sort_puts_my_notice_first() assert(ids(Board.Sort(Demo.notices, Demo.me, "n5")) == "n5,n7,n8,n1,n4,n2,n3,n6") end
+function T.sort_without_my_notice_on_the_list() assert(ids(Board.Sort(Demo.notices, Demo.me, "n_gone")) == "n7,n8,n1,n4,n2,n3,n6,n5") end
 function T.sort_does_not_change_input() Board.Sort(Demo.notices, Demo.me); assert(Demo.notices[1].id == "n1" and Demo.notices[8].id == "n8") end
 function T.filter_boss() assert(ids(Board.Filter(Demo.notices, { boss = "vorago" }, Demo.me)) == "n2,n6") end
 function T.filter_purpose() assert(ids(Board.Filter(Demo.notices, { purpose = "learner" }, Demo.me)) == "n2,n4") end

@@ -110,17 +110,38 @@ local function pin(card, palette, purpose, muted)
     if muted then head.alpha = 0.5 end
 end
 
+-- The green border round the group I am in, so it stands out from the cards I could apply to. Four filled
+-- bars along the card's inner edges, sized against the card like the rule above: an unfilled rectangle drew
+-- nothing on a card on Beta. Inside the edge, since the card clips anything past it.
+local BORDER = 4
+local function bar(card, x, y, xAnchor, yAnchor, w, h, wAnchor, hAnchor)
+    local edge = prettyui.NewComponent(ui.Rectangle, card.content)
+    edge:SetPos(x, y, xAnchor, yAnchor)
+    edge:SetSize(w, h, wAnchor, hAnchor)
+    edge.fill = true
+    edge.rgba = Theme.MINE
+    edge.clickthrough = true
+end
+local function border(card)
+    bar(card, 0, 0, 0, 0, 0, BORDER, 1.0, 0)                 -- top
+    bar(card, 0, -BORDER, 0, 1.0, 0, BORDER, 1.0, 0)         -- bottom
+    bar(card, 0, 0, 0, 0, BORDER, 0, 0, 1.0)                 -- left
+    bar(card, -BORDER, 0, 1.0, 0, BORDER, 0, 0, 1.0)         -- right
+end
+
 -- The card itself and the column its rows go in: parchment with a pin, or a panel without the picture.
 local function sheet(host, options, notice, mine)
     local paper = Art.Image("parchment")
     if not paper then
         local panel = host:AddPanel(options)
+        if mine then border(panel) end
         return panel, panel, Theme.PANEL
     end
     options.scrollable = nil
     local card = host:AddContainer(options)
     -- Opaque even when greyed out: faded over the cork, the muted ink would fall below WCAG AA contrast.
     Art.Backdrop(card, paper)
+    if mine then border(card) end   -- under the pin, which goes through it
     pin(card, Theme.PAPER, notice.purpose, mine)
     return card, Art.Inset(card, INSET), Theme.PAPER
 end

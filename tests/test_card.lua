@@ -117,6 +117,25 @@ function T.my_group_is_greyed_out()
     assert(spriteOf(h, Plugin.resources.parchment).alpha == nil)
     for _, name in ipairs({ "pin", "boss_amascut" }) do assert(spriteOf(h, Plugin.resources[name]).alpha == 0.5, name) end
 end
+-- The group I am in has a green border: four filled bars along the card's inner edges (an unfilled rectangle
+-- drew nothing on Beta). Other cards have none.
+local function borderBars(node)
+    local out = {}
+    for _, r in ipairs(Fake.find(node, "Rectangle")) do if r.rgba == Theme.MINE then out[#out + 1] = r end end
+    return out
+end
+function T.my_group_has_a_green_border()
+    -- On parchment, and in the fallback panel (the boss picture stays loaded: its absence is logged once).
+    for _, resources in ipairs({ { "parchment", "pin", "boss_amascut" }, { "boss_amascut" } }) do
+        withResources(resources, function()
+            local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your notice")
+            local bars = borderBars(h); assert(#bars == 4)
+            for _, r in ipairs(bars) do assert(r.fill == true and r.clickthrough == true) end
+            local other = host(); Card.Add(other, Demo.notices[1], Demo.me, Demo.now, function() end)
+            assert(#borderBars(other) == 0)
+        end)
+    end
+end
 -- Each boss has its picture before its name: the plugin's own resources/boss_<id>.png (from the wiki's
 -- Bosses page, cropped by tools/make-boss-icons.py), drawn at the icon's size.
 function T.boss_picture_before_the_name()

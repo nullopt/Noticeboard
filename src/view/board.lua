@@ -206,11 +206,19 @@ local function clearGrid()
     built.rows, built.times = {}, {}
 end
 
+-- The group I am in: the notice I host, or the one whose party I joined. Returns its ID and what its card says.
+local function myGroup()
+    local mine = Session.MyNotice()
+    if mine then return mine.id, "Your notice" end
+    local party = Session.Role() == "member" and Session.Party()
+    if party then return party.notice.id, "Your group" end
+    return nil
+end
+
 -- What my own card says, if this notice is the group I am in.
 local function mineLabel(notice)
-    if Session.IsMine(notice) then return "Your notice" end
-    local party = Session.Role() == "member" and Session.Party()
-    if party and party.notice.id == notice.id then return "Your group" end
+    local id, label = myGroup()
+    if id ~= nil and id == notice.id then return label end
     return nil
 end
 
@@ -239,7 +247,7 @@ end
 function BoardView.Refresh()
     if not built then return end
     local me, now = Session.Me(), Session.Now()
-    local sorted = Board.Sort(Board.Filter(Session.BoardNotices(), filters, me), me)
+    local sorted = Board.Sort(Board.Filter(Session.BoardNotices(), filters, me), me, (myGroup()))
     local total = #sorted
     local notices = {}
     for i = 1, math.min(total, BoardView.MAX_CARDS) do notices[i] = sorted[i] end

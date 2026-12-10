@@ -130,6 +130,13 @@ function T.my_notice_and_my_party_are_marked()
     Fixtures.start(); Fixtures.member(); BoardView.Refresh()
     local mine = cardSaying(page, "Your group"); assert(mine and Fake.has(mine, "Amascut"))
 end
+-- My notice, or the group I am in, is the first card whatever its match (n1, the group I join, sorts third).
+function T.my_notice_and_my_party_come_first()
+    local page = build(); Fixtures.host("n5"); BoardView.Refresh()
+    assert(Fake.has(cards(page)[1], "Your notice"))
+    Fixtures.start(); Fixtures.member(); BoardView.Refresh()
+    assert(Fake.has(cards(page)[1], "Your group"))
+end
 -- The notices are pinned to cork: a tiled cork picture behind the grid, inside a dark wood frame.
 function T.cork_and_frame_behind_the_grid()
     local page = build(); local cork = spriteOfPage(page, Plugin.resources.cork)

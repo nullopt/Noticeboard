@@ -38,16 +38,18 @@ function Board.Filter(notices, filters, values)
     return out
 end
 
-function Board.Sort(notices, values)
+-- firstId: the notice I host or the group I am in, which goes first whatever its match.
+function Board.Sort(notices, values, firstId)
     local keyed = {}
     for i, notice in ipairs(notices) do
         local summary = Check.All(notice, values)
         local _, tone = Check.Verdict(summary)
-        keyed[i] = { notice = notice, good = tone == "good", missed = summary.missed, index = i,
+        keyed[i] = { notice = notice, first = firstId ~= nil and notice.id == firstId, good = tone == "good", missed = summary.missed, index = i,
                      free = #notice.seats - Notice.Filled(notice) }
     end
     -- Within a match level, the groups nearest full and then the oldest come first, so they fill first.
     table.sort(keyed, function(a, b)
+        if a.first ~= b.first then return a.first end
         if a.good ~= b.good then return a.good end
         if a.missed ~= b.missed then return a.missed < b.missed end
         if a.free ~= b.free then return a.free < b.free end
