@@ -77,7 +77,7 @@ function Wire.Applicant(a, statKey)
 end
 
 function Wire.Application(a)
-    return { id = a.id, role = a.role, status = a.status, reason = a.reason, needsValues = a.needsValues,
+    return { id = a.id, role = a.role, status = a.status, reason = a.reason,
              noticeId = a.notice and a.notice.id, notice = a.notice and Wire.Notice(a.notice) }
 end
 

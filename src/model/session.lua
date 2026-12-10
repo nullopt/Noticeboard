@@ -57,14 +57,10 @@ local function fresh(me)
         cursor = "", boot = nil, syncSignature = nil,
         nextSyncSeconds = 0, nextBoardSeconds = FIRST_BOARD_SECONDS, syncTick = nil, boardTick = nil,
         party = nil, applicants = {}, applications = {}, ended = nil,
-        sent = {},   -- per application ID: { version, loadout } its values were built from and sent with (by Apply,
-                     -- or the version alone on first sight)
         inFlight = {},   -- the actions waiting for an answer, by function and ID ("Apply n2"): each one's done, or true
         news = nil,      -- the last sync as News compares it (nil before the first)
         followBusy = false,   -- a follow-up request is waiting for its answer
         tried = {},      -- applicant IDs auto-accept has already tried, whatever the answer
-        valuesSent = {}, -- "<application ID>@<version>" -> true, once a values send for that pair succeeded
-        valuesFailed = {},   -- the same key -> { count, tick } of failed sends
         online = true, wantsSync = false,
     }
 end
@@ -234,9 +230,6 @@ function Session.TakeSync(sync)
     state.party = party
     state.applicants = applicants
     state.applications = applications
-    for _, app in ipairs(applications) do
-        if not state.sent[app.id] then state.sent[app.id] = { version = app.notice and app.notice.version } end
-    end
     state.ended = ended
     state.wantsSync = false
     state.news = now
@@ -442,16 +435,13 @@ end
 function Session.Apply(noticeId, role)
     local notice = Session.FindNotice(noticeId)
     if not notice then return end
-    local loadout
     send("Apply " .. noticeId, function(onDone)
         if not Session.RefreshMe() then onDone(anotherCharacter()); return end   -- dropped: the session was reset
         local settings = Session.Settings()
+        local loadout
         if settings.shareGear then loadout = captureGear() end
         Api.Apply(noticeId, role, Wire.Values(notice, state.me, loadout, settings), onDone)
     end, {
-        ok = function(answer)
-            if type(answer.id) == "string" then state.sent[answer.id] = { version = notice.version, loadout = loadout, applied = true } end
-        end,
         -- the card I applied from is out of date: it goes now, not at the next board poll
         fail = function(result)
             if result.error == "notice_full" or result.error == "not_found" then dropNotice(noticeId) end
@@ -563,10 +553,8 @@ function Session.DeleteEverything(onDone)
     end, { ok = forget })
 end
 
--- The requests the plugin makes by itself. Only the poll loop calls this, once after each sync answer. A follow-up
--- that fails raises no alert.
-local VALUES_RETRY_TICKS = 1500   -- 30 seconds
-
+-- The requests the plugin makes by itself: auto-accept. Only the poll loop calls this, once after each sync answer. A
+-- follow-up that fails raises no alert.
 -- Sends one request (request(onDone)) as the one follow-up in flight; takes the sync in its answer. done(ok) first.
 local function followRequest(request, done)
     local mine = state
@@ -586,59 +574,18 @@ end
 
 local function autoAccept()
     local notice = Session.MyNotice()
-    if not notice or not notice.autoAccept then return false end
+    if not notice or not notice.autoAccept then return end
     for _, a in ipairs(state.applicants) do
         if a.meetsAll and not state.tried[a.id] then
             followRequest(function(cb) Api.Accept(a.id, cb) end, function() state.tried[a.id] = true end)
-            return true
+            return
         end
     end
-    return false
-end
-
-local function needsValues(app)
-    if app.status ~= "waiting" or not app.notice then return nil end
-    local version = app.notice.version
-    local key = app.id .. "@" .. tostring(version)
-    if state.valuesSent[key] then return nil end
-    local failed = state.valuesFailed[key]
-    if failed and (failed.count >= 2 or currentTick - failed.tick < VALUES_RETRY_TICKS) then return nil end
-    local built = state.sent[app.id] and state.sent[app.id].version
-    local newer = type(version) == "number" and (built == nil or version > built)
-    if app.needsValues or newer then return key end
-    return nil
-end
-
-local function sendValues(app, key)
-    local version = app.notice.version
-    local record = state.sent[app.id] or {}
-    followRequest(function(cb)
-        if not Session.RefreshMe() then cb(anotherCharacter()); return end   -- dropped: the session was reset
-        local settings = Session.Settings()
-        local loadout
-        if settings.shareGear then
-            if record.applied then loadout = record.loadout else loadout = captureGear() end
-        end
-        Api.Values(app.id, Wire.Values(app.notice, state.me, loadout, settings), cb)
-    end, function(ok)
-        if ok then
-            state.valuesSent[key] = true
-            state.sent[app.id] = { version = version, loadout = record.loadout, applied = record.applied }
-        else
-            local failed = state.valuesFailed[key] or { count = 0 }
-            failed.count, failed.tick = failed.count + 1, currentTick
-            state.valuesFailed[key] = failed
-        end
-    end)
 end
 
 function Session.FollowUp()
     if state.followBusy then return end
-    if autoAccept() then return end
-    for _, app in ipairs(state.applications) do
-        local key = needsValues(app)
-        if key then sendValues(app, key); return end
-    end
+    autoAccept()
 end
 
 return Session

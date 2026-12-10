@@ -77,7 +77,6 @@ function T.every_endpoint_has_its_path_and_body()
         { function(d) Api.Accept("a_1", d) end, "POST", "/applications/a_1/accept", "{}" },
         { function(d) Api.Decline("a_1", d) end, "POST", "/applications/a_1/decline", "{}" },
         { function(d) Api.Withdraw("a_1", d) end, "POST", "/applications/a_1/withdraw", "{}" },
-        { function(d) Api.Values("a_1", { levels = { Magic = 99 } }, d) end, "POST", "/applications/a_1/values", '{"values":{"levels":{"Magic":99}}}' },
         { function(d) Api.Card("a_1", d) end, "GET", "/applications/a_1", nil },
         { function(d) Api.Delete(d) end, "POST", "/me/delete", "{}" },
         { function(d) Api.Sync("3f a.1", nil, d) end, "GET", "/sync?cursor=3f%20a.1", nil },

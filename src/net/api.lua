@@ -113,7 +113,6 @@ end
 function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. appId .. "/accept", nil, onDone) end
 function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. appId .. "/decline", nil, onDone) end
 function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. appId .. "/withdraw", nil, onDone) end
-function Api.Values(appId, values, onDone) keyed("POST", "/applications/" .. appId .. "/values", { values = values }, onDone) end
 function Api.Card(appId, onDone) keyed("GET", "/applications/" .. appId, nil, onDone) end
 function Api.Delete(onDone) keyed("POST", "/me/delete", nil, onDone, true) end
 

@@ -182,40 +182,25 @@ function T.auto_accept_skips_the_tried_and_the_switched_off()
     start(); before = count(); Session.TakeSync(hostSync({ applicants = { meets("a_1", "Mossgiant") }, autoAccept = false })); Session.FollowUp(); assert(count() == before)
     start(); before = count(); Session.TakeSync(hostSync({ applicants = { Fixtures.applicant("a_1", "Mossgiant", "DPS") } })); Session.FollowUp(); assert(count() == before)
 end
-function T.values_go_again_when_the_notice_changes()
-    start(); local before = count()   -- start() already showed a1 waiting on n3 at version 1
-    local app = Fixtures.application("a1", "n3", "DPS", "waiting"); app.notice.version = 2
-    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = Json.Array({ app }) })); Session.FollowUp()
-    assert(count() == before + 1 and last().path == "/applications/a1/values" and body().values.levels.Prayer == 99)
-    Mock.answer(last(), { status = 200, data = Json.Encode({ sync = Fixtures.sync({ cursor = "b.3", applications = Json.Array({ app }) }) }) })
-    Session.FollowUp(); assert(count() == before + 1)
+function T.nothing_is_sent_when_the_host_changes_the_requirements()
+    start()   -- start() already showed a1 waiting on n3 at version 1
+    local before = count()
+    local app = Fixtures.application("a1", "n3", "DPS", "waiting")
+    app.notice.version = 2
+    app.needsValues = true
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = Json.Array({ app }) }))
+    Session.FollowUp()
+    assert(count() == before)
 end
-local function applyThenSeeVersion2()
-    Session.Apply("n2", "DPS"); local app = Fixtures.application("a_9", "n2", "DPS", "waiting"); app.notice.version = 2
-    Mock.answer(last(), { status = 201, data = Json.Encode({ id = "a_9", sync = Fixtures.sync({ cursor = "b.2", nextPollSeconds = 5, applications = Json.Array({ app }) }) }) })
-end
-function T.an_edit_that_lands_before_my_application_is_noticed()
-    start(); applyThenSeeVersion2(); local before = count()   -- my values were built from version 1
-    Session.FollowUp(); assert(count() == before + 1 and last().path == "/applications/a_9/values")
-end
-function T.a_resend_carries_the_gear_i_applied_with()
-    start(); Mock.setInv("INV", { [1] = { 385, 1 } }, 28); Mock.setInv("WORN", {}, 19); applyThenSeeVersion2()
-    Mock.setInv("INV", { [1] = { 999, 1 } }, 28); Session.FollowUp(); assert(body().values.loadout.pack[1].id == 385)
-end
-local function asked(cursor)
-    local app = Fixtures.application("a_5", "n2", "DPS", "waiting"); app.needsValues = true
-    Session.TakeSync(Fixtures.sync({ cursor = cursor, applications = Json.Array({ app }) })); return app
-end
-function T.values_go_when_the_server_asks_but_once_for_a_version()
-    start(); local before = count(); local app = asked("b.2"); Session.FollowUp(); assert(count() == before + 1 and last().path == "/applications/a_5/values")
-    Mock.answer(last(), { status = 200, data = Json.Encode({ sync = Fixtures.sync({ cursor = "b.3", applications = Json.Array({ app }) }) }) })
-    Session.FollowUp(); assert(count() == before + 1)   -- still asked for, already sent for this version
-end
-function T.a_failed_resend_is_tried_once_more_after_30_seconds()
-    start(); Session.Tick(1000); asked("b.2"); Session.FollowUp(); local before = count(); Mock.fail(last(), { timedOut = true }); assert(#alerts == 0)
-    Session.Tick(1000 + 1499); Session.FollowUp(); assert(count() == before)
-    Session.Tick(1000 + 1500); Session.FollowUp(); assert(count() == before + 1)
-    Mock.fail(last(), { timedOut = true }); Session.Tick(9000); Session.FollowUp(); assert(count() == before + 1)
+function T.nothing_is_sent_for_an_application_first_seen_in_a_sync()
+    start()
+    Session.Reset()
+    local before = count()
+    local app = Fixtures.application("a_5", "n2", "DPS", "waiting")
+    app.needsValues = true
+    Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = Json.Array({ app }) }))
+    Session.FollowUp()
+    assert(count() == before)
 end
 function T.a_sync_raises_its_news()
     start("member"); local party = Fixtures.party("n1", "member", { seat = 4 }); party.seats[2].member = nil

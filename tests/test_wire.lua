@@ -38,7 +38,7 @@ function T.an_applicant_is_read_under_the_stat_key_of_their_notice()
 end
 function T.an_application_embeds_its_notice()
     local a = Wire.Application(Fixtures.application("a1", "n3", "DPS", "waiting"))
-    assert(a.noticeId == "n3" and a.notice.host == "Olaf B" and a.status == "waiting" and a.needsValues == false)
+    assert(a.noticeId == "n3" and a.notice.host == "Olaf B" and a.status == "waiting")
 end
 local function draft()
     return { boss = "amascut", mode = "Normal", purpose = "experienced", world = 84, loot = "split", autoAccept = false,

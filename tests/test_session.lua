@@ -130,6 +130,14 @@ function T.a_sync_that_cannot_be_taken_keeps_the_old_cursor()
     assert(Session.Cursor() == "b.4" and Session.Role() == role)
 end
 
+function T.a_sync_whose_application_has_no_id_is_taken_whole()
+    Fixtures.start()
+    Session.TakeSync({ cursor = "b.4" })
+    local app = Fixtures.application("a_5", "n2", "DPS", "waiting")
+    app.id = nil
+    assert(pcall(Session.TakeSync, Fixtures.sync({ cursor = "b.5", applications = { app } })))
+    assert(Session.Cursor() == "b.5")
+end
 function T.a_sync_without_a_cursor_cannot_be_taken()
     Fixtures.start()
     Session.TakeSync({ cursor = "b.4" })
