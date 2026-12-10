@@ -143,7 +143,13 @@ function Mock.setInv(name, items, slotCount)
 end
 
 function Mock.fire(eventName, payload)
-    for _, fn in pairs(Mock.subscribers[eventName] or {}) do fn(payload) end
+    local subscribed = Mock.subscribers[eventName] or {}
+    local keys = {}
+    for key in pairs(subscribed) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
+        local fn = subscribed[key]
+        if fn then fn(payload) end
+    end
 end
 
 return Mock

@@ -208,7 +208,6 @@ end
 local function onTick(t)
     now = t
     Session.Tick(t)
-    Http.Tick(t)
     if not running then return end   -- a callback above stopped the loop
     if lastCheck ~= nil and t - lastCheck < CHECK_TICKS and t >= lastCheck then return end
     lastCheck = t

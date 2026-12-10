@@ -106,6 +106,18 @@ function T.open_view_dialog()
     local dialogs = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then dialogs = dialogs + 1 end end
     assert(dialogs == 1)
 end
+function T.shutdown_leaves_no_request_and_no_tick()
+    local Http = require("net/http")
+    Window.Open()
+    Http.Send("GET", "/board", nil, nil, function() end)
+    Http.Send("GET", "/sync", nil, nil, function() end)
+    assert(Http.Busy() and Mock.subscribers.Logic["noticeboard-http"] ~= nil)
+    PluginShutdown()
+    assert(not Http.Busy())
+    for key in pairs(Mock.subscribers.Logic or {}) do
+        assert(not key:find("^noticeboard"), key)
+    end
+end
 function T.shutdown_destroys_everything()
     PluginShutdown(); for _, r in ipairs(Fake.roots) do assert(r.destroyed, r.kind) end
 end

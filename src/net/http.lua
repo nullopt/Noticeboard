@@ -11,6 +11,7 @@ local queue = {}         -- entries waiting, oldest first
 local current            -- the entry in flight
 local finishing = false  -- an onDone is running; the next request starts after it
 local generation = 0     -- bumped by Reset
+local KEY = "noticeboard-http"
 
 local function callDone(entry, result)
     UiLog.Safely(entry.onDone, result)
@@ -62,8 +63,24 @@ local function finish(entry, result)
     end
 end
 
+-- Gives up on the request in flight once it has waited longer than GIVE_UP. The clock starts at the first tick after
+-- the request is sent.
+local function giveUpWhenLate(event)
+    local logicTick = event.logicTick
+    local entry = current
+    if not entry then return end
+    if not entry.startTick then entry.startTick = logicTick; return end
+    if logicTick - entry.startTick > Http.GIVE_UP then
+        logFailure(entry, "no answer in 30 seconds")
+        current = nil   -- let go first: a callback fired by Cancel is dropped
+        if entry.request then pcall(entry.request.Cancel, entry.request) end
+        finish(entry, networkError())
+    end
+end
+
 local function start(entry)
     current = entry
+    Event.Logic.Subscribe(KEY, giveUpWhenLate)
     local ok, err = pcall(function()
         local request = HTTPRequest.new(Plugin.urls.noticeboard, entry.path)
         entry.request = request
@@ -94,7 +111,11 @@ end
 pump = function()
     if current or finishing then return end
     local entry = table.remove(queue, 1)
-    if entry then start(entry) end
+    if entry then
+        start(entry)
+    else
+        Event.Logic.Unsubscribe(KEY)
+    end
 end
 
 function Http.Send(method, path, body, headers, onDone)
@@ -108,20 +129,9 @@ end
 
 function Http.Busy() return current ~= nil or #queue > 0 end
 
-function Http.Tick(logicTick)
-    local entry = current
-    if not entry then return end
-    if not entry.startTick then entry.startTick = logicTick; return end
-    if logicTick - entry.startTick > Http.GIVE_UP then
-        logFailure(entry, "no answer in 30 seconds")
-        current = nil   -- let go first: a callback fired by Cancel is dropped
-        if entry.request then pcall(entry.request.Cancel, entry.request) end
-        finish(entry, networkError())
-    end
-end
-
 function Http.Reset()
     generation = generation + 1
+    Event.Logic.Unsubscribe(KEY)
     finishing = false
     local entry = current
     current = nil

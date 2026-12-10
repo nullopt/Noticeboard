@@ -2,6 +2,7 @@ local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local Session, View = require("model/session"), require("view/settings")
 local Fixtures = require("fixtures")
+local Http = require("net/http")
 local function mount(hidden) Fixtures.start(); if hidden then Session.Settings().hidden = hidden end; View.Mount({ width = 572, height = 300 }); return Fake.roots[#Fake.roots] end
 local T = {}
 function T.three_tabs() assert(#Fake.find(mount(), "Tabs")[1].args[1] == 3) end
@@ -46,6 +47,23 @@ function T.delete_everything_asks_the_server()
     local view = mount(); Fake.click(view, "Delete everything stored about me"); Fake.click(Fake.roots[#Fake.roots], "Delete")
     local r = Mock.requests[#Mock.requests]; assert(r.method == "POST" and r.path == "/me/delete")
     Mock.answer(r, { status = 200, data = "{}" }); assert(Mock.db.account_You == nil)
+end
+function T.delete_everything_gives_up_with_the_board_closed()
+    local view = mount()
+    Fake.click(view, "Delete everything stored about me")
+    Fake.click(Fake.roots[#Fake.roots], "Delete")
+    local request = Mock.requests[#Mock.requests]
+    assert(request.path == "/me/delete" and request.active)
+    Mock.fire("Logic", { logicTick = 1 })
+    Mock.fire("Logic", { logicTick = 1 + Http.GIVE_UP + 1 })
+    assert(not request.active and not Http.Busy())
+    assert(Mock.db.account_You ~= nil)
+    local before = #Mock.requests
+    Fake.click(view, "Delete everything stored about me")
+    Fake.click(Fake.roots[#Fake.roots], "Delete")
+    assert(#Mock.requests == before + 1 and Mock.requests[#Mock.requests].active)
+    Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })
+    assert(Mock.db.account_You == nil)
 end
 function T.settings_before_accepting_send_nothing()
     Fixtures.start({ consent = false }); View.Mount({ width = 572, height = 300 }); local view = Fake.roots[#Fake.roots]

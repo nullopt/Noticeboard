@@ -2,6 +2,7 @@ local Mock = require("mock_api").install()
 local Http = require("net/http")
 local T = {}
 local function fresh() Mock.install(); Http.Reset() end
+local function tick(n) Mock.fire("Logic", { logicTick = n }) end
 local function send(method, path, body, headers) local got = {}; Http.Send(method, path, body, headers, function(r) got.r = r end); return got end
 function T.get_sends_path_and_headers()
     fresh(); send("GET", "/sync?cursor=", nil, { ["X-Noticeboard-Key"] = "k" }); local r = Mock.requests[1]
@@ -46,20 +47,40 @@ function T.a_callback_that_raises_does_not_stop_the_queue()
     Mock.answer(Mock.requests[1], { status = 200, data = "{}" }); assert(#Mock.requests == 2 and tostring(Mock.db.ui_report):find("boom", 1, true))
 end
 function T.gives_up_after_thirty_seconds()
-    fresh(); local g = send("GET", "/a"); Http.Tick(100); Http.Tick(100 + 1500); assert(g.r == nil)
-    Http.Tick(100 + 1501); assert(g.r.error == "network" and not Mock.requests[1].active)
+    fresh(); local g = send("GET", "/a"); tick(100); tick(100 + 1500); assert(g.r == nil)
+    tick(100 + 1501); assert(g.r.error == "network" and not Mock.requests[1].active)
 end
 function T.the_clock_starts_at_the_first_tick_after_sending()
-    fresh(); Http.Tick(100); local g = send("GET", "/a"); Http.Tick(50000); assert(g.r == nil)   -- the window was closed in between
-    Http.Tick(50000 + 1501); assert(g.r.error == "network")
+    fresh(); local g = send("GET", "/a"); tick(50000); assert(g.r == nil)   -- the first tick, long after the send
+    tick(50000 + 1501); assert(g.r.error == "network")
 end
 function T.an_answer_for_a_request_let_go_is_dropped()
     fresh(); local g = send("GET", "/a"); local h = send("GET", "/b"); Http.Reset()
     Mock.answer(Mock.requests[1], { status = 200, data = "{}" }); assert(g.r == nil and h.r == nil and #Mock.requests == 1 and not Http.Busy())
-    local k = send("GET", "/c"); Http.Tick(1); Http.Tick(1502); assert(k.r.error == "network")
+    local k = send("GET", "/c"); tick(1); tick(1502); assert(k.r.error == "network")
     Mock.answer(Mock.requests[2], { status = 200, data = "{}" }); assert(k.r.error == "network")   -- the late answer changes nothing
 end
 function T.reset_calls_nobody_back() fresh(); local g = send("GET", "/a"); send("GET", "/b"); Http.Reset(); assert(g.r == nil and not Http.Busy() and #Mock.requests == 1) end
+local function watching() return Mock.subscribers.Logic ~= nil and Mock.subscribers.Logic["noticeboard-http"] ~= nil end
+function T.the_timer_runs_only_while_a_request_is_in_flight()
+    fresh()
+    assert(not watching())
+    send("GET", "/a")
+    send("GET", "/b")
+    assert(watching())
+    Mock.answer(Mock.requests[1], { status = 200, data = "{}" })
+    assert(watching())
+    Mock.answer(Mock.requests[2], { status = 200, data = "{}" })
+    assert(not watching())
+    send("GET", "/c")
+    assert(watching())
+    Http.Reset()
+    assert(not watching())
+    send("GET", "/d")
+    tick(1)
+    tick(1 + Http.GIVE_UP + 1)
+    assert(not watching())
+end
 function T.manifest_names_the_server()
     local f = assert(io.open("src/plugin.json")); local m = require("net/json").Decode(f:read("*a")); f:close()
     assert(m.urls.noticeboard == "https://noticeboard.nullopt.com" and m.requiredPermissions[1] == "httpAccess" and #m.requiredPermissions == 1)
@@ -79,13 +100,13 @@ function T.a_cancel_that_calls_back_does_not_report_twice()
     fresh(); local calls = 0; Http.Send("GET", "/a", nil, nil, function() calls = calls + 1 end); send("GET", "/b")
     local r = Mock.requests[1]; local cancel = r.Cancel
     r.Cancel = function(self) cancel(self); Mock.answer(self, { status = 200, data = "{}" }) end
-    Http.Tick(1); Http.Tick(1502)
+    tick(1); tick(1502)
     assert(calls == 1 and #Mock.requests == 2 and Mock.requests[2].path == "/b")
 end
 function T.a_cancel_that_raises_still_gives_up_and_the_queue_moves_on()
     fresh(); local g = send("GET", "/a"); send("GET", "/b")
     Mock.requests[1].Cancel = function() error("cancel failed") end
-    Http.Tick(1); Http.Tick(1502)
+    tick(1); tick(1502)
     assert(g.r.error == "network" and #Mock.requests == 2 and Mock.requests[2].path == "/b")
     Http.Reset(); assert(not Http.Busy())
 end
@@ -119,7 +140,7 @@ function T.a_request_that_cannot_start_logs_the_error()
 end
 function T.a_request_given_up_logs_it()
     local text = logged(function()
-        send("GET", "/board"); Http.Tick(1); Http.Tick(1 + Http.GIVE_UP + 1)
+        send("GET", "/board"); tick(1); tick(1 + Http.GIVE_UP + 1)
     end)
     assert(text:find("GET /board", 1, true) and text:find("no answer", 1, true), text)
 end

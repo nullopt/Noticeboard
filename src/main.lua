@@ -42,6 +42,7 @@ function PluginShutdown()
         function() Event.ContentLayerReady.Unsubscribe(CONTENT_KEY) end,
         function() Event.SettingsLayerReady.Unsubscribe(SETTINGS_KEY) end,
         SettingsView.Destroy,
+        Session.DropRequests,
         Window.Shutdown,
         Alerts.Shutdown,
         Marquee.Shutdown,
