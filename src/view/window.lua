@@ -11,6 +11,7 @@ local GearView = require("view/gear")
 local GateView = require("view/gate")
 local Confirm = require("view/confirm")
 local Poll = require("model/poll")
+local Marquee = require("view/marquee")
 
 local Window = {}
 
@@ -79,6 +80,7 @@ local function build()
             open = false
             Poll.Stop()
             Session.DropRequests()
+            Marquee.Pause()
             NoticeView.Close()
             PostView.Close()
             GearView.Close()
@@ -120,6 +122,7 @@ function Window.Open()
         return
     end
     window:Show()
+    Marquee.Resume()
     open = true
     Poll.SetTab(tabs:GetActiveIndex())
     Poll.Start()   -- already running: nothing more is sent

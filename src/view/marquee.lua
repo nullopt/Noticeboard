@@ -11,6 +11,7 @@ local KEY = "noticeboard-marquee"
 
 local items = {}
 local subscribed = false
+local paused = false
 
 -- The title's x at a tick: hold at the start, slide left until its end shows, hold, slide back. Pure.
 function Marquee.OffsetAt(tick, overflow)
@@ -37,7 +38,15 @@ local function stop()
     subscribed = false
 end
 
-local function step()
+local step
+
+local function subscribe()
+    if subscribed or paused or #items == 0 then return end
+    subscribed = true
+    Event.Logic.Subscribe(KEY, function() UiLog.Safely(step) end)
+end
+
+function step()
     for i = #items, 1, -1 do
         local item = items[i]
         if item.box.destroyed or item.box.root == nil then
@@ -45,7 +54,10 @@ local function step()
         else
             local overflow = item.width - item.box.root.width
             local x = (item.right and overflow < 0) and -overflow or Marquee.OffsetAt(item.tick, overflow)
-            item.label:SetPos(x, 0)
+            if x ~= item.x then
+                item.label:SetPos(x, 0)
+                item.x = x
+            end
             item.tick = item.tick + 1
         end
     end
@@ -72,12 +84,20 @@ function Marquee.Add(host, text, options)
     label:SetPos(0, 0)
     -- The label spans the whole box whenever it overflows, so hovering anywhere on the box shows the tooltip.
     prettyui.Tooltip.attach(label, box.content, options.tooltip, { followCursor = true })
-    items[#items + 1] = { box = box, label = label, width = width, tick = 0, right = options.align == "right" }
-    if not subscribed then
-        subscribed = true
-        Event.Logic.Subscribe(KEY, function() UiLog.Safely(step) end)
-    end
+    items[#items + 1] = { box = box, label = label, width = width, tick = 0, x = 0, right = options.align == "right" }
+    subscribe()
     return box
+end
+
+-- Stops the tick and keeps it stopped, for as long as the board window is closed.
+function Marquee.Pause()
+    paused = true
+    stop()
+end
+
+function Marquee.Resume()
+    paused = false
+    subscribe()
 end
 
 function Marquee.Shutdown()

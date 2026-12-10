@@ -2,6 +2,7 @@ local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, Window = require("model/session"), require("view/window")
 local Fixtures = require("fixtures")
+local Marquee = require("view/marquee")
 local function lastDialog() for i = #Fake.roots, 1, -1 do local r = Fake.roots[i]; if r.kind == "Dialog" and not r.destroyed then return r end end end
 local T = {}
 local windowTick = 1000
@@ -128,6 +129,30 @@ function T.closing_and_opening_quickly_sends_one_sync()
     runTicks(30)
     assert(#Mock.requests == before + 1, #Mock.requests - before)
     assert(Mock.requests[#Mock.requests].path:find("^/sync"), Mock.requests[#Mock.requests].path)
+    Window.Shutdown()
+end
+function T.closing_leaves_no_tick_running()
+    Window.Shutdown()
+    Marquee.Shutdown()
+    Fixtures.start()
+    Window.Open()
+    Window.Refresh()
+    assert(Mock.subscribers.Logic["noticeboard-marquee"], "the board's long titles start the marquee")
+    assert(Mock.subscribers.Logic["noticeboard-poll"])
+    Window.Close()
+    assert(Mock.subscribers.Logic["noticeboard-marquee"] == nil)
+    assert(Mock.subscribers.Logic["noticeboard-poll"] == nil)
+    Window.Shutdown()
+end
+function T.opening_again_starts_the_marquee()
+    Window.Shutdown()
+    Marquee.Shutdown()
+    Fixtures.start()
+    Window.Open()
+    Window.Refresh()
+    Window.Close()
+    Window.Open()
+    assert(Mock.subscribers.Logic["noticeboard-marquee"])
     Window.Shutdown()
 end
 return T

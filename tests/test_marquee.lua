@@ -52,4 +52,29 @@ function T.stops_ticking_when_its_titles_are_gone()
     Marquee.Shutdown(); local h = host(); local box = Marquee.Add(h, "Angel of Death", {})
     box:Destroy(); Mock.fire("Logic", {}); assert(Mock.subscribers.Logic == nil or next(Mock.subscribers.Logic) == nil)
 end
+function T.a_title_that_fits_is_placed_once()
+    Marquee.Shutdown()
+    local h = host()
+    local box = Marquee.Add(h, "Solak", {})
+    local label = Fake.find(box, "Text")[1]
+    local calls = 0
+    local setPos = label.SetPos
+    label.SetPos = function(self, x, y)
+        calls = calls + 1
+        return setPos(self, x, y)
+    end
+    for _ = 1, 100 do Mock.fire("Logic", {}) end
+    assert(calls == 0, calls)
+end
+function T.pausing_stops_the_tick_and_resuming_restarts_it()
+    Marquee.Shutdown()
+    local h = host()
+    Marquee.Add(h, "Solak", {})
+    Marquee.Pause()
+    assert(Mock.subscribers.Logic["noticeboard-marquee"] == nil)
+    Marquee.Add(h, "Vorago", {})
+    assert(Mock.subscribers.Logic["noticeboard-marquee"] == nil)
+    Marquee.Resume()
+    assert(Mock.subscribers.Logic["noticeboard-marquee"])
+end
 return T
