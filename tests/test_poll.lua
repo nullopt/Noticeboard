@@ -148,6 +148,59 @@ function T.a_stale_error_brings_a_sync()
     start(); Poll.Start(); run(30); answerSync(); Poll.SetTab(2); Session.Withdraw("a1"); Mock.answer(last(), { status = 404, data = '{"error":"not_found"}' })
     local at = count(); run(30); assert(count() == at + 1 and last().path:find("^/sync"))
 end
+function T.a_204_after_a_stale_refusal_ends_the_wanted_sync()
+    start()
+    Poll.Start()
+    run(30)
+    answerSync({ cursor = "b.4", nextPollSeconds = 0 })
+    Poll.SetTab(2)
+    Session.Withdraw("a1")
+    Mock.answer(last(), { status = 404, data = '{"error":"not_found"}' })
+    run(30)
+    assert(last().path:find("^/sync"))
+    Mock.answer(last(), { status = 204 })
+    local at = count()
+    run(3000)
+    assert(count() == at, count() - at)
+end
+
+function T.a_board_the_session_cannot_take_is_held_back()
+    start()
+    Poll.Start()
+    run(30)
+    answerSync({ cursor = "b.4", nextPollSeconds = 0 })
+    run(30)
+    local board = Fixtures.board()
+    board.notices[2] = 7
+    Mock.answer(last(), { status = 200, data = Json.Encode(board) })
+    local at = count()
+    for _ = 1, 120 do
+        run(25)
+        if last().path == "/board" and last().active then
+            Mock.answer(last(), { status = 200, data = Json.Encode(board) })
+        end
+    end
+    assert(count() - at <= 3, count() - at)
+end
+
+function T.a_first_sync_the_session_cannot_take_is_held_back()
+    start()
+    Poll.Start()
+    run(30)
+    local sync = Fixtures.memberSync()
+    sync.notice.seats[1].member = 7
+    Mock.answer(last(), { status = 200, data = Json.Encode(sync) })
+    Poll.SetTab(2)
+    local at = count()
+    for _ = 1, 120 do
+        run(25)
+        if last().path:find("^/sync") and last().active then
+            Mock.answer(last(), { status = 200, data = Json.Encode(sync) })
+        end
+    end
+    assert(count() - at <= 3, count() - at)
+end
+
 -- A sync answer in which I host n1 (which accepts by itself) with these applicants waiting.
 local function hosting(applicants)
     return { notice = Fixtures.party("n1", "host", { seat = 1, id = "n_mine" }), nextPollSeconds = 5, applicants = Json.Array(applicants) }

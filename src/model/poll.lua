@@ -121,7 +121,9 @@ local function sendSync()
     local world = Session.Party() and (MyWorld.Read() or 0) or nil
     Api.Sync(Session.Cursor(), world, function(result)
         if result.ok and result.status == 200 and type(result.body) == "table" then
-            Session.TakeSync(result.body)
+            if not UiLog.Safely(Session.TakeSync, result.body) then
+                result = { ok = false, status = result.status, error = "bad_answer" }
+            end
         elseif result.ok and result.status == 204 then
             Session.SyncUnchanged()
         elseif result.ok then
@@ -145,7 +147,9 @@ local function sendBoard()
     Api.Board(function(result)
         if mine == generation then boardInFlight = false end
         if result.ok and type(result.body) == "table" then
-            Session.TakeBoard(result.body)
+            if not UiLog.Safely(Session.TakeBoard, result.body) then
+                result = { ok = false, status = result.status, error = "bad_answer" }
+            end
         elseif result.ok then
             result = { ok = false, status = result.status, error = "bad_answer" }
         end

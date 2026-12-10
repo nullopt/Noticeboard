@@ -187,39 +187,43 @@ local function signature(sync)
 end
 
 -- The open group is the one News compares; a completed one stays in the answer for 15 minutes.
-local function newsState()
-    local party = state.party
+local function newsState(boot, party, applicants, ended)
     if party and party.notice.state == "completed" then party = nil end
-    return { boot = state.boot, party = party, applicants = state.applicants, ended = state.ended }
+    return { boot = boot, party = party, applicants = applicants, ended = ended }
 end
 
+-- Takes the answer whole or not at all: everything that can raise is built before anything is assigned.
 function Session.TakeSync(sync)
-    if type(sync.cursor) == "string" then state.cursor = sync.cursor end
+    if type(sync.cursor) ~= "string" then error("a sync without a cursor") end
+    local myId = sync.me and sync.me.id
+    local notice = sync.notice
+    local party = notice and Wire.Party(notice, myId) or nil
+    local applicants = {}
+    if notice then
+        local statKey = Bosses.StatKey(notice.boss, notice.mode)
+        for i, a in ipairs(sync.applicants or {}) do applicants[i] = Wire.Applicant(a, statKey) end
+    end
+    local applications = {}
+    for i, a in ipairs(sync.applications or {}) do applications[i] = Wire.Application(a) end
+    local ended = sync.ended
+    local now = newsState(sync.boot, party, applicants, ended)
+    local news = News.Between(state.news, now)
+    state.cursor = sync.cursor
     state.boot = sync.boot
     takeNow(sync.now)
     if type(sync.nextPollSeconds) == "number" then state.nextSyncSeconds = sync.nextPollSeconds end
     state.syncTick = currentTick
-    local myId = sync.me and sync.me.id
-    local notice = sync.notice
     if type(myId) == "string" then state.myId = myId end
-    state.party = notice and Wire.Party(notice, myId) or nil
-    state.applicants = {}
-    if notice then
-        local statKey = Bosses.StatKey(notice.boss, notice.mode)
-        for i, a in ipairs(sync.applicants or {}) do state.applicants[i] = Wire.Applicant(a, statKey) end
-    end
-    state.applications = {}
-    for i, a in ipairs(sync.applications or {}) do
-        local app = Wire.Application(a)
-        state.applications[i] = app
+    state.party = party
+    state.applicants = applicants
+    state.applications = applications
+    for _, app in ipairs(applications) do
         if not state.sent[app.id] then state.sent[app.id] = { version = app.notice and app.notice.version } end
     end
-    state.ended = sync.ended
+    state.ended = ended
     state.wantsSync = false
-    local mine = state
-    local now = newsState()
-    local news = News.Between(state.news, now)
     state.news = now
+    local mine = state
     local sig = signature(sync)
     if sig == nil or sig ~= state.syncSignature then
         state.syncSignature = sig
@@ -231,7 +235,10 @@ function Session.TakeSync(sync)
     end
 end
 
-function Session.SyncUnchanged() state.syncTick = currentTick end
+function Session.SyncUnchanged()
+    state.syncTick = currentTick
+    state.wantsSync = false
+end
 
 local function partyState()
     return state.party and state.party.notice.state

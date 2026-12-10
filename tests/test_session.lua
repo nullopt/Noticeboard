@@ -107,6 +107,23 @@ function T.a_message_number_that_is_not_a_number_is_skipped()
     s.notice.messages[6] = Fixtures.message("6", "Tindra", "ready"); s.notice.messages[7] = Fixtures.message(7, "Tindra", "omw")
     assert(pcall(Session.TakeSync, s)); assert(#alerts == 1 and alerts[1] == "message")
 end
+function T.a_sync_that_cannot_be_taken_keeps_the_old_cursor()
+    Fixtures.start()
+    Session.TakeSync({ cursor = "b.4" })
+    local role = Session.Role()
+    local bad = Fixtures.memberSync()
+    bad.cursor = "b.5"
+    bad.notice.seats[1].member = 7
+    assert(not pcall(Session.TakeSync, bad))
+    assert(Session.Cursor() == "b.4" and Session.Role() == role)
+end
+
+function T.a_sync_without_a_cursor_cannot_be_taken()
+    Fixtures.start()
+    Session.TakeSync({ cursor = "b.4" })
+    assert(not pcall(Session.TakeSync, { notice = nil }))
+    assert(Session.Cursor() == "b.4")
+end
 function T.an_applicant_to_a_notice_with_no_boss_is_taken()
     for _, mode in ipairs({ "Normal", "Enrage 1000%" }) do
         Fixtures.start(); local s = Fixtures.hostSync(); s.notice.boss, s.notice.mode = nil, mode
