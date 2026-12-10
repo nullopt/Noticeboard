@@ -28,9 +28,17 @@ end
 function T.a_consent_from_version_2_asks_again()
     fresh(); Mock.db.account_You.consent = 2; Session.Reset(); assert(Session.Ready() == "consent")
 end
+-- The address is text to type: the plugin cannot open a browser. Gold, not link blue, so it promises no click.
 function T.the_screen_names_the_privacy_notice()
-    fresh({ consent = false }); Window.Open()
-    assert(Fake.has(dialogs()[1], "Full privacy notice: noticeboard.nullopt.com/privacy"))
+    fresh({ consent = false }); Window.Open(); local d = dialogs()[1]
+    assert(Fake.has(d, "Full privacy notice, to type into a browser:"))
+    local address
+    for _, t in ipairs(Fake.find(d, "Text")) do
+        if t.options.text == "noticeboard.nullopt.com/privacy" then address = t end
+    end
+    assert(address, "the address is a line of its own")
+    assert(address.options.colour == require("view/theme").GOLD, "the address is gold")
+    assert((address.options.x or 0) > 0, "the address is indented")
 end
 function T.not_now_stores_nothing_and_sends_nothing()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Not now")

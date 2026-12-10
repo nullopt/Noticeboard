@@ -44,7 +44,9 @@ end
 
 local function addBody(window, ticks)
     window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK. Nothing is sent until you accept.")
-    window:AddText("Full privacy notice: noticeboard.nullopt.com/privacy")
+    -- The plugin cannot open a browser, so the address is text to type: gold, not link blue, so it promises no click.
+    window:AddText("Full privacy notice, to type into a browser:")
+    window:AddText({ text = "noticeboard.nullopt.com/privacy", colour = Theme.GOLD, x = PAGE_PADDING + INDENT, maxLines = 1 })
     heading(window, "It reads from your game")
     bullet(window, "Your display name and your skill levels.")
     bullet(window, "Your kill count and best kill time at each boss, and your combat achievement points.")
