@@ -123,13 +123,16 @@ if hasHttp() then
     runStep(1)
 else
     add("permission | httpAccess=false (waiting: ppe noticeboard-probe httpAccess)")
-    Event.OptionalPermissionChanged.Subscribe(TICK_KEY, function(event)
-        if event.permissionName == "httpAccess" and event.enabled then
-            Event.OptionalPermissionChanged.Unsubscribe(TICK_KEY)
+    -- Checked every 25 ticks rather than by event: a console grant (ppe) may not raise OptionalPermissionChanged.
+    local function wait()
+        if hasHttp() then
             add("permission | httpAccess=true")
             runStep(1)
+        else
+            pending[#pending + 1] = { due = count + WATCH_EVERY, run = wait }
         end
-    end)
+    end
+    wait()
 end
 
 -- Called by the client when the plugin is disabled or the client closes (must be global).
