@@ -124,7 +124,7 @@ function T.a_sync_that_cannot_be_taken_keeps_the_old_cursor()
     Session.TakeSync({ cursor = "b.4" })
     local role = Session.Role()
     local bad = Fixtures.memberSync()
-    bad.cursor = "b.5"
+    bad.notice.boss = "newboss"
     bad.notice.seats[1].member = 7
     assert(not pcall(Session.TakeSync, bad))
     assert(Session.Cursor() == "b.4" and Session.Role() == role)
@@ -147,6 +147,21 @@ function T.one_malformed_notice_leaves_the_rest_of_the_board()
     Session.TakeBoard(board)
     assert(#Session.Notices() == 7)
     assert(Session.Notices()[3].id == "n4")
+end
+function T.a_board_with_a_notice_that_is_not_a_table_keeps_the_rest()
+    Fixtures.start()
+    local board = Fixtures.board()
+    table.insert(board.notices, 3, 5)
+    Session.TakeBoard(board)
+    assert(#Session.Notices() == 8)
+end
+function T.a_sync_with_records_that_are_not_tables_is_taken()
+    Fixtures.start()
+    local s = Fixtures.hostSync()
+    table.insert(s.applicants, 1, 7)
+    table.insert(s.applications, 1, true)
+    assert(pcall(Session.TakeSync, s))
+    assert(#Session.Applicants() == 3 and #Session.Applications() == 0)
 end
 function T.a_sync_without_a_cursor_cannot_be_taken()
     Fixtures.start()

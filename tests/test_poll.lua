@@ -223,7 +223,7 @@ function T.a_first_sync_the_session_cannot_take_is_held_back()
     Poll.Start()
     run(30)
     local sync = Fixtures.memberSync()
-    sync.notice.seats[1].member = 7
+    sync.notice.boss = "newboss"
     Mock.answer(last(), { status = 200, data = Json.Encode(sync) })
     Poll.SetTab(2)
     local at = count()

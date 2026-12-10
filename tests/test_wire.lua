@@ -33,6 +33,38 @@ function T.a_message_without_a_numeric_seq_is_dropped()
     local raw = Fixtures.party("n1", "member", { messages = { Fixtures.message("1", "Harrow", "ready") } })
     assert(#Wire.Party(raw, "p_me").messages == 0)
 end
+function T.a_message_with_a_bad_number_is_dropped()
+    local raw = Fixtures.party("n1", "member", { messages = {
+        Fixtures.message(1, "Harrow", "hop", "<col=ff0000>84"), Fixtures.message(2, "Harrow", "hop", {}),
+        Fixtures.message(3, "Harrow", "hop"), Fixtures.message(4, "Harrow", "ready", "5"),
+        Fixtures.message(5, "Harrow", "hop", 84) } })
+    local p = Wire.Party(raw, "p_me")
+    assert(#p.messages == 1)
+    assert(p.messages[1].seq == 5 and p.messages[1].text == "Hop to world 84")
+end
+function T.a_party_with_a_message_that_is_not_a_table_keeps_the_others()
+    local raw = Fixtures.party("n1", "member", { messages = { Fixtures.message(1, "Harrow", "ready") } })
+    table.insert(raw.messages, 1, 5)
+    local p = Wire.Party(raw, "p_me")
+    assert(#p.messages == 1 and p.messages[1].seq == 1)
+end
+function T.a_record_that_is_not_a_table_is_dropped()
+    assert(Wire.Notice(5) == nil)
+    assert(Wire.Applicant(7, "amascut") == nil)
+    assert(Wire.Application(true) == nil)
+    local raw = Fixtures.board().notices[1]
+    raw.seats[2] = 5
+    assert(Wire.Notice(raw) == nil)
+    raw = Fixtures.board().notices[1]
+    raw.requirements[1] = 5
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_seat_that_is_not_a_table_is_dropped_from_the_party()
+    local raw = Fixtures.party("n1", "member")
+    raw.seats[2] = 5
+    raw.seats[3].member = 7
+    assert(#Wire.Party(raw, "p_me").members == 3)
+end
 function T.names_lose_tags_and_stop_at_12_characters()
     local raw = Fixtures.party("n1", "member", { messages = { Fixtures.message(1, "Harrow", "ready") } })
     raw.host.name = "<col=ff0000>Mod Ash</col>"

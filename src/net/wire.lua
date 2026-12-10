@@ -57,6 +57,7 @@ end
 -- The fields of a notice the board and a party share, or nil when the server's notice is not one the plugin can
 -- draw. The seats are checked by the caller.
 local function noticeFields(src)
+    if type(src) ~= "table" then return nil end
     local boss = type(src.boss) == "string" and Bosses.Get(src.boss)
     if not boss or type(src.id) ~= "string" or not knownMode(boss, src.mode) or type(src.postedAt) ~= "number"
         or not inList(Choices.PURPOSES, src.purpose) or not inList(Choices.LOOT, src.loot)
@@ -88,8 +89,15 @@ function Wire.Notice(board)
     return n
 end
 
-local function messageText(m)
-    return Presets.Text(Presets.Get(m.preset), m.number)
+-- The preset of a message the plugin can show: a known preset, a numeric seq, a number when there is one and
+-- whenever the preset takes one.
+local function messagePreset(m)
+    if type(m) ~= "table" or type(m.seq) ~= "number" then return nil end
+    local preset = Presets.Get(m.preset)
+    if not preset then return nil end
+    if m.number ~= nil and type(m.number) ~= "number" then return nil end
+    if preset.takesNumber and m.number == nil then return nil end
+    return preset
 end
 
 -- A party the plugin cannot draw raises. Messages and seats it does not know are left out.
@@ -101,7 +109,7 @@ function Wire.Party(party, myId)
     local members = {}
     local hostId = type(party.host) == "table" and party.host.id or nil
     for _, s in ipairs(party.seats or {}) do
-        if knownRole(boss, s.role) then
+        if type(s) == "table" and knownRole(boss, s.role) and (s.member == nil or type(s.member) == "table") then
             local m = s.member
             n.seats[#n.seats + 1] = { role = s.role, member = m and cleanName(m.name) or nil }
             if m then
@@ -115,10 +123,11 @@ function Wire.Party(party, myId)
     end
     local messages = {}
     for _, m in ipairs(party.messages or {}) do
-        if Presets.Get(m.preset) and type(m.seq) == "number" then
+        local preset = messagePreset(m)
+        if preset then
             local from = type(m.from) == "table" and m.from or {}
             messages[#messages + 1] = { seq = m.seq, at = m.at, from = cleanName(from.name), fromId = from.id,
-                                        preset = m.preset, number = m.number, text = messageText(m) }
+                                        preset = m.preset, number = m.number, text = Presets.Text(preset, m.number) }
         end
     end
     return { notice = n, members = members, messages = messages }
@@ -129,8 +138,8 @@ end
 -- the notice's boss does not have.
 function Wire.Applicant(a, statKey)
     local boss = statKey and Bosses.Get((statKey:gsub(":hard$", "")))
-    if type(a.id) ~= "string" or not boss or not knownRole(boss, a.role) then return nil end
-    local v = a.values or {}
+    if type(a) ~= "table" or type(a.id) ~= "string" or not boss or not knownRole(boss, a.role) then return nil end
+    local v = type(a.values) == "table" and a.values or {}
     local player = type(a.player) == "table" and a.player or {}
     local values = { name = cleanName(player.name), levels = copy(v.levels or {}), levelSources = copy(v.levelSources),
                      points = v.points, loadout = copy(v.loadout) }
@@ -142,6 +151,7 @@ end
 
 -- Nil for an application without an id, with a status the plugin does not know, or whose notice fails validation.
 function Wire.Application(a)
+    if type(a) ~= "table" then return nil end
     local notice = type(a.notice) == "table" and Wire.Notice(a.notice)
     if type(a.id) ~= "string" or not STATUSES[a.status] or not notice then return nil end
     return { id = a.id, role = a.role, status = a.status, reason = a.reason, noticeId = notice.id, notice = notice }
