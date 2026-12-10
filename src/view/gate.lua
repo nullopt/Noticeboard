@@ -43,7 +43,8 @@ local function bullet(host, text)
 end
 
 local function addBody(window, ticks)
-    window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK. Nothing is sent until you accept.")
+    window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK, reached "
+        .. "through Cloudflare (USA). Nothing is sent until you accept.")
     -- The plugin cannot open a browser, so the address is text to type: gold, not link blue, so it promises no click.
     window:AddText("Full privacy notice, to type into a browser:")
     window:AddText({ text = "noticeboard.nullopt.com/privacy", colour = Theme.GOLD, x = PAGE_PADDING + INDENT, maxLines = 1 })
@@ -55,6 +56,8 @@ local function addBody(window, ticks)
     window:AddText("It never reads anything about another player from the game.")
     heading(window, "It sends to the server")
     bullet(window, "Your display name, so hosts and group members can see who you are.")
+    bullet(window, "A notice you post is public: anyone, with or without the plugin, "
+        .. "can see it with your name and world.")
     bullet(window, "The world you are on, while you are in a group, so the group can see who has hopped.")
     bullet(window, "The notices you post and the preset messages you send.")
     bullet(window, "When you apply to a group: the levels that notice asks for, and what you leave ticked below. A kill count, a best time or your points go only when that notice asks for them.")

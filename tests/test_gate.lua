@@ -24,9 +24,24 @@ end
 function T.a_consent_from_version_1_asks_again()
     fresh(); Mock.db.account_You.consent = 1; Session.Reset(); assert(Session.Ready() == "consent")
 end
--- Version 3 names the privacy notice, so an acceptance of version 2 asks again.
+-- Version 4 names Cloudflare and says a posted notice is public, so an acceptance of version 3 asks again.
 function T.a_consent_from_version_2_asks_again()
     fresh(); Mock.db.account_You.consent = 2; Session.Reset(); assert(Session.Ready() == "consent")
+end
+function T.a_consent_from_version_3_asks_again()
+    fresh(); Mock.db.account_You.consent = 3; Session.Reset(); assert(Session.Ready() == "consent")
+end
+function T.the_sharing_screen_says_a_posted_notice_is_public()
+    fresh({ consent = false }); Window.Open()
+    local line = "A notice you post is public: anyone, with or without the plugin, "
+        .. "can see it with your name and world."
+    assert(Fake.has(dialogs()[1], line))
+end
+function T.the_sharing_screen_names_cloudflare()
+    fresh({ consent = false }); Window.Open()
+    local first = "Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK, reached "
+        .. "through Cloudflare (USA). Nothing is sent until you accept."
+    assert(Fake.texts(dialogs()[1])[1] == first)
 end
 -- The address is text to type: the plugin cannot open a browser. Gold, not link blue, so it promises no click.
 function T.the_screen_names_the_privacy_notice()
@@ -46,7 +61,7 @@ function T.not_now_stores_nothing_and_sends_nothing()
 end
 function T.accepting_stores_consent_and_opens_the_board()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
-    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 3 and windows() == 1 and #dialogs() == 0)
+    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 4 and windows() == 1 and #dialogs() == 0)
 end
 function T.a_box_unticked_on_the_sharing_screen_is_saved()
     fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]

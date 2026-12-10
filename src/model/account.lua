@@ -3,8 +3,8 @@
 local Account = {}
 
 -- The number of the sharing screen's text. It goes up whenever what the plugin reads or sends changes, or what
--- the screen tells players about it (3: it names the privacy notice).
-Account.SHARING_VERSION = 3
+-- the screen tells players about it (4: it names Cloudflare and says a posted notice is public).
+Account.SHARING_VERSION = 4
 
 local DEFAULTS = { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 
