@@ -137,6 +137,11 @@ local function messagesSignature(party)
     return tostring(party.notice.id) .. "#" .. tostring(last and last.seq) .. "#" .. #party.messages
 end
 
+-- A box for a table that fills a column, as the messages list has. Placed straight in a grown column, a table took
+-- the column's width before the client had laid the column out, and kept its minimum width on a wide window; a box
+-- of its own hears its real width once the client has it.
+local function box(column) return column:AddContainer({}) end
+
 -- A table as high as its rows (at least one), under the header.
 local function fitHeight(rows) return HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #rows) end
 
@@ -231,7 +236,7 @@ local function addPartyTable(host, party, withRemove, withWorld)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
     local columns = {
         { key = "role", label = "Role", width = 85, render = colouredCell("role", plain) },
-        { key = "player", label = "Player", width = 120, render = colouredCell("player", plain) },
+        { key = "player", label = "Player", width = 110, render = colouredCell("player", plain) },
     }
     if withWorld then
         columns[#columns + 1] = { key = "world", label = "World", width = 50,
@@ -239,7 +244,7 @@ local function addPartyTable(host, party, withRemove, withWorld)
     end
     columns[#columns + 1] = { key = "status", label = "Status", width = 90,
                               render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) }
-    if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
+    if withRemove then columns[#columns + 1] = { label = "", width = 80, stretch = false, render = renderRemove } end
     local rows = partyRows(party)
     built.sigs.party = rowsSignature(rows, PARTY_KEYS)
     return table_(host, columns, rows, { height = partyHeight(rows) })
@@ -250,7 +255,7 @@ local function addParty(column, party, isHost)
         local shown = shownParty()
         return "Party" .. Theme.SEP .. (shown and Notice.SeatsText(shown.notice) or "")
     end)
-    built.party = addPartyTable(column, party, isHost, true)
+    built.party = addPartyTable(box(column), party, isHost, true)
 end
 
 -- Under the left column: what closing the window does.
@@ -408,7 +413,7 @@ local function buildHost(root, notice, party)
     end)
     local rows = applicantRows(notice, Session.Applicants())
     built.sigs.applicants = rowsSignature(rows, APPLICANT_KEYS)
-    built.applicants = table_(left, {
+    built.applicants = table_(box(left), {
         { key = "player", label = "Player", width = 85 },
         { key = "wants", label = "Wants", width = 70 },
         { key = "check", label = "Check", width = 180 },

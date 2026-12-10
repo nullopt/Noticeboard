@@ -299,8 +299,19 @@ end
 -- (about 436 units: window 1000 less borders, padding and the 16 gap, split 1.4 : 1).
 function T.the_hosts_party_table_fits_its_column()
     local page = asHost(build()); local sum = 18
-    for _, c in ipairs(tableOf(page, "role").options.columns) do sum = sum + c.width end
-    assert(sum <= 430, sum)
+    local cols = tableOf(page, "role").options.columns
+    for _, c in ipairs(cols) do sum = sum + c.width end
+    assert(sum <= 436, sum)
+    assert(cols[#cols].width >= 80, "Remove needs 80 to show its label")   -- it does not stretch
+end
+-- The party and applicants tables each sit in a box of their own, like the messages: placed straight in the column,
+-- a table took the column's width before the client had laid it out, and kept its minimum width on a wide window.
+function T.the_party_tables_fill_through_a_box_of_their_own()
+    local page = asHost(build()); local left = columns(page)
+    for _, key in ipairs({ "role", "player" }) do
+        local box = tableOf(page, key).parent
+        assert(box ~= left and box.kind == "Container" and box.parent == left and box.options.width == nil, key)
+    end
 end
 function T.a_poll_keeps_the_tab_while_its_shape_holds()
     local page = asHost(build()); local party, applicants = tableOf(page, "role"), tableOf(page, "player")
