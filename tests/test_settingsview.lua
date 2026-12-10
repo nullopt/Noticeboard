@@ -106,4 +106,9 @@ function T.only_a_reset_redraws_the_view()
     Session.Reset(); local now = Fake.roots[#Fake.roots]; assert(view.destroyed and now.kind == "SimpleView" and not now.destroyed)
     View.Destroy(); Session.Reset(); assert(Fake.roots[#Fake.roots] == now)   -- a destroyed view stays destroyed
 end
+-- With the settings window shut nothing is drawn: opening it again raises SettingsLayerReady, which draws afresh.
+function T.a_reset_with_the_settings_window_shut_draws_nothing()
+    local layer = { width = 572, height = 300 }; Fixtures.start(); View.Mount(layer); local view = Fake.roots[#Fake.roots]
+    layer.visibleGlobal = false; Session.Reset(); assert(not view.destroyed and Fake.roots[#Fake.roots] == view)
+end
 return T

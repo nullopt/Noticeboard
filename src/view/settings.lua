@@ -38,9 +38,16 @@ local function change(fn)
     end
 end
 
+-- A reset redraws the view, unless the settings window is shut (or its layer gone): opening it raises
+-- SettingsLayerReady, which draws it afresh, so nothing is made for a window nobody can see.
 local function onSessionChange(what)
     if what ~= "reset" or not view then return end
-    if changing then stale = true else UiLog.Safely(SettingsView.Mount, layer) end
+    if changing then
+        stale = true
+        return
+    end
+    local ok, shown = pcall(function() return layer.visibleGlobal end)
+    if ok and shown ~= false then UiLog.Safely(SettingsView.Mount, layer) end
 end
 
 -- A change applies only the box clicked: the other ticks on screen may be the last character's.
