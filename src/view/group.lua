@@ -224,15 +224,21 @@ local function renderRemove(cell, row, width, height)
         { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
--- Role, Player, World, Status, and for the host a last column with Remove.
-local function addPartyTable(host, party, withRemove)
+-- Role, Player, World, Status, and for the host a last column with Remove. A finished group has no World: worlds
+-- no longer matter, and its narrower table would cut off Status. The widths are minimums the table stretches; with
+-- Remove and a mass's scrollbar they fit the party column at the default window width.
+local function addPartyTable(host, party, withRemove, withWorld)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
     local columns = {
-        { key = "role", label = "Role", width = 90, render = colouredCell("role", plain) },
-        { key = "player", label = "Player", width = 130, render = colouredCell("player", plain) },
-        { key = "world", label = "World", width = 60, render = colouredCell("world", function(row) return row.worldColour or Theme.MUTED end) },
-        { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
+        { key = "role", label = "Role", width = 85, render = colouredCell("role", plain) },
+        { key = "player", label = "Player", width = 120, render = colouredCell("player", plain) },
     }
+    if withWorld then
+        columns[#columns + 1] = { key = "world", label = "World", width = 50,
+                                  render = colouredCell("world", function(row) return row.worldColour or Theme.MUTED end) }
+    end
+    columns[#columns + 1] = { key = "status", label = "Status", width = 90,
+                              render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) }
     if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
     local rows = partyRows(party)
     built.sigs.party = rowsSignature(rows, PARTY_KEYS)
@@ -244,7 +250,7 @@ local function addParty(column, party, isHost)
         local shown = shownParty()
         return "Party" .. Theme.SEP .. (shown and Notice.SeatsText(shown.notice) or "")
     end)
-    built.party = addPartyTable(column, party, isHost)
+    built.party = addPartyTable(column, party, isHost, true)
 end
 
 -- Under the left column: what closing the window does.
@@ -335,7 +341,7 @@ local function addAfterwards(root)
     local finished = Session.Finished()
     if finished then
         title(root, "Your " .. bossName(finished.notice) .. " group is complete.")
-        built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, false)
+        built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, false, false)
     end
 end
 

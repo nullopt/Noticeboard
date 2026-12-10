@@ -105,7 +105,10 @@ end
 
 local function sendSync()
     local mine = generation
-    Api.Sync(Session.Cursor(), MyWorld.Read(), function(result)
+    -- The world goes only while I am in a group, as the sharing screen says; 0 when the friends list cannot be read,
+    -- so the group sees it as unknown rather than the last world I sent.
+    local world = Session.Party() and (MyWorld.Read() or 0) or nil
+    Api.Sync(Session.Cursor(), world, function(result)
         if result.ok and result.status == 200 and type(result.body) == "table" then
             Session.TakeSync(result.body)
         elseif result.ok and result.status == 204 then

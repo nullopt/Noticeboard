@@ -288,6 +288,20 @@ function T.a_completed_group_lists_its_members()
     assert(Fake.has(page, "Your Amascut group is complete.") and row(page, "role", 1).player:find("Harrow", 1, true))
     assert(not pcall(Fake.click, page, "Leave group"))
 end
+-- A finished group's table has no World column: worlds no longer matter, and its narrow table would cut off Status.
+function T.a_completed_group_has_no_world_column()
+    local page = sync(build(), Fixtures.party("n1", "member", { seat = 4, state = "completed" }), nil, { nextPollSeconds = 0 })
+    for _, c in ipairs(tableOf(page, "role").options.columns) do assert(c.key ~= "world") end
+    local sum = 0; for _, c in ipairs(tableOf(page, "role").options.columns) do sum = sum + c.width end
+    assert(sum <= 320, sum)   -- the finished group's container is 320 wide
+end
+-- The host's table, with Remove and a mass's scrollbar (18), fits the party column at the default window width
+-- (about 436 units: window 1000 less borders, padding and the 16 gap, split 1.4 : 1).
+function T.the_hosts_party_table_fits_its_column()
+    local page = asHost(build()); local sum = 18
+    for _, c in ipairs(tableOf(page, "role").options.columns) do sum = sum + c.width end
+    assert(sum <= 430, sum)
+end
 function T.a_poll_keeps_the_tab_while_its_shape_holds()
     local page = asHost(build()); local party, applicants = tableOf(page, "role"), tableOf(page, "player")
     asHost(page, function(p, apps)

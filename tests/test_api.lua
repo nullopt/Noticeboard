@@ -17,6 +17,8 @@ function T.sync_sends_the_world_when_known()
     fresh("k"); Api.Sync("c", 205, function() end); assert(Mock.requests[1].path == "/sync?cursor=c&world=205")
     Mock.answer(Mock.requests[1], { status = 204 })   -- one request at a time
     Api.Sync("c", nil, function() end); assert(Mock.requests[2].path == "/sync?cursor=c")
+    Mock.answer(Mock.requests[2], { status = 204 })
+    Api.Sync("c", 0, function() end); assert(Mock.requests[3].path == "/sync?cursor=c&world=0")
 end
 function T.registers_before_the_first_keyed_call()
     fresh(nil); local got; Api.Sync("", nil, function(r) got = r end)
@@ -78,7 +80,7 @@ function T.every_endpoint_has_its_path_and_body()
         { function(d) Api.Values("a_1", { levels = { Magic = 99 } }, d) end, "POST", "/applications/a_1/values", '{"values":{"levels":{"Magic":99}}}' },
         { function(d) Api.Card("a_1", d) end, "GET", "/applications/a_1", nil },
         { function(d) Api.Delete(d) end, "POST", "/me/delete", "{}" },
-        { function(d) Api.Sync("3f a.1", d) end, "GET", "/sync?cursor=3f%20a.1", nil },
+        { function(d) Api.Sync("3f a.1", nil, d) end, "GET", "/sync?cursor=3f%20a.1", nil },
     }
     for i, c in ipairs(calls) do
         c[1](function() end); local r = Mock.requests[i]

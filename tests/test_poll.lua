@@ -18,7 +18,7 @@ local function answerSync(parts) Mock.answer(last(), { status = 200, data = Json
 local function answerBoard() Mock.answer(last(), { status = 200, data = Json.Encode(Fixtures.board()) }) end
 function T.nothing_is_sent_before_start() start(); run(3000); assert(count() == 0) end
 function T.start_syncs_then_fetches_the_board()
-    start(); Poll.Start(); run(30); assert(count() == 1 and last().path == "/sync?cursor=&world=84")
+    start(); Poll.Start(); run(30); assert(count() == 1 and last().path == "/sync?cursor=")
     answerSync({ cursor = "b.4" }); run(30); assert(count() == 2 and last().path == "/board"); answerBoard(); assert(#Session.Notices() == 8)
 end
 function T.the_board_comes_every_20_seconds_on_the_board_tab_only()
@@ -29,8 +29,8 @@ function T.the_board_comes_every_20_seconds_on_the_board_tab_only()
 end
 function T.sync_follows_the_servers_pace()
     start(); Poll.Start(); run(30); answerSync({ cursor = "b.4", nextPollSeconds = 3 }); Poll.SetTab(2); local at = count()
-    run(100); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.4&world=84")
-    Mock.answer(last(), { status = 204 }); run(100); assert(count() == at + 1); run(100); assert(count() == at + 2 and last().path == "/sync?cursor=b.4&world=84")
+    run(100); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.4")
+    Mock.answer(last(), { status = 204 }); run(100); assert(count() == at + 1); run(100); assert(count() == at + 2 and last().path == "/sync?cursor=b.4")
     answerSync({ cursor = "b.5", nextPollSeconds = 0 }); run(3000); assert(count() == at + 2)
 end
 function T.no_poll_while_a_request_is_in_flight()
@@ -39,7 +39,7 @@ end
 function T.an_action_answer_restarts_the_sync_clock()
     start(); Poll.Start(); run(30); answerSync(); run(30); answerBoard(); Poll.SetTab(2); Session.Apply("n2", "DPS"); local at = count()
     Mock.answer(last(), { status = 201, data = Json.Encode({ id = "a_9", sync = Fixtures.sync({ cursor = "b.6", nextPollSeconds = 5 }) }) })
-    run(200); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.6&world=84")
+    run(200); assert(count() == at); run(100); assert(count() == at + 1 and last().path == "/sync?cursor=b.6")
 end
 function T.stop_stops()
     start(); Poll.Start(); run(30); Poll.Stop(); assert(Mock.subscribers.Logic == nil or Mock.subscribers.Logic["noticeboard-poll"] == nil)
@@ -108,7 +108,7 @@ end
 function T.a_late_no_key_repeats_once_and_starts_nothing_more()
     start(); Poll.Start(); run(30); Poll.Stop()
     Mock.answer(last(), { status = 401, data = '{"error":"no_key"}' }); assert(count() == 2 and last().path == "/register")
-    Mock.answer(last(), { status = 200, data = '{"key":"k2","playerId":"p_me"}' }); assert(count() == 3 and last().path == "/sync?cursor=&world=84")
+    Mock.answer(last(), { status = 200, data = '{"key":"k2","playerId":"p_me"}' }); assert(count() == 3 and last().path == "/sync?cursor=")
     answerSync(hosting({ meets("a_1", "Mossgiant") })); assert(count() == 3); run(3000); assert(count() == 3)
 end
 function T.a_hidden_window_does_not_poll()
@@ -158,16 +158,19 @@ function T.opening_again_costs_no_request()
     Poll.Stop(); Poll.Start(); run(60); assert(count() == at + 1 and last().path:find("^/sync")); answerSync(); run(60)
     assert(count() == at + 1)                                                                          -- the board was fetched under 5 seconds ago
 end
--- The check-in carries the world the friends list shows, so the group sees who has hopped; none when unreadable.
-function T.sync_carries_the_friends_list_world()
-    start(); Mock.friendsWorld = "World 205"; Poll.Start(); run(30); assert(last().path == "/sync?cursor=&world=205", last().path)
-    answerSync({ cursor = "b.4", nextPollSeconds = 3 }); Poll.SetTab(2); Mock.friendsWorld = nil; run(200)   -- no board fetch
-    assert(last().path == "/sync?cursor=b.4", last().path)
+-- The check-in carries the world only while I am in a group (the sharing screen says so): the friends list's
+-- world, or 0 when it cannot be read, so the group sees it as unknown rather than a stale world.
+function T.sync_carries_the_world_only_in_a_group()
+    start(); Mock.friendsWorld = "World 205"; Poll.Start(); run(30); assert(last().path == "/sync?cursor=", last().path)
+    answerSync({ cursor = "b.4", nextPollSeconds = 3, notice = Fixtures.party("n1", "member", { seat = 4 }) }); Poll.SetTab(2); run(200)
+    assert(last().path == "/sync?cursor=b.4&world=205", last().path)
+    Mock.answer(last(), { status = 204 }); Mock.friendsWorld = nil; run(200)
+    assert(last().path == "/sync?cursor=b.4&world=0", last().path)
 end
 function T.a_world_hop_only_pauses()
     start(); local lost = 0; Poll.OnLost(function() lost = lost + 1 end); Poll.Start(); run(30); answerSync({ cursor = "b.4", nextPollSeconds = 3 }); Poll.SetTab(2)
     local at, player = count(), Mock.player; Mock.player = nil; run(500); assert(count() == at and lost == 0 and Poll.Running())
-    Mock.player = player; run(60); assert(count() == at + 1 and last().path == "/sync?cursor=b.4&world=84" and lost == 0)
+    Mock.player = player; run(60); assert(count() == at + 1 and last().path == "/sync?cursor=b.4" and lost == 0)
 end
 function T.switching_character_resets()
     start(); local lost = 0; Poll.OnLost(function() lost = lost + 1 end); Poll.Start(); run(30); answerSync({ nextPollSeconds = 3 }); local at = count()
