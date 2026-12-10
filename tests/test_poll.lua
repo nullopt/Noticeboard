@@ -246,6 +246,21 @@ function T.a_long_retry_after_waits_ten_minutes_at_most()
     Mock.answer(last(), { status = 429, data = '{"error":"slow_down"}', header = "Retry-After: 86400" }); Poll.SetTab(2)
     run(30000 - 60); assert(count() == at); run(120); assert(count() == at + 1)
 end
+-- A Retry-After of 0 cannot shorten the backoff: the sync pace of 5 seconds doubles for each failure in a row.
+function T.a_retry_after_of_zero_still_backs_off()
+    start()
+    Poll.Start()
+    run(30)
+    answerSync({ nextPollSeconds = 5 })
+    Poll.SetTab(2)
+    local at = count()
+    for _ = 1, 3000 / 25 do
+        run(25)
+        local r = last()
+        if r.active then Mock.answer(r, { status = 429, data = "", header = "Retry-After: 0" }) end
+    end
+    assert(count() - at >= 2 and count() - at <= 4, count() - at)
+end
 function T.a_refusal_that_cannot_get_better_stops_the_loop()
     start(); Poll.Start(); run(30); Mock.answer(last(), { status = 403, data = '{"error":"banned"}' }); local at = count()
     assert(alerts[#alerts].kind == "error" and alerts[#alerts].data.text == "This account or connection is blocked from Noticeboard.")

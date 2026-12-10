@@ -90,17 +90,15 @@ local function succeeded(which)
     Session.SetOnline(true)
 end
 
--- Holds the poll back: as long as the server said (at most ten minutes), else its interval doubled for each failure
--- in a row, at most two minutes.
+-- Holds the poll back: its interval doubled for each failure in a row (at most two minutes), or the server's
+-- Retry-After (at most ten minutes) when that is longer. The longer of the two is used.
 local function failed(which, result, interval)
     local hold = holds[which]
     hold.failures = hold.failures + 1
-    local wait = result.retryAfter
-    if type(wait) == "number" then
-        wait = math.min(MAX_RETRY_AFTER, wait)
-    else
-        if interval <= 0 then interval = FALLBACK_SECONDS end
-        wait = math.min(MAX_WAIT, interval * 2 ^ hold.failures)
+    if interval <= 0 then interval = FALLBACK_SECONDS end
+    local wait = math.min(MAX_WAIT, interval * 2 ^ hold.failures)
+    if type(result.retryAfter) == "number" then
+        wait = math.max(wait, math.min(MAX_RETRY_AFTER, result.retryAfter))
     end
     hold.until_ = (now or 0) + TICKS_PER_SECOND * wait
     Session.SetOnline(false)
