@@ -74,14 +74,11 @@ local function runTicks(n)
         Mock.fire("Logic", { logicTick = windowTick })
     end
 end
-local function hostWithTwoWaiting()
+local function hostWithOneWaiting()
     Fixtures.start()
     Fixtures.host()
     local sync = Fixtures.hostSync()
-    sync.applicants = require("net/json").Array({
-        Fixtures.meets("a_1", "Mossgiant"),
-        Fixtures.meets("a_2", "Quillon"),
-    })
+    sync.applicants = require("net/json").Array({ Fixtures.meets("a_1", "Mossgiant") })
     return sync
 end
 function T.closing_sends_nothing_more()
@@ -102,7 +99,7 @@ function T.closing_sends_nothing_more()
     Window.Shutdown()
 end
 function T.closing_with_a_follow_up_in_flight_does_not_block_later_follow_ups()
-    local sync = hostWithTwoWaiting()
+    local sync = hostWithOneWaiting()
     sync.notice.autoAccept = true
     Window.Open()
     runTicks(30)
@@ -115,7 +112,7 @@ function T.closing_with_a_follow_up_in_flight_does_not_block_later_follow_ups()
     assert(Mock.requests[#Mock.requests].path:find("^/sync"), Mock.requests[#Mock.requests].path)
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = require("net/json").Encode(sync) })
     assert(#Mock.requests > before)
-    assert(Mock.requests[#Mock.requests].path == "/applications/a_2/accept", Mock.requests[#Mock.requests].path)
+    assert(Mock.requests[#Mock.requests].path == "/applications/a_1/accept", Mock.requests[#Mock.requests].path)
     Window.Shutdown()
 end
 function T.closing_and_opening_quickly_sends_one_sync()

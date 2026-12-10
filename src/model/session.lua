@@ -589,8 +589,7 @@ local function autoAccept()
     if not notice or not notice.autoAccept then return false end
     for _, a in ipairs(state.applicants) do
         if a.meetsAll and not state.tried[a.id] then
-            state.tried[a.id] = true
-            followRequest(function(cb) Api.Accept(a.id, cb) end)
+            followRequest(function(cb) Api.Accept(a.id, cb) end, function() state.tried[a.id] = true end)
             return true
         end
     end
