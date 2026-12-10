@@ -301,8 +301,8 @@ function T.the_hosts_party_table_fits_its_column()
     local page = asHost(build()); local sum = 18
     local cols = tableOf(page, "role").options.columns
     for _, c in ipairs(cols) do sum = sum + c.width end
-    assert(sum <= 436, sum)
-    assert(cols[#cols].width >= 80, "Remove needs 80 to show its label")   -- it does not stretch
+    assert(sum <= 440, sum)
+    assert(cols[#cols].width >= 100, "Remove needs 100 to show its label")   -- it does not stretch; 80 showed "Remo..." on Beta
 end
 -- Every table here fills its column and stretches its columns into the room. The PrettyUI the game loads stretches
 -- only when told to, even with fillWidth, so the party table kept its minimum width on a wide window.

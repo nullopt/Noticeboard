@@ -233,8 +233,8 @@ end
 local function addPartyTable(host, party, withRemove, withWorld)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
     local columns = {
-        { key = "role", label = "Role", width = 85, render = colouredCell("role", plain) },
-        { key = "player", label = "Player", width = 110, render = colouredCell("player", plain) },
+        { key = "role", label = "Role", width = 80, render = colouredCell("role", plain) },
+        { key = "player", label = "Player", width = 100, render = colouredCell("player", plain) },
     }
     if withWorld then
         columns[#columns + 1] = { key = "world", label = "World", width = 50,
@@ -242,7 +242,7 @@ local function addPartyTable(host, party, withRemove, withWorld)
     end
     columns[#columns + 1] = { key = "status", label = "Status", width = 90,
                               render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) }
-    if withRemove then columns[#columns + 1] = { label = "", width = 80, stretch = false, render = renderRemove } end
+    if withRemove then columns[#columns + 1] = { label = "", width = 100, stretch = false, render = renderRemove } end
     local rows = partyRows(party)
     built.sigs.party = rowsSignature(rows, PARTY_KEYS)
     return table_(host, columns, rows, { height = partyHeight(rows) })
