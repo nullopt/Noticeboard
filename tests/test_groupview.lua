@@ -37,7 +37,7 @@ function T.not_in_a_group() local page, seen = build(); assert(Fake.has(page, "Y
 -- open seat dimmed as "open on the board".
 function T.party_table()
     local page = join(build()); local t = tableOf(page, "role"); local rows = t.options.rows
-    assert(Fake.has(page, "Party - 4 / 5") and #rows == 5 and t.options.columns[3].label == "Status")
+    assert(Fake.has(page, "Party - 4 / 5") and #rows == 5 and t.options.columns[4].label == "Status")
     assert(rows[1].player == "Harrow (host)" and rows[4].player == "You" and rows[4].status == "Not ready" and rows[4].statusColour == Theme.MUTED)
     assert(rows[5].player == "open on the board" and rows[5].status == "" and rows[5].muted == true)
 end
@@ -211,6 +211,53 @@ end
 function T.an_away_member_says_away()
     local page = asMember(build(), function(party) party.seats[2].member.away = true end); assert(row(page, "role", 2).status == "Away")
     assert(row(page, "role", 2).statusColour == Theme.MUTED)
+end
+-- The World column: every member's world, green on the group's world (the latest hop, else the notice's), amber
+-- elsewhere, dimmed when away (the last world they sent), empty when unknown.
+local function worldCell(page, i)
+    local t = tableOf(page, "role"); local column
+    for _, c in ipairs(t.options.columns) do if c.key == "world" then column = c end end
+    local host = prettyui.SimpleView.new({}, { categoryID = "auto" })
+    column.render(host.content, t.options.rows[i], column.width, 30)
+    return Fake.find(host, "Text")[1]
+end
+function T.the_party_shows_each_members_world()
+    local page = asMember(build(), function(party)
+        party.seats[1].member.world, party.seats[2].member.world = 84, 85
+        party.messages = { Fixtures.message(1, "Harrow", "hop", 84) }
+    end)
+    local t = tableOf(page, "role"); assert(t.options.columns[3].label == "World", t.options.columns[3].label)
+    assert(worldCell(page, 1).content == "84" and worldCell(page, 1).rgba == Theme.STATUS.ready)
+    assert(worldCell(page, 2).content == "85" and worldCell(page, 2).rgba == Theme.TONE.warn)
+end
+function T.the_latest_hop_sets_the_target()
+    local page = asMember(build(), function(party)
+        party.seats[2].member.world = 85
+        party.messages = { Fixtures.message(1, "Harrow", "hop", 84), Fixtures.message(2, "Harrow", "hop", 85) }
+    end)
+    assert(worldCell(page, 2).rgba == Theme.STATUS.ready)
+end
+function T.with_no_hop_the_notices_world_is_the_target()
+    local page = asMember(build(), function(party) party.seats[2].member.world = 84 end)   -- n1 is on 84
+    assert(worldCell(page, 2).rgba == Theme.STATUS.ready)
+end
+function T.an_away_members_world_is_muted()
+    local page = asMember(build(), function(party) party.seats[2].member.world, party.seats[2].member.away = 85, true end)
+    assert(worldCell(page, 2).content == "85" and worldCell(page, 2).rgba == Theme.MUTED)
+end
+function T.a_member_without_a_world_shows_nothing()
+    local page = asMember(build()); assert(worldCell(page, 2).content == "")
+end
+-- A hop gives the party table new rows in place (the signature includes the world), without rebuilding it.
+function T.a_hop_updates_the_party()
+    local page = asMember(build(), function(party) party.seats[2].member.world = 84 end)
+    local before = tableOf(page, "role")
+    asMember(page, function(party) party.seats[2].member.world = 85 end)
+    assert(tableOf(page, "role") == before and worldCell(page, 2).content == "85" and worldCell(page, 2).rgba == Theme.TONE.warn)
+end
+function T.the_party_column_is_wider_than_the_talk()
+    local left, right = columns(join(build()))
+    assert(left.options.grow == 1.4 and right.options.grow == 1, tostring(left.options.grow) .. " " .. tostring(right.options.grow))
 end
 function T.the_host_can_remove_a_member_but_not_themselves()
     local page = asHost(build()); assert(lastCell(page, "role", 4) == nil and lastCell(page, "role", 5) == nil)   -- me, and an open seat

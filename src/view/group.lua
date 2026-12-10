@@ -128,7 +128,7 @@ local function rowsSignature(rows, keys)
     return table.concat(out, "\30")
 end
 
-local PARTY_KEYS = { "id", "me", "role", "player", "status", "muted" }
+local PARTY_KEYS = { "id", "me", "role", "player", "world", "worldColour", "status", "muted" }
 local APPLICANT_KEYS = { "id", "player", "wants", "check" }
 
 -- The messages are only ever added to: the group, the newest number and how many stand for them all.
@@ -174,17 +174,35 @@ local function shownParty()
     return Session.Party() or Session.Finished()
 end
 
+-- The world the group is meant to be on: the latest "Hop to world N", else the notice's own world.
+local function targetWorld(party)
+    for i = #(party.messages or {}), 1, -1 do
+        local m = party.messages[i]
+        if m.preset == "hop" and type(m.number) == "number" then return m.number end
+    end
+    return party.notice and party.notice.world
+end
+
+-- A member's world, so the host sees who has not hopped: green on the target, amber elsewhere, dimmed when the
+-- member is away (it is the last world they sent before their window closed).
+local function worldColour(m, target)
+    if m.away then return Theme.MUTED end
+    return m.world == target and Theme.STATUS.ready or Theme.TONE.warn
+end
+
 -- One row per seat. A mass lists its key seats and its members, and counts its other open seats in one last row,
 -- so a 50-seat mass does not draw 50 rows of cells on every change.
 local function partyRows(party)
     local rows, openPast = {}, 0
     local mass = party.notice and party.notice.purpose == "mass"
+    local target = targetWorld(party)
     for i, m in ipairs(party.members) do
         if m.name then
             local player = m.name
             if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
             local status = m.away and "Away" or m.status
-            rows[#rows + 1] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status) }
+            rows[#rows + 1] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status),
+                                world = m.world and tostring(m.world) or "", worldColour = m.world and worldColour(m, target) or nil }
         elseif mass and i > Bosses.MASS_KEY_SEATS then
             openPast = openPast + 1
         else
@@ -206,12 +224,13 @@ local function renderRemove(cell, row, width, height)
         { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
--- Role, Player, Status, and for the host a last column with Remove.
+-- Role, Player, World, Status, and for the host a last column with Remove.
 local function addPartyTable(host, party, withRemove)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
     local columns = {
         { key = "role", label = "Role", width = 90, render = colouredCell("role", plain) },
         { key = "player", label = "Player", width = 130, render = colouredCell("player", plain) },
+        { key = "world", label = "World", width = 60, render = colouredCell("world", function(row) return row.worldColour or Theme.MUTED end) },
         { key = "status", label = "Status", width = 100, render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) },
     }
     if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
@@ -327,10 +346,11 @@ local function buildNone(root)
     root:AddSimpleButton("Post a notice", function() built.actions.post() end)
 end
 
--- Two columns, like the mockup (screen 5): the party on the left, the talk on the right, 1 : 1.2.
+-- Two columns, like the mockup (screen 5): the party on the left, the talk on the right. The party is the wider,
+-- 1.4 : 1 (the owner, 2026-12-10): it has a World column, and messages are short presets.
 local function columns(root)
     local row = root:AddContainer({ direction = "row", gap = 16 })
-    return row:AddContainer({ width = 300, grow = 1 }), row:AddContainer({ width = 360, grow = 1.2 })
+    return row:AddContainer({ width = 300, grow = 1.4 }), row:AddContainer({ width = 360, grow = 1 })
 end
 
 local function buildMember(root, party)
