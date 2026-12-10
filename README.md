@@ -1,4 +1,4 @@
-![Noticeboard: post your boss group, requirements checked for you](listing/banner.png)
+![Noticeboard: host a boss group, every applicant checked for you](listing/banner.png)
 
 # Noticeboard - Grouping Reimagined
 
