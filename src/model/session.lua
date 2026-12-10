@@ -59,7 +59,7 @@ local function fresh(me)
         party = nil, applicants = {}, applications = {}, ended = nil,
         sent = {},   -- per application ID: { version, loadout } its values were built from and sent with (by Apply,
                      -- or the version alone on first sight)
-        inFlight = {},   -- the actions waiting for an answer, by function and ID ("Apply n2")
+        inFlight = {},   -- the actions waiting for an answer, by function and ID ("Apply n2"): each one's done, or true
         news = nil,      -- the last sync as News compares it (nil before the first)
         followBusy = false,   -- a follow-up request is waiting for its answer
         tried = {},      -- applicant IDs auto-accept has already tried, whatever the answer
@@ -77,6 +77,8 @@ end
 
 function Session.Reset()
     Http.Reset()   -- nothing queued goes out under another character's key
+    local waiting = state.inFlight
+    state.inFlight = {}
     state = fresh(Me.Read())
     local name, record = state.name, state.record
     Api.Use({
@@ -90,6 +92,11 @@ function Session.Reset()
             if name then Account.Save(name, record) end
         end,
     })
+    -- Http.Reset dropped their answers, which will never come: a form waiting on one hears false, so nobody keeps
+    -- waiting.
+    for _, done in pairs(waiting) do
+        if type(done) == "function" then UiLog.Safely(done, false) end
+    end
     changed("reset")
 end
 
@@ -314,7 +321,7 @@ end
 
 -- Sends one request, unless the same one (key: the function and its ID) is still waiting for its answer.
 -- request(onDone) makes it. on.ok(body) runs before the answer's sync is taken, on.fail(result) after the error
--- alert, on.done(ok) last. An answer that arrives after a reset is dropped.
+-- alert, on.done(ok) last. A reset ends the wait with on.done(false); an answer that arrives after it is dropped.
 local function send(key, request, on)
     on = on or {}
     if state.inFlight[key] then
@@ -322,10 +329,14 @@ local function send(key, request, on)
         return
     end
     local mine = state
-    mine.inFlight[key] = true
+    mine.inFlight[key] = on.done or true
     local ok, err = pcall(request, function(result)
         if state ~= mine then
-            if on.done then on.done(false) end   -- a reset dropped the answer; it changes nothing, but nobody keeps waiting
+            -- A reset dropped the answer. It changes nothing; Reset has already told on.done unless the key is still
+            -- here, and then it is told now, so nobody keeps waiting and nobody hears twice.
+            local waiting = mine.inFlight[key]
+            mine.inFlight[key] = nil
+            if waiting and on.done then on.done(false) end
             return
         end
         mine.inFlight[key] = nil

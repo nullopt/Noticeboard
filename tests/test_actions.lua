@@ -239,6 +239,6 @@ function T.an_answer_after_a_reset_changes_nothing_but_ends_the_wait()
                     seats = { { role = "Base tank", member = "You" }, { role = "DPS" } } }
     Session.Pin(draft, 0, function(ok) results[#results + 1] = ok end); local r = last()
     Session.Reset(); Mock.answer(r, { status = 201, data = Json.Encode({ id = "n_9", sync = Fixtures.hostSync() }) })
-    assert(#results <= 1 and results[1] ~= true and Session.Role() == "none")
+    assert(#results == 1 and results[1] == false and Session.Role() == "none", "done ran " .. #results .. " times")
 end
 return T
