@@ -51,7 +51,7 @@ function T.a_fast_server_pace_is_held_to_five_seconds()
     Poll.SetTab(2)
     local at = count()
     runAnswering(3000)
-    assert(count() - at <= 12, count() - at)
+    assert(count() - at >= 8 and count() - at <= 12, count() - at)
 end
 
 function T.a_fast_server_pace_in_a_group_is_held_to_three_seconds()
@@ -62,7 +62,7 @@ function T.a_fast_server_pace_in_a_group_is_held_to_three_seconds()
     Poll.SetTab(2)
     local at = count()
     runAnswering(3000)
-    assert(count() - at <= 20, count() - at)
+    assert(count() - at >= 15 and count() - at <= 20, count() - at)
 end
 
 function T.a_fast_board_pace_is_held_to_twenty_seconds()
