@@ -3,9 +3,9 @@ local T = {}
 local tick
 local function run()
     Mock.install(); Mock.player = { name = "Olaf\194\160B", levels = {} }; tick = 0
-    local print_ = print; print = function() end
+    local print_, log_ = print, log; print, log = function() end, nil
     dofile("tools/probe/main.lua")
-    print = print_
+    print, log = print_, log_
 end
 local function ticks(n) for _ = 1, n do tick = tick + 1; Mock.fire("Logic", { logicTick = tick }) end end
 local function answerAll()

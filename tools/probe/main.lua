@@ -4,7 +4,7 @@
 local REPORT_KEY, TICK_KEY = "probe_report", "noticeboard-probe"
 local WATCH_TICKS, WATCH_EVERY, CANCEL_WAIT = 3000, 25, 100
 
-local say = print        -- to the client console; captured at load so the tests can silence it
+local say = log or print -- the client's Lua console (log); captured at load so the tests can silence it
 local lines = {}
 local count = 0          -- logic ticks since loading
 local pending = {}       -- { due = tick, run = fn }
