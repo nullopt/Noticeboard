@@ -130,13 +130,23 @@ function T.a_sync_that_cannot_be_taken_keeps_the_old_cursor()
     assert(Session.Cursor() == "b.4" and Session.Role() == role)
 end
 
-function T.a_sync_whose_application_has_no_id_is_taken_whole()
+function T.a_sync_whose_application_has_no_id_leaves_it_out_and_is_taken()
     Fixtures.start()
     Session.TakeSync({ cursor = "b.4" })
-    local app = Fixtures.application("a_5", "n2", "DPS", "waiting")
-    app.id = nil
-    assert(pcall(Session.TakeSync, Fixtures.sync({ cursor = "b.5", applications = { app } })))
+    local noId = Fixtures.application("a_5", "n2", "DPS", "waiting")
+    noId.id = nil
+    local kept = Fixtures.application("a_6", "n3", "DPS", "waiting")
+    assert(pcall(Session.TakeSync, Fixtures.sync({ cursor = "b.5", applications = { noId, kept } })))
     assert(Session.Cursor() == "b.5")
+    assert(#Session.Applications() == 1 and Session.Applications()[1].id == "a_6")
+end
+function T.one_malformed_notice_leaves_the_rest_of_the_board()
+    Fixtures.start()
+    local board = Fixtures.board()
+    board.notices[3].postedAt = nil
+    Session.TakeBoard(board)
+    assert(#Session.Notices() == 7)
+    assert(Session.Notices()[3].id == "n4")
 end
 function T.a_sync_without_a_cursor_cannot_be_taken()
     Fixtures.start()
@@ -144,13 +154,23 @@ function T.a_sync_without_a_cursor_cannot_be_taken()
     assert(not pcall(Session.TakeSync, { notice = nil }))
     assert(Session.Cursor() == "b.4")
 end
-function T.an_applicant_to_a_notice_with_no_boss_is_taken()
-    for _, mode in ipairs({ "Normal", "Enrage 1000%" }) do
-        Fixtures.start(); local s = Fixtures.hostSync(); s.notice.boss, s.notice.mode = nil, mode
-        assert(pcall(Session.TakeSync, s)); assert(#Session.Applicants() == 3 and Session.Applicants()[1].values.kills == nil)
-        s = Fixtures.hostSync(); s.notice.boss, s.notice.mode, s.cursor = 42, mode, "b.3"
-        assert(pcall(Session.TakeSync, s)); assert(#Session.Applicants() == 3 and Session.Applicants()[1].values.kills == nil)
+function T.a_group_with_no_known_boss_cannot_be_taken()
+    for _, boss in ipairs({ "newboss", 42 }) do
+        Fixtures.start()
+        Session.TakeSync({ cursor = "b.2" })
+        local s = Fixtures.hostSync()
+        s.notice.boss = boss
+        s.cursor = "b.3"
+        assert(not pcall(Session.TakeSync, s))
+        assert(Session.Cursor() == "b.2" and #Session.Applicants() == 0)
     end
+end
+function T.an_applicant_with_an_unknown_role_is_left_out_of_the_sync()
+    Fixtures.start()
+    local s = Fixtures.hostSync()
+    s.applicants[1].role = "Healer"
+    assert(pcall(Session.TakeSync, s))
+    assert(#Session.Applicants() == 2)
 end
 -- Carried from Task 7: reading my stats again under another character starts that character afresh, so the last
 -- character's group never sits beside the newcomer's stats.

@@ -7,11 +7,11 @@ local function labels(d) local out = {}; for i, a in ipairs(d.actions) do out[i]
 local T = {}
 function T.missing_one()
     local d = open("n2"); assert(labels(d) == "Back to board,Apply")
-    d = open("n5"); assert(labels(d) == "Back to board,Apply anyway" and Fake.has(d, "You are missing 2 of 4 requirements."))
+    d = open("n5"); assert(labels(d) == "Back to board,Apply anyway" and Fake.has(d, "You are missing 2 of 3 requirements."))
 end
 function T.requirements_table()
     local rows = Fake.find(open("n5"), "Table")[1].options.rows
-    assert(#rows == 4 and rows[2].requirement == "200+ kills" and rows[2].you == "3" and rows[2].state == "missed")
+    assert(#rows == 3 and rows[2].requirement == "200+ kills" and rows[2].you == "3" and rows[2].state == "missed")
 end
 -- Draws one cell of a table column the way PrettyUI does: the column's render, into a fresh host.
 local function drawCell(column, row)

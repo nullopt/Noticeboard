@@ -95,23 +95,23 @@ function Api.Sync(cursor, world, onDone)
     keyed("GET", path, nil, onDone)
 end
 function Api.Post(input, onDone) keyed("POST", "/notices", input, onDone) end
-function Api.Edit(noticeId, input, onDone) keyed("POST", "/notices/" .. noticeId .. "/edit", input, onDone) end
-function Api.Close(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/close", nil, onDone) end
-function Api.Complete(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/complete", nil, onDone) end
+function Api.Edit(noticeId, input, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/edit", input, onDone) end
+function Api.Close(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/close", nil, onDone) end
+function Api.Complete(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/complete", nil, onDone) end
 function Api.Apply(noticeId, role, values, onDone)
-    keyed("POST", "/notices/" .. noticeId .. "/apply", { role = role, values = values }, onDone)
+    keyed("POST", "/notices/" .. encode(noticeId) .. "/apply", { role = role, values = values }, onDone)
 end
 function Api.Message(noticeId, preset, number, onDone)
-    keyed("POST", "/notices/" .. noticeId .. "/messages", { preset = preset, number = number }, onDone)
+    keyed("POST", "/notices/" .. encode(noticeId) .. "/messages", { preset = preset, number = number }, onDone)
 end
-function Api.Leave(noticeId, onDone) keyed("POST", "/notices/" .. noticeId .. "/leave", nil, onDone) end
+function Api.Leave(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/leave", nil, onDone) end
 function Api.Remove(noticeId, playerId, onDone)
-    keyed("POST", "/notices/" .. noticeId .. "/remove", { playerId = playerId }, onDone)
+    keyed("POST", "/notices/" .. encode(noticeId) .. "/remove", { playerId = playerId }, onDone)
 end
-function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. appId .. "/accept", nil, onDone) end
-function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. appId .. "/decline", nil, onDone) end
-function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. appId .. "/withdraw", nil, onDone) end
-function Api.Card(appId, onDone) keyed("GET", "/applications/" .. appId, nil, onDone) end
+function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/accept", nil, onDone) end
+function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/decline", nil, onDone) end
+function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/withdraw", nil, onDone) end
+function Api.Card(appId, onDone) keyed("GET", "/applications/" .. encode(appId), nil, onDone) end
 -- Deletes what the server holds for my key, without asking for consent and never registering: with no key there is
 -- nothing to delete.
 function Api.Delete(onDone)

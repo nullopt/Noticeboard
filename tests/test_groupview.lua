@@ -123,8 +123,8 @@ end
 function T.host_titles() local page = host(build()); assert(Fake.has(page, "Party - 1 / 5") and Fake.has(page, "Applicants - 3 waiting")) end
 function T.applicant_verdicts()
     local rows = tableOf(host(build()), "player").options.rows
-    assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Missing: Tier 100 weapon (not checked)")
-    assert(rows[2].check == "Missing: Tier 100 weapon (not checked), 200+ kills (has 4)")
+    assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Meets all 3")
+    assert(rows[2].check == "Missing: 200+ kills (has 4)")
 end
 -- Accept, Decline and the gear live in the applicant's own window, not on the tab.
 function T.host_tab_has_no_applicant_card()
@@ -394,7 +394,7 @@ end
 -- My 50-seat Vorago mass: me in seat 1, then `others` more members in seats 2 onwards.
 local function hostMass(others)
     local sync = Fixtures.hostSync(); local n = sync.notice
-    n.boss, n.purpose = "vorago", "mass"
+    n.boss, n.mode, n.purpose = "vorago", "Normal", "mass"
     local seats = { n.seats[1] }
     for i = 2, 50 do
         seats[i] = { role = "Any role", member = i <= others + 1 and { id = "p_m" .. i, name = "M" .. i, status = "Not ready", away = false } or nil }

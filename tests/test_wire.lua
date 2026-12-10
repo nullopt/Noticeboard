@@ -22,8 +22,111 @@ function T.a_party_names_its_members()
     assert(p.members[1].host and p.members[1].name == "Harrow" and p.members[2].status == "Ready" and p.members[3].away and p.members[4].me and p.members[5].name == nil)
     assert(p.messages[1].from == "Harrow" and p.messages[1].text == "Hop to world 84" and p.messages[2].text == "Ready" and p.messages[2].seq == 2)
 end
-function T.an_unknown_preset_shows_its_id()
-    assert(Wire.Party(Fixtures.party("n1", "member", { messages = { Fixtures.message(1, "Harrow", "newer") } }), "p_me").messages[1].text == "newer")
+function T.an_unknown_preset_is_dropped()
+    local raw = Fixtures.party("n1", "member", { messages = {
+        Fixtures.message(1, "Harrow", "newer"), Fixtures.message(2, "Tindra", "ready") } })
+    local p = Wire.Party(raw, "p_me")
+    assert(#p.messages == 1)
+    assert(p.messages[1].seq == 2 and p.messages[1].text == "Ready")
+end
+function T.a_message_without_a_numeric_seq_is_dropped()
+    local raw = Fixtures.party("n1", "member", { messages = { Fixtures.message("1", "Harrow", "ready") } })
+    assert(#Wire.Party(raw, "p_me").messages == 0)
+end
+function T.names_lose_tags_and_stop_at_12_characters()
+    local raw = Fixtures.party("n1", "member", { messages = { Fixtures.message(1, "Harrow", "ready") } })
+    raw.host.name = "<col=ff0000>Mod Ash</col>"
+    raw.seats[2].member.name = "<b>Tindra</b>"
+    raw.messages[1].from.name = "<col=ff0000>Mod Ash</col>"
+    local p = Wire.Party(raw, "p_me")
+    assert(p.notice.host == "col=ff0000Mo")
+    assert(p.members[2].name == "bTindra/b")
+    assert(p.messages[1].from == "col=ff0000Mo")
+    local board = Fixtures.board().notices[1]
+    board.host.name = "<col=ff0000>Mod Ash</col>"
+    assert(Wire.Notice(board).host == "col=ff0000Mo")
+    local applicant = Fixtures.applicant("a_1", "<i>Mossgiant the Great</i>", "DPS")
+    assert(Wire.Applicant(applicant, "amascut").values.name == "iMossgiant t")
+end
+function T.a_notice_with_an_unknown_boss_is_dropped()
+    local raw = Fixtures.board().notices[1]
+    raw.boss = "newboss"
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_notice_with_an_unknown_mode_purpose_or_loot_is_dropped()
+    for _, field in ipairs({ "mode", "purpose", "loot" }) do
+        local raw = Fixtures.board().notices[1]
+        raw[field] = "invented"
+        assert(Wire.Notice(raw) == nil)
+    end
+    local raw = Fixtures.board().notices[2]
+    raw.mode = "Enrage 100%"
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_notice_without_a_string_id_is_dropped()
+    local raw = Fixtures.board().notices[1]
+    raw.id = 7
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_notice_without_a_numeric_posted_at_is_dropped()
+    local raw = Fixtures.board().notices[1]
+    raw.postedAt = nil
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_requirement_of_an_unknown_type_drops_its_notice()
+    local raw = Fixtures.board().notices[1]
+    raw.requirements[1] = { type = "vibes", min = 3 }
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_requirement_without_its_number_drops_its_notice()
+    for _, req in ipairs({ { type = "kills" }, { type = "time", min = 3 }, { type = "level", skill = "Magic" },
+                           { type = "points", min = "9" } }) do
+        local raw = Fixtures.board().notices[1]
+        raw.requirements[1] = req
+        assert(Wire.Notice(raw) == nil)
+    end
+    assert(Wire.Notice(Fixtures.board().notices[1]) ~= nil)
+end
+function T.a_notice_with_an_unknown_seat_role_is_dropped()
+    local raw = Fixtures.board().notices[1]
+    raw.seats[2].role = "Healer"
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_seat_with_an_unknown_role_is_dropped_from_the_party()
+    local raw = Fixtures.party("n1", "member", { seat = 4 })
+    raw.seats[2].role = "Healer"
+    local p = Wire.Party(raw, "p_me")
+    assert(#p.notice.seats == 4 and #p.members == 4)
+    assert(p.members[2].name == "Mossgiant" and p.members[3].me)
+end
+function T.a_malformed_party_raises()
+    local raw = Fixtures.party("n1", "member")
+    raw.boss = "newboss"
+    assert(not pcall(Wire.Party, raw, "p_me"))
+    raw = Fixtures.party("n1", "member")
+    raw.postedAt = nil
+    assert(not pcall(Wire.Party, raw, "p_me"))
+end
+function T.an_application_needs_an_id_a_known_status_and_a_good_notice()
+    local good = Fixtures.application("a_1", "n2", "DPS", "waiting")
+    assert(Wire.Application(good).id == "a_1")
+    local noId = Fixtures.application("a_1", "n2", "DPS", "waiting")
+    noId.id = nil
+    assert(Wire.Application(noId) == nil)
+    assert(Wire.Application(Fixtures.application("a_1", "n2", "DPS", "pending")) == nil)
+    local badNotice = Fixtures.application("a_1", "n2", "DPS", "waiting")
+    badNotice.notice.boss = "newboss"
+    assert(Wire.Application(badNotice) == nil)
+    local noNotice = Fixtures.application("a_1", "n2", "DPS", "waiting")
+    noNotice.notice = nil
+    assert(Wire.Application(noNotice) == nil)
+end
+function T.an_applicant_needs_an_id_and_a_role_the_boss_has()
+    assert(Wire.Applicant(Fixtures.applicant("a_1", "Sedge", "Any role"), "amascut") ~= nil)
+    assert(Wire.Applicant(Fixtures.applicant("a_1", "Sedge", "Healer"), "amascut") == nil)
+    local noId = Fixtures.applicant("a_1", "Sedge", "DPS")
+    noId.id = nil
+    assert(Wire.Applicant(noId, "amascut") == nil)
 end
 function T.an_applicant_carries_values_the_check_understands()
     local a = Wire.Applicant(Fixtures.applicant("a_1", "Mossgiant", "DPS", { meetsAll = true, hasLoadout = true,

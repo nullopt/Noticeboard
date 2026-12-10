@@ -21,7 +21,6 @@ local function ref(name) return { id = playerId(name), name = name } end
 local function level(skill, min) return { type = "level", skill = skill, min = min } end
 local function kills(min) return { type = "kills", min = min } end
 local function points(min) return { type = "points", min = min } end
-local function gear(slot, tier) return { type = "gear", slot = slot, tier = tier } end
 local function time(max) return { type = "time", max = max } end
 
 -- seats: { "Role", "Member" } or { "Role" } for an open seat. age: minutes since posting.
@@ -29,23 +28,23 @@ local NOTICES = {
     { id = "n1", boss = "amascut", mode = "Enrage 1000%", purpose = "experienced", host = "Harrow", world = 84, age = 2,
       autoAccept = true,
       seats = { { "Base tank", "Harrow" }, { "DPS", "Tindra" }, { "DPS", "Mossgiant" }, { "DPS" }, { "Any role" } },
-      requirements = { level("Ranged", 99), gear("Weapon", 100), kills(200), time(300) } },
+      requirements = { level("Ranged", 99), kills(200), time(300) } },
     { id = "n2", boss = "vorago", purpose = "learner", host = "Pellam", world = 52, age = 4,
       seats = { { "Base tank" }, { "Bomb tank", "Pellam" }, { "DPS", "Orrin" }, { "DPS", "Wickett" }, { "DPS" }, { "DPS" }, { "DPS" } },
-      requirements = { level("Magic", 90), gear("Weapon", 90) } },
+      requirements = { level("Magic", 90) } },
     { id = "n3", boss = "solak", purpose = "experienced", host = "Olaf B", world = 84, age = 6, startAt = 29938830,
       seats = { { "Base tank", "Olaf B" }, { "DPS", "Ferrin" }, { "DPS", "Juno" }, { "DPS" }, { "DPS" } },
-      requirements = { level("Prayer", 95), kills(50), gear("Armour", 92) } },
+      requirements = { level("Prayer", 95), kills(50) } },
     { id = "n4", boss = "zamorak", purpose = "learner", host = "Marrow", world = 68, age = 9,
       seats = { { "Base tank", "Marrow" }, { "Witcher", "Tansy" }, { "Any role" }, { "Any role" }, { "Any role" } },
       requirements = {} },
     { id = "n5", boss = "aod", purpose = "speed", host = "Vex", world = 52, age = 11,
       seats = { { "Base tank" }, { "Hammer", "Vex" }, { "Umbra", "Corbin" }, { "Glacies", "Ashby" }, { "Cruor", "Lune" },
           { "Fumus", "Rook" }, { "DPS" } },
-      requirements = { level("Necromancy", 99), kills(200), points(2000), gear("Weapon", 100) } },
+      requirements = { level("Necromancy", 99), kills(200), points(2000) } },
     { id = "n6", boss = "vorago", purpose = "achievements", host = "Brindle", world = 47, age = 14, startAt = 29941620,
       seats = { { "Base tank", "Brindle" }, { "Bomb tank", "Stagshead" }, { "DPS" }, { "DPS" }, { "DPS" } },
-      requirements = { level("Necromancy", 99), kills(100), points(2000), gear("Weapon", 95) } },
+      requirements = { level("Necromancy", 99), kills(100), points(2000) } },
     { id = "n7", boss = "croesus", purpose = "hunt", host = "Dunmore", world = 58, age = 20,
       seats = { { "Hunter", "Dunmore" }, { "Woodcutting", "Ilsa" }, { "Mining", "Bracken" }, { "Any role" } },
       requirements = { kills(20) } },

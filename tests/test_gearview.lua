@@ -4,10 +4,14 @@ local Session, GearView, Theme, Loadout = require("model/session"), require("vie
 local Check = require("model/check")
 local Fixtures = require("fixtures")
 local T = {}
--- My notice is a copy of n1 (it needs a Tier 100 weapon); the applicants are the fixtures' three. A sync applicant
--- carries no loadout, so the two who share their gear get the card's loadout, as the server's card answer gives it.
+-- My notice is a copy of n1 with a Tier 100 weapon requirement added after taking the sync, which drops gear
+-- requirements; the applicants are the fixtures' three. A sync applicant carries no loadout, so the two who share
+-- their gear get the card's loadout, as the server's card answer gives it.
 local function host(noticeId)
     Fixtures.start(); Fixtures.host(noticeId)
+    if noticeId == nil then
+        table.insert(Session.MyNotice().requirements, 2, { type = "gear", slot = "Weapon", tier = 100 })
+    end
     for _, a in ipairs(Session.Applicants()) do
         if a.hasLoadout then a.values.loadout = Fixtures.loadout() end
     end

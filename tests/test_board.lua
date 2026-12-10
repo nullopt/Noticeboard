@@ -10,8 +10,8 @@ local function ids(list) local out = {}; for i, n in ipairs(list) do out[i] = n.
 local T = {}
 function T.demo_verdicts()
     assert(verdict("n1") == "You qualify"); assert(verdict("n2") == "You qualify")
-    assert(verdict("n3") == "Missing 1 of 3"); assert(verdict("n4") == "No requirements")
-    assert(verdict("n5") == "Missing 2 of 4"); assert(verdict("n6") == "Missing 1 of 4")
+    assert(verdict("n3") == "Missing 1 of 2"); assert(verdict("n4") == "No requirements")
+    assert(verdict("n5") == "Missing 2 of 3"); assert(verdict("n6") == "Missing 1 of 3")
     assert(verdict("n7") == "You qualify"); assert(verdict("n8") == "You qualify")
 end
 function T.demo_worlds_exist() local W = require("model/worlds"); for _, n in ipairs(Demo.notices) do assert(W.Get(n.world), n.id) end end

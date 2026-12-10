@@ -29,7 +29,7 @@ function T.pin_fires_applicant()
     Session.OnAlert(function(kind, data) seen[#seen + 1] = { kind = kind, data = data } end)
     wired = true; Fixtures.host(); wired = false   -- three applicants arrive in my first sync as host
     assert(#seen == 1 and seen[1].kind == "applicant" and seen[1].data.name == "Mossgiant" and seen[1].data.more == 2)
-    assert(seen[1].data.line == "Missing: Tier 100 weapon (not checked)" and #Fake.roots == before + 1)
+    assert(seen[1].data.line == "Meets all 3" and #Fake.roots == before + 1)
 end
 function T.an_error_reads_as_noticeboard_and_shows_with_alerts_off()
     local title, text = Alerts.Text("error", { text = "That group is full." }); assert(title == "Noticeboard" and text == "That group is full.")

@@ -178,7 +178,9 @@ end
 
 function Session.TakeBoard(answer)
     local notices = {}
-    for i, n in ipairs(answer.notices or {}) do notices[i] = Wire.Notice(n) end
+    for _, n in ipairs(answer.notices or {}) do
+        notices[#notices + 1] = Wire.Notice(n)
+    end
     state.notices, state.boardLoaded = notices, true
     takeNow(answer.now)
     if type(answer.nextPollSeconds) == "number" then state.nextBoardSeconds = answer.nextPollSeconds end
@@ -214,10 +216,14 @@ function Session.TakeSync(sync)
     local applicants = {}
     if notice then
         local statKey = Bosses.StatKey(notice.boss, notice.mode)
-        for i, a in ipairs(sync.applicants or {}) do applicants[i] = Wire.Applicant(a, statKey) end
+        for _, a in ipairs(sync.applicants or {}) do
+            applicants[#applicants + 1] = Wire.Applicant(a, statKey)
+        end
     end
     local applications = {}
-    for i, a in ipairs(sync.applications or {}) do applications[i] = Wire.Application(a) end
+    for _, a in ipairs(sync.applications or {}) do
+        applications[#applications + 1] = Wire.Application(a)
+    end
     local ended = sync.ended
     local now = newsState(sync.boot, party, applicants, ended)
     local news = News.Between(state.news, now)
@@ -528,7 +534,10 @@ function Session.ShowCard(applicantId, onCard)
     if not mine then return end
     local statKey = Bosses.StatKey(mine.boss, mine.mode)
     send("Card " .. applicantId, function(cb) Api.Card(applicantId, cb) end, {
-        ok = function(answer) onCard(Wire.Applicant(answer, statKey)) end,
+        ok = function(answer)
+            local card = Wire.Applicant(answer, statKey)
+            if card then onCard(card) end
+        end,
     })
 end
 
