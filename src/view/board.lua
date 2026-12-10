@@ -25,7 +25,7 @@ local ANY = "any"
 -- A fresh table each time: PrettyUI writes layout results into the options it is given.
 local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } end
 
-local built        -- { page, actions, filterRow, cork, backs, grid, rows, shadows }
+local built        -- { page, actions, filterRow, cork, backs, grid, rows, shadows, times }
 local filters = {}
 local lastSeconds   -- the last countdown given, so a rebuilt board starts with it
 
@@ -181,7 +181,7 @@ function BoardView.Build(page, actions)
         built.cork:Destroy()
     end
     filters = {}
-    built = { page = page, actions = actions, rows = {}, shadows = {} }
+    built = { page = page, actions = actions, rows = {}, shadows = {}, times = {} }
     built.filterRow = addFilters(page, actions, built)
     built.cork, built.grid, built.backs = addCork(page)
     BoardView.Refresh()
@@ -203,7 +203,7 @@ local function clearGrid()
     for _, shadow in ipairs(built.shadows) do shadow:Destroy() end
     built.shadows = {}
     for _, row in ipairs(built.rows) do row:Destroy() end
-    built.rows = {}
+    built.rows, built.times = {}, {}
 end
 
 -- What my own card says, if this notice is the group I am in.
@@ -214,10 +214,18 @@ local function mineLabel(notice)
     return nil
 end
 
--- What a refresh would draw, as a string: if it equals the last one, nothing needs redrawing.
-local function signatureOf(shown, total, countLine, me, now)
-    local parts = { Session.BoardLoaded() and "loaded" or "loading", tostring(#Session.Notices()), tostring(total),
-        countLine or "", tostring(math.floor(now / 5)) }
+local function emptyMessage(unfiltered)
+    if not Session.BoardLoaded() then return "Loading the board..." end
+    if unfiltered == 0 then return "The board is empty. Post the first notice." end
+    return "No notices match these filters."
+end
+
+-- What the grid would draw, as a string: if it equals the last one, no card needs redrawing. Only the cards shown
+-- count (or, with none, the message instead); the count line has its own holder, and the ages and starts are set
+-- in place.
+local function signatureOf(shown, me)
+    if #shown == 0 then return emptyMessage(#Session.Notices()) end
+    local parts = {}
     for _, n in ipairs(shown) do
         local seats = {}
         for i, seat in ipairs(n.seats or {}) do seats[i] = tostring(seat.role) .. (seat.member and "+" or "-") end
@@ -228,12 +236,6 @@ local function signatureOf(shown, total, countLine, me, now)
     return table.concat(parts, ";")
 end
 
-local function emptyMessage(unfiltered)
-    if not Session.BoardLoaded() then return "Loading the board..." end
-    if unfiltered == 0 then return "The board is empty. Post the first notice." end
-    return "No notices match these filters."
-end
-
 function BoardView.Refresh()
     if not built then return end
     local me, now = Session.Me(), Session.Now()
@@ -242,14 +244,17 @@ function BoardView.Refresh()
     local notices = {}
     for i = 1, math.min(total, BoardView.MAX_CARDS) do notices[i] = sorted[i] end
     local countLine = total > BoardView.MAX_CARDS and ("Showing " .. BoardView.MAX_CARDS .. " of " .. total) or nil
-    local signature = signatureOf(notices, total, countLine, me, now)
-    if signature == built.signature then return end
-    built.signature = signature
-    clearGrid()
     if countLine ~= built.countLine then
         built.countLine = countLine
         Holder.Redraw(built.counter)
     end
+    local signature = signatureOf(notices, me)
+    if signature == built.signature then
+        for _, times in ipairs(built.times) do Card.SetNow(times, now) end
+        return
+    end
+    built.signature = signature
+    clearGrid()
     if #notices == 0 then
         -- In a container: destroying added text directly would leave its space in the layout. No ink colour
         -- reaches WCAG AA contrast on the speckled cork, so the message goes on a parchment slip; without the
@@ -272,7 +277,8 @@ function BoardView.Refresh()
         for j = i, i + CARDS_PER_ROW - 1 do
             -- Empty containers pad a short last row so every card keeps a quarter of the width.
             if notices[j] then
-                Card.Add(row, notices[j], me, now, built.actions.openNotice, cardLayout(), mineLabel(notices[j]))
+                local _, times = Card.Add(row, notices[j], me, now, built.actions.openNotice, cardLayout(), mineLabel(notices[j]))
+                built.times[#built.times + 1] = times
             else
                 row:AddContainer(cardLayout())
             end

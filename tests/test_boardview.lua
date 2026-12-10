@@ -258,8 +258,42 @@ function T.unchanged_board_is_not_redrawn()
     local page = build(); local first = cards(page)[1]; take(Fixtures.board()); assert(cards(page)[1] == first)
     local board = Fixtures.board(); board.notices[4].seats[3].taken = true; take(board); assert(cards(page)[1] ~= first and #cards(page) == 8)
 end
-function T.ages_move_within_five_minutes()
-    local page = build(); local first = cards(page)[1]; local board = Fixtures.board(); board.now = board.now + 5; take(board); assert(cards(page)[1] ~= first)
+-- Final review 8: the clock moving redraws no card; each card's age and start are set in place.
+local function cardOf(page, bossName)
+    for _, c in ipairs(cards(page)) do
+        for _, t in ipairs(Fake.texts(c)) do if t == bossName then return c end end
+    end
+end
+function T.ages_and_starts_move_in_place()
+    local page = build(); local before = cards(page); local croesus, solak = cardOf(page, "Croesus"), cardOf(page, "Solak")
+    assert(Fake.has(croesus, "20m") and not Fake.has(solak, "Now"))   -- Solak starts four minutes from now
+    local board = Fixtures.board(); board.now = board.now + 5; take(board)
+    local after = cards(page); assert(#after == #before); for i = 1, #before do assert(after[i] == before[i]) end
+    assert(Fake.has(croesus, "25m") and not Fake.has(croesus, "20m") and Fake.has(solak, "Now"))
+    board = Fixtures.board(); board.now = board.now + 60; take(board); assert(Fake.has(croesus, "1h") and cards(page)[1] == before[1])
+end
+-- Final review 2: only what the cards show redraws them. A notice beyond the 24 shown, or hidden by the filters,
+-- comes and goes without a card being made; the count line redraws on its own.
+local function same(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do if a[i] ~= b[i] then return false end end
+    return true
+end
+function T.a_notice_beyond_the_cards_shown_redraws_no_card()
+    local page = build(); local board = bigBoard(300); take(board); local before = cards(page)
+    table.remove(board.notices, 200); board.total = 299; take(board)
+    assert(same(cards(page), before) and Fake.has(page, "Showing 24 of 299") and not Fake.has(page, "Showing 24 of 300"))
+end
+function T.a_notice_the_filters_hide_redraws_no_card()
+    local page = build(); Fake.choose(page, 1, "vorago"); local before = cards(page); assert(#before == 2)
+    local board = Fixtures.board(); local extra = Fixtures.board().notices[4]; extra.id = "n9"; board.notices[#board.notices + 1] = extra
+    take(board); assert(same(cards(page), before))
+    Fake.choose(page, 1, "any"); assert(#cards(page) == 9)
+end
+function T.the_empty_message_still_follows_the_board()
+    local page = build(); Fake.choose(page, 1, "croesus"); Fake.choose(page, 2, "speed"); assert(Fake.has(page, "No notices match these filters."))
+    local none = Fixtures.board(); none.notices, none.total = Json.Array({}), 0; take(none)
+    assert(Fake.has(page, "The board is empty. Post the first notice.") and not Fake.has(page, "No notices match these filters."))
 end
 function T.refresh_asks_the_poll_loop()
     local page = build(); local asked, Poll = 0, require("model/poll"); local real = Poll.RefreshBoard

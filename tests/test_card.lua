@@ -149,12 +149,21 @@ function T.unknown_boss_has_no_icon()
     local h = host(); Card.Add(h, { id = "x", boss = "mystery", purpose = "learner", seats = {}, world = 999, requirements = {}, postedAt = Demo.now }, Demo.me, Demo.now)
     assert(#Fake.find(h, "Sprite") == 2 and #Fake.find(h, "Model") == 0)   -- parchment and pin only
 end
--- A long boss name scrolls in its own box; the age keeps its own width, so it always fits.
+-- A long boss name scrolls in its own box; the age keeps its own width, so it always fits. That width is the widest
+-- age ("59m"; 28 when the font cannot be measured), so an age set in place as the clock moves fits too.
 function T.long_names_scroll_and_the_age_still_fits()
     local h = host(); Card.Add(h, Demo.notices[8], Demo.me, Demo.now)
     local name = Fake.find(h, "Text")[1]; local box = name.parent; local header = box.parent
     assert(name.content == "Sanctum of Rebirth" and box.options.grow == 1)
-    local age = header.children[#header.children - 1]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == nil)
+    local age = header.children[#header.children - 1]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == 28)
+end
+-- Final review 8: the clock moving sets the age and the start in place.
+function T.set_now_moves_the_age_and_the_start()
+    local h = host(); local notice = { id = "x", boss = "solak", purpose = "learner", seats = {}, world = 84, requirements = {},
+                                       postedAt = Demo.now - 2, startAt = Demo.now + 3 }
+    local card, times = Card.Add(h, notice, Demo.me, Demo.now); local count = #Fake.find(h, "Text")
+    assert(Fake.has(card, "2m") and not Fake.has(card, "Now"))
+    Card.SetNow(times, Demo.now + 3); assert(Fake.has(card, "5m") and Fake.has(card, "Now") and #Fake.find(h, "Text") == count)
 end
 function T.board_art_files_exist()
     for _, name in ipairs({ "parchment", "cork", "pin", "shade_top", "shade_left", "shadow" }) do

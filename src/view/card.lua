@@ -67,7 +67,18 @@ local function icon(header, boss, muted)
     if muted then face.alpha = 0.5 end
 end
 
+-- The age's own width: the widest age it can show ("59m"), so a longer one set in place still fits. Measured once.
+local ageWidth
+local function widestAge()
+    if not ageWidth then
+        local ok, width = pcall(function() return config.Font.FromID(id.Font.MUSEO_SANS_15PT_REGULAR):GetStringWidth("59m", false) end)
+        ageWidth = (ok and type(width) == "number") and width + 4 or 28
+    end
+    return ageWidth
+end
+
 -- scrolls: a value that can be wider than the card scrolls side to side, and shows in full on hover.
+-- Returns the value's text, or nil when it scrolls.
 local function fact(panel, palette, label, value, muted, scrolls)
     local r = row(panel)
     r:AddText({ text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1, shadowed = palette.shadowed })
@@ -75,11 +86,14 @@ local function fact(panel, palette, label, value, muted, scrolls)
     if scrolls then
         Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value,
                                 shadowed = palette.shadowed })
-    else
-        r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
-                    shadowed = palette.shadowed })
+    end
+    local text
+    if not scrolls then
+        text = r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
+                           shadowed = palette.shadowed })
     end
     endRow(r)
+    return text
 end
 
 -- The pin at the top centre, in the purpose's colour. No pin when its picture is not loaded.
@@ -113,6 +127,7 @@ end
 -- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
 -- mine: "Your group" or "Your notice" for the group I am in; the card is greyed out and says so instead of
 -- the verdict, since I cannot apply to it.
+-- Returns the card, and its times: what Card.SetNow updates as the clock moves, without redrawing the card.
 function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local options = { height = Theme.CARD_HEIGHT, scrollable = false }
     for k, v in pairs(layout or {}) do options[k] = v end
@@ -126,7 +141,8 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
     Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(palette.name), font = bold(),
                                                                       shadowed = palette.shadowed })
-    header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1, shadowed = palette.shadowed })
+    local age = header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1,
+                                 width = widestAge(), alignHorizontal = ui.AlignMode.BOTTOMRIGHT, shadowed = palette.shadowed })
     endRow(header)
     rule(body, palette, true)
     -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%".
@@ -137,7 +153,7 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
     fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
     fact(body, palette, "World", Worlds.ShortLabel(notice.world), mine)
-    fact(body, palette, "Starts", Format.Start(notice.startAt, now), mine)
+    local start = fact(body, palette, "Starts", Format.Start(notice.startAt, now), mine)
 
     rule(body, palette)
     local footer = row(body)
@@ -147,7 +163,14 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
         footer:AddSimpleButton("View", function() onOpen(notice) end, { width = 56 })
     end
     endRow(footer)
-    return card
+    return card, { age = age, start = start, postedAt = notice.postedAt, startAt = notice.startAt }
+end
+
+-- Sets a card's age and start for the time now (whole minutes), touching only the text that changed.
+function Card.SetNow(times, now)
+    local age, start = Format.Age(times.postedAt, now), Format.Start(times.startAt, now)
+    if times.age and times.age.content ~= age then times.age.content = age end
+    if times.start and times.start.content ~= start then times.start.content = start end
 end
 
 return Card
