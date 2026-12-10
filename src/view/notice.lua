@@ -41,6 +41,7 @@ end
 -- Why the player cannot apply, or nil when they can.
 local function blocker(notice)
     if Session.IsMine(notice) then return "This is your notice." end
+    if Session.InMyGroup(notice) then return "This is your group." end
     if Session.Role() ~= "none" then return "You are already in a group." end
     if hasApplied(notice) then return "You have applied to this group." end
     if #Notice.OpenRoles(notice) == 0 then return "This group is full." end
@@ -111,7 +112,8 @@ function NoticeView.Close()
     open = nil
 end
 
-function NoticeView.Open(parent, notice)
+-- openGroup: shows the My group tab; offered on the notice of the group I am in, in place of Apply.
+function NoticeView.Open(parent, notice, openGroup)
     NoticeView.Close()
     local summary = Check.All(notice, Session.Me())
     local _, tone = Check.Verdict(summary)
@@ -120,7 +122,16 @@ function NoticeView.Open(parent, notice)
     local chosen = roles[1]
 
     local actions = { { label = "Back to board" } }
-    if not reason then
+    if openGroup and Session.InMyGroup(notice) then
+        actions[2] = {
+            label = "Go to my group",
+            variant = "positive",
+            onClick = function()
+                openGroup()
+                return true
+            end,
+        }
+    elseif not reason then
         actions[2] = {
             label = tone == "good" and "Apply" or "Apply anyway",
             variant = "positive",

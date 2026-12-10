@@ -282,6 +282,17 @@ function Session.BoardNotices()
     return out
 end
 
+-- The notice of the group I am in, whether I host it or joined it; nil when I am in none.
+function Session.MyGroup()
+    if Session.Role() == "none" then return nil end
+    return state.party.notice
+end
+
+function Session.InMyGroup(notice)
+    local mine = Session.MyGroup()
+    return mine ~= nil and notice ~= nil and notice.id == mine.id
+end
+
 function Session.IsMine(notice)
     local mine = Session.MyNotice()
     return mine ~= nil and notice ~= nil and notice.id == mine.id

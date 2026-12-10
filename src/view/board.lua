@@ -208,11 +208,9 @@ end
 
 -- The group I am in: the notice I host, or the one whose party I joined. Returns its ID and what its card says.
 local function myGroup()
-    local mine = Session.MyNotice()
-    if mine then return mine.id, "Your notice" end
-    local party = Session.Role() == "member" and Session.Party()
-    if party then return party.notice.id, "Your group" end
-    return nil
+    local group = Session.MyGroup()
+    if not group then return nil end
+    return group.id, Session.Role() == "host" and "Your notice" or "Your group"
 end
 
 -- What my own card says, if this notice is the group I am in.

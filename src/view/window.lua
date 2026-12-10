@@ -86,7 +86,9 @@ local function build()
     tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index) Poll.SetTab(index) end })
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
-        openNotice = function(notice) UiLog.Safely(NoticeView.Open, Window.Parent(), notice) end,
+        openNotice = function(notice)
+            UiLog.Safely(NoticeView.Open, Window.Parent(), notice, function() Window.SelectTab(2) end)
+        end,
         post = function() Window.Post() end,
     })
     UiLog.Write("board built")

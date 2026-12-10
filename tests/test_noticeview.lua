@@ -61,6 +61,23 @@ function T.in_a_group_already()
     Fixtures.start(); Fixtures.host()
     local d = NoticeView.Open({}, Session.FindNotice("n2")); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
 end
+-- My own notice, or the group I am in, offers a way to the My group tab instead of Apply.
+local function openWithGroup(id)
+    local went = false
+    local d = NoticeView.Open({}, Session.FindNotice(id), function() went = true end)
+    return d, function() return went end
+end
+function T.my_notice_goes_to_my_group()
+    Fixtures.start(); Fixtures.host(); local d, went = openWithGroup("n_mine")
+    assert(labels(d) == "Back to board,Go to my group" and Fake.has(d, "This is your notice."))
+    assert(d.actions[2].onClick() == true and went())
+end
+function T.my_party_goes_to_my_group()
+    Fixtures.start(); Fixtures.member(); local d, went = openWithGroup("n1")
+    assert(labels(d) == "Back to board,Go to my group" and Fake.has(d, "This is your group."))
+    assert(d.actions[2].onClick() == true and went())
+    d = openWithGroup("n2"); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
+end
 -- Landscape, like the mockup: the group and "Apply as" on the left, requirements and the share note on the right.
 function T.dialog_is_two_columns()
     local d = open("n3"); local left, right
