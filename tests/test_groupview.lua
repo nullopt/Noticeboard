@@ -99,8 +99,16 @@ function T.button_rows_like_the_mockup()
     assert(table.concat(counts, ",") == "4,2,3,2", table.concat(counts, ","))
 end
 function T.host_buttons_are_disabled_for_a_member() local page = join(build()); local ok = pcall(Fake.click, page, "Starting now"); assert(not ok) end
+-- The last confirm dialog, if one is open.
+local function confirmDialog()
+    local r = Fake.roots[#Fake.roots]; if r and r.kind == "Confirm" and not r.destroyed then return r end
+end
+-- Leave group, Take it down and Remove cannot be undone, so each asks first; Cancel sends nothing.
 function T.leave()
-    local page = join(build()); assert(Fake.has(page, "Party - 4 / 5")); Fake.click(page, "Leave group")
+    local page = join(build()); assert(Fake.has(page, "Party - 4 / 5")); local before = #Mock.requests
+    Fake.click(page, "Leave group"); local d = confirmDialog()
+    assert(d and d.options.title == "Leave the group?" and d.options.confirmVariant == "negative" and #Mock.requests == before)
+    Fake.click(d, "Leave")
     assert(last().path == "/notices/n1/leave" and Fake.has(page, "Party - 4 / 5"))
     Mock.answer(last(), Fixtures.answer(Fixtures.sync({ cursor = "b.3" }))); assert(Fake.has(page, "You are not in a group."))
 end
@@ -153,7 +161,10 @@ function T.gear_window_stays_while_its_applicant_waits()
     answered(function(sync) without(sync, "a_2") end); assert(#Session.Applicants() == 2 and GearView.Showing() == "a_1" and not d.destroyed)
 end
 function T.take_it_down()
-    local page = host(build()); assert(Fake.has(page, "Party - 1 / 5")); Fake.click(page, "Take it down")
+    local page = host(build()); assert(Fake.has(page, "Party - 1 / 5")); local before = #Mock.requests
+    Fake.click(page, "Take it down"); local d = confirmDialog()
+    assert(d and d.options.title == "Take your notice down?" and #Mock.requests == before)
+    Fake.click(d, "Take it down")
     assert(last().path == "/notices/n_mine/close")
     Mock.answer(last(), Fixtures.answer(Fixtures.sync({ cursor = "b.3" }))); assert(Fake.has(page, "You are not in a group."))
 end
@@ -261,8 +272,16 @@ function T.the_party_column_is_wider_than_the_talk()
 end
 function T.the_host_can_remove_a_member_but_not_themselves()
     local page = asHost(build()); assert(lastCell(page, "role", 4) == nil and lastCell(page, "role", 5) == nil)   -- me, and an open seat
-    local button = lastCell(page, "role", 2); button.action(button); local r = Mock.requests[#Mock.requests]
+    local before = #Mock.requests
+    local button = lastCell(page, "role", 2); button.action(button); local d = confirmDialog()
+    assert(d and d.options.title == "Remove Tindra?" and #Mock.requests == before)
+    Fake.click(d, "Remove"); local r = Mock.requests[#Mock.requests]
     assert(r.path == "/notices/n_mine/remove" and r.body == '{"playerId":"p_tindra"}')
+end
+function T.cancel_sends_nothing()
+    local page = host(build()); local before = #Mock.requests
+    Fake.click(page, "Take it down"); Fake.click(confirmDialog(), "Cancel")
+    assert(#Mock.requests == before and confirmDialog() == nil)
 end
 function T.complete_group_appears_when_everyone_is_ready()
     local page = asHost(build()); assert(not pcall(Fake.click, page, "Complete group"))

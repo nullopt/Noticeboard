@@ -9,6 +9,7 @@ local GroupView = require("view/group")
 local PostView = require("view/post")
 local GearView = require("view/gear")
 local GateView = require("view/gate")
+local Confirm = require("view/confirm")
 local Poll = require("model/poll")
 
 local Window = {}
@@ -162,6 +163,7 @@ function Window.Shutdown()
     PostView.Close()
     GearView.Close()
     GateView.Close()
+    Confirm.Close()
     if window then window:Destroy() end
     if launcher then launcher:Destroy() end
     window, tabs, launcher = nil, nil, nil

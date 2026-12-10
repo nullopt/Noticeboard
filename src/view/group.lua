@@ -9,6 +9,7 @@ local Choices = require("data/choices")
 local Presets = require("data/presets")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
+local Confirm = require("view/confirm")
 local Holder = require("view/holder")
 local Alerts = require("view/alerts")
 
@@ -223,7 +224,11 @@ local function partyHeight(rows) return math.min(fitHeight(rows), HEADER_HEIGHT 
 -- The host's Remove, on every seated member but me.
 local function renderRemove(cell, row, width, height)
     if not row.id or row.me then return nil end
-    return prettyui.SimpleButton.new(cell, "Remove", function() act(Session.Remove, row.id) end,
+    local name = row.player
+    return prettyui.SimpleButton.new(cell, "Remove", function()
+        Confirm.Ask({ title = "Remove " .. name .. "?", body = name .. " loses their seat in your group.", label = "Remove",
+                      onConfirm = function() act(Session.Remove, row.id) end })
+    end,
         { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
 end
 
@@ -367,7 +372,10 @@ local function buildMember(root, party)
     addParty(left, party, false)
     addSteps(left)
     addClosingNote(left, false)
-    addTalk(right, party, false, { { text = "Leave group", action = function() act(Session.Leave) end } })
+    addTalk(right, party, false, { { text = "Leave group", action = function()
+        Confirm.Ask({ title = "Leave the group?", body = "You give up your seat. To come back, you would have to apply again.",
+                      label = "Leave", onConfirm = function() act(Session.Leave) end })
+    end } })
 end
 
 local function findApplicant(id)
@@ -425,7 +433,10 @@ local function buildHost(root, notice, party)
     buttons[#buttons + 1] = { text = "Edit notice", action = function()
         if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
     end }
-    buttons[#buttons + 1] = { text = "Take it down", action = function() act(Session.TakeDown) end }
+    buttons[#buttons + 1] = { text = "Take it down", action = function()
+        Confirm.Ask({ title = "Take your notice down?", body = "It comes off the board, and everyone in your group loses their seat.",
+                      label = "Take it down", onConfirm = function() act(Session.TakeDown) end })
+    end }
     addTalk(right, party, true, buttons)
 end
 

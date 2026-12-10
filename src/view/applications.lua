@@ -7,6 +7,7 @@ local Choices = require("data/choices")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
 
+local Confirm = require("view/confirm")
 local ApplicationsView = {}
 
 local built   -- { table, actions }
@@ -62,7 +63,8 @@ function ApplicationsView.Act(row)
     if row.action == "open" then
         built.actions.openParty()
     elseif row.action == "withdraw" then
-        Session.Withdraw(row.id)
+        Confirm.Ask({ title = "Withdraw your application?", body = "The host will no longer see it.", label = "Withdraw",
+                      onConfirm = function() Session.Withdraw(row.id) end })
     end
 end
 

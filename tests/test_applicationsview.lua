@@ -57,8 +57,12 @@ function T.a_waiting_application_says_when_the_group_is_full()
     Session.TakeSync(Fixtures.sync({ cursor = "b.2", applications = require("net/json").Array({ app }) }))
     local row = View.Rows()[1]; assert(row.status == "Waiting, group is full" and row.action == "withdraw")
 end
+-- Withdraw cannot be undone, so it asks first.
 function T.withdraw_asks_the_server()
-    build(); View.Act(View.Rows()[1]); assert(Mock.requests[#Mock.requests].path == "/applications/a1/withdraw")
+    build(); local before = #Mock.requests; View.Act(View.Rows()[1])
+    local d = Fake.roots[#Fake.roots]
+    assert(d.kind == "Confirm" and d.options.title == "Withdraw your application?" and #Mock.requests == before)
+    Fake.click(d, "Withdraw"); assert(Mock.requests[#Mock.requests].path == "/applications/a1/withdraw")
 end
 function T.the_note_says_when_other_applications_go()
     local page = build(); assert(Fake.has(page, "When you are accepted into a group, your other applications are withdrawn for you."))

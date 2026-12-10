@@ -2,7 +2,7 @@
 -- src/ is the plugin root.
 package.path = "src/?.lua;tests/?.lua;./?.lua;" .. package.path
 
-local FILES = { "test_worlds", "test_myworld", "test_stats", "test_account", "test_me","test_format", "test_notice", "test_check", "test_loadout","test_board", "test_session", "test_art", "test_card", "test_marquee", "test_boardview", "test_noticeview", "test_applicationsview", "test_groupview", "test_gearview","test_postview", "test_alerts", "test_settingsview", "test_gate", "test_window", "test_uilog", "test_exportdata", "test_probe", "test_json", "test_http", "test_wire", "test_api", "test_errors", "test_actions", "test_news", "test_poll", "test_cheevoprobe", "test_achievements",
+local FILES = { "test_worlds", "test_myworld", "test_stats", "test_account", "test_me","test_format", "test_notice", "test_check", "test_loadout","test_board", "test_session", "test_art", "test_card", "test_marquee", "test_boardview", "test_noticeview", "test_applicationsview", "test_groupview", "test_gearview","test_postview", "test_alerts", "test_settingsview", "test_gate", "test_window", "test_uilog", "test_exportdata", "test_probe", "test_json", "test_http", "test_wire", "test_api", "test_errors", "test_actions", "test_news", "test_poll", "test_cheevoprobe", "test_achievements", "test_confirm",
                 "test_main" }
 local passed, failed = 0, 0
 
