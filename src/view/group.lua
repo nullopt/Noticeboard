@@ -22,6 +22,7 @@ local ticked = {}    -- step id -> true, kept across refreshes, cleared when I l
 -- say buttons four to a row and the host's three.
 local ROW_HEIGHT, HEADER_HEIGHT = 24, 30
 local MESSAGE_ROWS = 5
+local PARTY_ROWS = 10   -- rows the party table shows before it scrolls (a mass can have 50 seats)
 local SAY_PER_ROW, HOST_PER_ROW = 4, 3
 local CELL_PADDING = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
 local FRAME = 0x716B61FF -- the thin line around the messages
@@ -173,20 +174,30 @@ local function shownParty()
     return Session.Party() or Session.Finished()
 end
 
+-- One row per seat. A mass lists its key seats and its members, and counts its other open seats in one last row,
+-- so a 50-seat mass does not draw 50 rows of cells on every change.
 local function partyRows(party)
-    local rows = {}
+    local rows, openPast = {}, 0
+    local mass = party.notice and party.notice.purpose == "mass"
     for i, m in ipairs(party.members) do
         if m.name then
             local player = m.name
             if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
             local status = m.away and "Away" or m.status
-            rows[i] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status) }
+            rows[#rows + 1] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status) }
+        elseif mass and i > Bosses.MASS_KEY_SEATS then
+            openPast = openPast + 1
         else
-            rows[i] = { role = m.role, player = "open on the board", status = "", muted = true }
+            rows[#rows + 1] = { role = m.role, player = "open on the board", status = "", muted = true }
         end
+    end
+    if openPast > 0 then
+        rows[#rows + 1] = { role = Bosses.ANY_ROLE, player = openPast .. " more open seats", status = "", muted = true }
     end
     return rows
 end
+
+local function partyHeight(rows) return math.min(fitHeight(rows), HEADER_HEIGHT + ROW_HEIGHT * PARTY_ROWS) end
 
 -- The host's Remove, on every seated member but me.
 local function renderRemove(cell, row, width, height)
@@ -206,7 +217,7 @@ local function addPartyTable(host, party, withRemove)
     if withRemove then columns[#columns + 1] = { label = "", width = 64, stretch = false, render = renderRemove } end
     local rows = partyRows(party)
     built.sigs.party = rowsSignature(rows, PARTY_KEYS)
-    return table_(host, columns, rows)
+    return table_(host, columns, rows, { height = partyHeight(rows) })
 end
 
 local function addParty(column, party, isHost)
@@ -433,6 +444,7 @@ local function update()
         local sig = rowsSignature(rows, PARTY_KEYS)
         if sig ~= built.sigs.party then
             built.sigs.party = sig
+            built.party:SetSize(nil, partyHeight(rows))   -- a mass's row count changes as members join
             built.party:SetRows(rows)
         end
     end

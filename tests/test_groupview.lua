@@ -301,4 +301,26 @@ function T.a_sync_redraws_only_the_tables_that_changed()
         p.seats[2].member.status = "Ready"; p.autoAccept = true end)
     assert(calls.time == 1 and calls.role == 1 and calls.player == 1)                -- nothing the tables show
 end
+-- My 50-seat Vorago mass: me in seat 1, then `others` more members in seats 2 onwards.
+local function hostMass(others)
+    local sync = Fixtures.hostSync(); local n = sync.notice
+    n.boss, n.purpose = "vorago", "mass"
+    local seats = { n.seats[1] }
+    for i = 2, 50 do
+        seats[i] = { role = "Any role", member = i <= others + 1 and { id = "p_m" .. i, name = "M" .. i, status = "Not ready", away = false } or nil }
+    end
+    n.seats = seats; Session.TakeSync(sync)
+end
+function T.a_mass_lists_its_key_seats_and_counts_the_other_open_ones()
+    local page = build(); hostMass(2); View.Refresh()
+    local rows = tableOf(page, "role").options.rows
+    assert(#rows == 7, #rows); assert(rows[3].player == "M3" and rows[4].player == "open on the board")
+    assert(rows[7].player == "44 more open seats" and rows[7].muted == true)
+end
+function T.a_full_mass_table_scrolls_instead_of_growing()
+    local page = build(); hostMass(40); View.Refresh()
+    local t = tableOf(page, "role")
+    assert(#t.options.rows == 42, #t.options.rows)   -- 41 members, then one row for the 9 open seats
+    assert(t.options.height <= 30 + 24 * 10, t.options.height)
+end
 return T
