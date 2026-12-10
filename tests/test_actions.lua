@@ -214,6 +214,23 @@ function T.a_malformed_answer_still_ends_the_wait()
     Session.Pin(draft, 0, function(ok) results[#results + 1] = ok end)
     Mock.answer(last(), { status = 201, data = Json.Encode({ id = "n_9", sync = { notice = { boss = "solak", seats = { 5 } } } }) })
     assert(#results == 1 and results[1] == false, "onDone ran once, with false")
+    assert(#alerts == 1 and alerts[1].kind == "error", "the player is told")
     local before = #Mock.requests; Session.Pin(draft, 0); assert(#Mock.requests == before + 1, "the action is free to send again")
+end
+function T.a_duplicate_pin_still_answers_its_caller()
+    start(); local results = {}
+    local draft = { boss = "solak", mode = "Normal", purpose = "learner", world = 84, loot = "split", autoAccept = false, requirements = {},
+                    seats = { { role = "Base tank", member = "You" }, { role = "DPS" } } }
+    Session.Pin(draft, 0); local before = #Mock.requests
+    Session.Pin(draft, 0, function(ok) results[#results + 1] = ok end)
+    assert(#Mock.requests == before and #results == 1 and results[1] == false)
+end
+function T.an_answer_after_a_reset_changes_nothing_but_ends_the_wait()
+    start(); local results = {}
+    local draft = { boss = "solak", mode = "Normal", purpose = "learner", world = 84, loot = "split", autoAccept = false, requirements = {},
+                    seats = { { role = "Base tank", member = "You" }, { role = "DPS" } } }
+    Session.Pin(draft, 0, function(ok) results[#results + 1] = ok end); local r = last()
+    Session.Reset(); Mock.answer(r, { status = 201, data = Json.Encode({ id = "n_9", sync = Fixtures.hostSync() }) })
+    assert(#results <= 1 and results[1] ~= true and Session.Role() == "none")
 end
 return T

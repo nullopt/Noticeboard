@@ -227,7 +227,7 @@ end
 
 local function addStarts(form)
     line(form, "Starts", function(row)
-        open.parts.start = Combo.Add(row, startItems(), start, function(v) PostView.Set("start", v) end, { width = 170 })
+        Combo.Add(row, startItems(), start, function(v) PostView.Set("start", v) end, { width = 170 })
     end)
 end
 

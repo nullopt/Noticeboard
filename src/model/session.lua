@@ -297,11 +297,17 @@ end
 -- alert, on.done(ok) last. An answer that arrives after a reset is dropped.
 local function send(key, request, on)
     on = on or {}
-    if state.inFlight[key] then return end
+    if state.inFlight[key] then
+        if on.done then on.done(false) end   -- the same action is still waiting: a form waiting on this one must not hang
+        return
+    end
     local mine = state
     mine.inFlight[key] = true
     local ok, err = pcall(request, function(result)
-        if state ~= mine then return end
+        if state ~= mine then
+            if on.done then on.done(false) end   -- a reset dropped the answer; it changes nothing, but nobody keeps waiting
+            return
+        end
         mine.inFlight[key] = nil
         local handled = true
         if result.ok then
@@ -311,6 +317,7 @@ local function send(key, request, on)
                 if on.ok then on.ok(body) end
                 if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
             end)
+            if not handled then Session.RaiseError({ error = "bad_answer" }) end
         else
             Session.RaiseError(result)
             if STALE[result.error] then mine.wantsSync = true end

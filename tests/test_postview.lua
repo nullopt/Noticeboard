@@ -238,4 +238,9 @@ function T.an_edit_sends_no_start_when_kept()
     Fixtures.start(); Fixtures.host(); local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
     assert(last().path == "/notices/n_mine/edit" and body().startIn == nil and not dlg.destroyed)
 end
+function T.pinning_again_while_the_first_is_in_flight_does_not_hang_the_form()
+    local dlg = open(); Fake.click(dlg, "Pin it to the board"); Fake.click(dlg, "Cancel")
+    local dlg2 = PostView.Open({}); Fake.click(dlg2, "Pin it to the board")   -- the session is not reset: the first is still in flight
+    assert(not pinButton(dlg2).disabled and not dlg2.destroyed)
+end
 return T
