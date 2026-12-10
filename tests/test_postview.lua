@@ -301,4 +301,24 @@ function T.pinning_an_achievements_notice_sends_its_goal()
     local dlg = open(); PostView.Set("boss", "vorago"); PostView.Set("purpose", "achievements"); PostView.Set("achievement", 3866); redraw()
     Fake.click(dlg, "Pin it to the board"); assert(body().achievement == 3866 and body().purpose == "achievements")
 end
+-- My Vorago notice for the purpose, with the seats given and the first `members` of them taken (me in seat 1),
+-- opened for editing.
+local function editVorago(purpose, seatCount, members, achievement)
+    Fixtures.start(); local sync = Fixtures.hostSync(); local n = sync.notice
+    n.boss, n.purpose, n.mode, n.achievement = "vorago", purpose, "Normal", achievement
+    local seats = { n.seats[1] }
+    for i = 2, seatCount do
+        seats[i] = { role = "Any role", member = i <= members and { id = "p_m" .. i, name = "M" .. i, status = "Not ready", away = false } or nil }
+    end
+    n.seats = seats; Session.TakeSync(sync)
+    return PostView.Open({}, Session.MyNotice())
+end
+function T.edit_offers_only_bosses_that_can_hold_the_members()
+    local dlg = editVorago("mass", 20, 12)
+    assert(labels(comboWith(dlg, "Vorago")) == "Vorago,Angel of Death,Croesus", labels(comboWith(dlg, "Vorago")))
+end
+function T.a_boss_change_falls_back_to_a_purpose_that_holds_the_members()
+    editVorago("achievements", 7, 6, 3866); PostView.Set("boss", "croesus"); redraw()   -- Croesus: no tasks, 4 seats usually
+    local d = PostView.Draft(); assert(d.purpose == "mass" and #d.seats == 7 and d.achievement == nil, d.purpose .. " " .. #d.seats)
+end
 return T

@@ -153,7 +153,8 @@ local function setBoss(id)
     draft.mode = b.modes[1]
     for i, seat in ipairs(draft.seats) do seat.role = i == 1 and b.roles[1] or Bosses.ANY_ROLE end
     draft.requirements = {}
-    if not offers(draft.purpose) then draft.purpose = "experienced" end
+    -- The boss list only offers bosses whose Mass holds everyone seated, so Mass is the last resort.
+    if not offers(draft.purpose) then draft.purpose = offers("experienced") and "experienced" or "mass" end
     fitPurpose()
 end
 
@@ -349,6 +350,15 @@ end
 local function modeItems() return strings(boss().modes, " mode") end
 local function sizeItems() return range(minimumSize(), sizeLimit(), 1) end
 
+-- Bosses a group of everyone already seated fits: in an edit, a boss whose Mass is smaller is not offered.
+local function bossItems()
+    local out = {}
+    for _, b in ipairs(Bosses.list) do
+        if Bosses.SizeLimit(b, "mass") >= minimumSize() then out[#out + 1] = { label = b.name, value = b.id } end
+    end
+    return out
+end
+
 local function purposeItems()
     local out = {}
     for _, p in ipairs(Choices.PURPOSES) do
@@ -361,7 +371,7 @@ local function addForm(form)
     local parts = open.parts
     form:AddTitle("The group")
     line(form, "Boss", function(row)
-        Combo.Add(row, itemsOf(Bosses.list), draft.boss, function(v) PostView.Set("boss", v) end, { width = 200 })
+        Combo.Add(row, bossItems(), draft.boss, function(v) PostView.Set("boss", v) end, { width = 200 })
         parts.mode = Combo.Add(row, modeItems(), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
     end)
     line(form, "Purpose", function(row)
