@@ -149,6 +149,41 @@ function T.delete_before_accepting_sends_nothing()
     Session.DeleteEverything(function() done = true end)
     assert(done and #Mock.requests == 0 and Mock.db.account_You == nil and Session.Settings().shareGear == true)
 end
+function T.delete_everything_with_an_old_consent_deletes_on_the_server()
+    local Account = require("model/account")
+    Fixtures.start({ consent = false })
+    Account.Save("You", { consent = 3, key = "k1", settings = {} })
+    Session.Reset()
+    assert(Session.Ready() == "consent")
+    local done = false
+    Session.DeleteEverything(function() done = true end)
+    assert(#Mock.requests == 1 and last().path == "/me/delete")
+    assert(last().headers["X-Noticeboard-Key"] == "k1")
+    assert(not done and Mock.db.account_You ~= nil)
+    Mock.answer(last(), { status = 200, data = "{}" })
+    assert(done and Mock.db.account_You == nil)
+end
+function T.delete_everything_while_logged_out_deletes_on_the_server()
+    start()
+    local player = Mock.player
+    Mock.player = nil
+    local done = false
+    Session.DeleteEverything(function() done = true end)
+    assert(#Mock.requests >= 1 and last().path == "/me/delete")
+    assert(last().headers["X-Noticeboard-Key"] == "k")
+    assert(not done and Mock.db.account_You ~= nil)
+    Mock.answer(last(), { status = 200, data = "{}" })
+    assert(done and Mock.db.account_You == nil)
+    Mock.player = player
+end
+function T.a_delete_dropped_before_its_answer_raises_an_error()
+    start("host")
+    local done = false
+    Session.DeleteEverything(function() done = true end)
+    assert(#alerts == 0)
+    Session.DropRequests()
+    assert(#alerts == 1 and alerts[1].kind == "error" and not done and Mock.db.account_You ~= nil)
+end
 function T.no_action_is_sent_before_accepting()
     Fixtures.start({ consent = false }); alerts = {}; Session.Apply("n2", "DPS"); Session.Withdraw("a1"); Session.Send("ready")
     assert(#Mock.requests == 0)

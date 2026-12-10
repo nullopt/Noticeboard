@@ -70,6 +70,10 @@ local function addSharing(page)
                    colour = Theme.MUTED })
     page:AddSimpleButton("What Noticeboard reads and sends", function() GateView.Open(Window.Parent()) end)
     page:AddDivider()
+    if Session.Name() == nil then
+        page:AddText("Log in to delete everything.")
+        return
+    end
     page:AddSimpleButton("Delete everything stored about me", function()
         if confirm then confirm:Destroy() end
         confirm = prettyui.Confirm.new(layer, {

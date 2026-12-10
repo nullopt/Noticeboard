@@ -532,11 +532,12 @@ function Session.ShowCard(applicantId, onCard)
     })
 end
 
--- Forgets the account and the plugin's log on this computer and starts afresh: at once when nothing may be sent (no key yet, or the
--- sharing screen not accepted), else only once the server has deleted it, or says it knows no account for the key
--- (no_key: nothing is left there to delete). The reset also drops every queued request.
+-- Forgets the account and the plugin's log on this computer and starts afresh: at once when there is no character or
+-- no key (nothing is on the server), else only once the server has deleted it, or says it knows no account for the key
+-- (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also drops every
+-- queued request. A delete dropped before it was answered raises the network error, so the player presses it again.
 function Session.DeleteEverything(onDone)
-    local ready = Session.Ready()   -- first: it resets for another character
+    Session.Ready()   -- first: it resets for another character
     local name, key = state.name, state.record.key
     local function forget()
         if name then Account.Forget(name) end
@@ -544,13 +545,23 @@ function Session.DeleteEverything(onDone)
         UiLog.Clear()   -- after the reset, whose listeners (an open board) write to the log
         if onDone then onDone() end
     end
-    if ready ~= "ok" or type(key) ~= "string" or key == "" then forget(); return end
+    if not name or type(key) ~= "string" or key == "" then forget(); return end
+    local answered = false
     send("Delete", function(cb)
         Api.Delete(function(result)
             if result.error == "no_key" then result = { ok = true, status = result.status } end
             cb(result)
         end)
-    end, { ok = forget })
+    end, {
+        ok = function()
+            answered = true
+            forget()
+        end,
+        fail = function() answered = true end,
+        done = function(ok)
+            if not ok and not answered then Session.RaiseError({ error = "network" }) end
+        end,
+    })
 end
 
 -- The requests the plugin makes by itself: auto-accept. Only the poll loop calls this, once after each sync answer. A

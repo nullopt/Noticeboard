@@ -65,6 +65,45 @@ function T.delete_everything_gives_up_with_the_board_closed()
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })
     assert(Mock.db.account_You == nil)
 end
+local function hasButton(view, label)
+    for _, button in ipairs(Fake.find(view, "SimpleButton")) do
+        if button.content == label then return true end
+    end
+    return false
+end
+function T.delete_is_offered_only_when_a_character_is_known()
+    Fixtures.start()
+    local player = Mock.player
+    Mock.player = nil
+    Session.Reset()
+    View.Mount({ width = 572, height = 300 })
+    local view = Fake.roots[#Fake.roots]
+    assert(Fake.has(view, "Log in to delete everything."))
+    assert(not hasButton(view, "Delete everything stored about me"))
+    Mock.player = player
+    View.Mount({ width = 572, height = 300 })
+    view = Fake.roots[#Fake.roots]
+    assert(hasButton(view, "Delete everything stored about me"))
+    assert(not Fake.has(view, "Log in to delete everything."))
+end
+function T.a_delete_dropped_with_the_board_closed_shows_a_failure_and_can_be_pressed_again()
+    local alerts = {}
+    Session.OnAlert(function(kind, data) alerts[#alerts + 1] = { kind = kind, data = data } end)
+    local view = mount()
+    Fake.click(view, "Delete everything stored about me")
+    Fake.click(Fake.roots[#Fake.roots], "Delete")
+    local request = Mock.requests[#Mock.requests]
+    assert(request.path == "/me/delete" and request.active)
+    Session.DropRequests()
+    assert(#alerts == 1 and alerts[1].kind == "error")
+    assert(Mock.db.account_You ~= nil)
+    Fake.click(view, "Delete everything stored about me")
+    Fake.click(Fake.roots[#Fake.roots], "Delete")
+    local again = Mock.requests[#Mock.requests]
+    assert(again ~= request and again.path == "/me/delete" and again.active)
+    Mock.answer(again, { status = 200, data = "{}" })
+    assert(Mock.db.account_You == nil)
+end
 function T.settings_before_accepting_send_nothing()
     Fixtures.start({ consent = false }); View.Mount({ width = 572, height = 300 }); local view = Fake.roots[#Fake.roots]
     local box = Fake.find(view, "CheckboxButton")[1]; box.options.onChange(box, { "levels" })

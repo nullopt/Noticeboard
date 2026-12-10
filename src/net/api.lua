@@ -56,13 +56,11 @@ local function register(resume)
     end)
 end
 
--- noRegister: never registers (Api.Delete): with no key there is nothing to delete.
-local function keyed(method, path, body, onDone, noRegister)
+local function keyed(method, path, body, onDone)
     local function send(retried)
         if not cfg.allowed() then onDone(consent()); return end
         local key = currentKey()
-        if (registering and not noRegister) or not key then
-            if not key and noRegister then onDone({ ok = true, status = 0 }); return end
+        if registering or not key then
             register(function(result)
                 if result.ok then send(retried) else onDone(result) end
             end)
@@ -70,7 +68,7 @@ local function keyed(method, path, body, onDone, noRegister)
         end
         local mine = generation
         Http.Send(method, path, body, { [HEADER] = key }, function(result)
-            if result.error ~= "no_key" or retried or noRegister or mine ~= generation then onDone(result); return end
+            if result.error ~= "no_key" or retried or mine ~= generation then onDone(result); return end
             if not registering and currentKey() ~= key then
                 send(true)   -- another call has already replaced the key: repeat with the new one
             else
@@ -114,6 +112,12 @@ function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. appId .. "/
 function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. appId .. "/decline", nil, onDone) end
 function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. appId .. "/withdraw", nil, onDone) end
 function Api.Card(appId, onDone) keyed("GET", "/applications/" .. appId, nil, onDone) end
-function Api.Delete(onDone) keyed("POST", "/me/delete", nil, onDone, true) end
+-- Deletes what the server holds for my key, without asking for consent and never registering: with no key there is
+-- nothing to delete.
+function Api.Delete(onDone)
+    local key = currentKey()
+    if not key then onDone({ ok = true, status = 0 }); return end
+    Http.Send("POST", "/me/delete", nil, { [HEADER] = key }, onDone)
+end
 
 return Api

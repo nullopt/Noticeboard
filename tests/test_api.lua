@@ -41,9 +41,20 @@ function T.registers_again_once_on_401()
     assert(got.error == "no_key" and #Mock.requests == 3)
 end
 function T.nothing_is_sent_when_not_allowed()
-    fresh("k"); saved.allowed = false; local a, b, c
-    Api.Board(function(r) a = r end); Api.Sync("", nil, function(r) b = r end); Api.Delete(function(r) c = r end)
-    assert(#Mock.requests == 0 and a.error == "consent" and b.error == "consent" and c.error == "consent" and not a.ok)
+    fresh("k"); saved.allowed = false; local a, b
+    Api.Board(function(r) a = r end); Api.Sync("", nil, function(r) b = r end)
+    assert(#Mock.requests == 0 and a.error == "consent" and b.error == "consent" and not a.ok)
+end
+function T.delete_needs_a_key_but_not_consent()
+    fresh("k1")
+    saved.allowed = false
+    local got
+    Api.Delete(function(r) got = r end)
+    assert(#Mock.requests == 1)
+    assert(Mock.requests[1].method == "POST" and Mock.requests[1].path == "/me/delete")
+    assert(Mock.requests[1].headers["X-Noticeboard-Key"] == "k1")
+    ok(1)
+    assert(got.ok)
 end
 function T.delete_without_a_key_sends_nothing()
     fresh(nil); local got; Api.Delete(function(r) got = r end); assert(#Mock.requests == 0 and got.ok)
