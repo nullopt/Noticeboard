@@ -22,6 +22,18 @@ end
 function T.reset_empties_the_request_queue()
     Fixtures.start(); local Http = require("net/http"); Http.Send("GET", "/board", nil, nil, function() end); assert(Http.Busy()); Session.Reset(); assert(not Http.Busy())
 end
+function T.drop_requests_tells_waiting_forms_no()
+    Fixtures.start()
+    local Http = require("net/http")
+    local heard = {}
+    Session.Pin({ boss = "amascut", mode = "Normal", purpose = "experienced", world = 84, loot = "split",
+        autoAccept = false, requirements = {}, seats = { { role = "DPS", member = "You" }, { role = "DPS" } } }, 15,
+        function(ok) heard[#heard + 1] = ok end)
+    assert(Http.Busy())
+    Session.DropRequests()
+    assert(#heard == 1 and heard[1] == false)
+    assert(not Http.Busy())
+end
 function T.the_board_is_drawn_from_the_answer()
     Fixtures.start(); assert(#Session.Notices() == 8 and Session.BoardLoaded() and Session.FindNotice("n1").host == "Harrow" and Session.Now() == Fixtures.NOW)
 end

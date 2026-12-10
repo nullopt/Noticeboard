@@ -73,10 +73,12 @@ local function build()
         width = size.width, height = size.height, minWidth = size.minWidth, minHeight = size.minHeight,
         resizable = true,
         scrollable = false,
-        -- The close button, and Window.Close: polling stops and the window's dialogs go with it.
+        -- The close button, and Window.Close: polling stops, requests are dropped, and the window's dialogs go with
+        -- it.
         onClose = function()
             open = false
             Poll.Stop()
+            Session.DropRequests()
             NoticeView.Close()
             PostView.Close()
             GearView.Close()
@@ -158,6 +160,7 @@ end
 
 function Window.Shutdown()
     Poll.Stop()
+    Session.DropRequests()
     open = false
     NoticeView.Close()
     PostView.Close()

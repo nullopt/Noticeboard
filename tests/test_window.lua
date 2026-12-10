@@ -4,6 +4,8 @@ local Session, Window = require("model/session"), require("view/window")
 local Fixtures = require("fixtures")
 local function lastDialog() for i = #Fake.roots, 1, -1 do local r = Fake.roots[i]; if r.kind == "Dialog" and not r.destroyed then return r end end end
 local T = {}
+local windowTick = 1000
+local Mock = require("mock_api")
 function T.post_opens_a_new_notice_or_edits_mine_or_shows_my_party()
     Fixtures.start(); Window.Open()
     Window.Post(); assert(lastDialog().args[1].title == "Post a notice"); lastDialog():Destroy()
@@ -65,5 +67,70 @@ function T.a_character_switch_closes_the_window_and_forgets_the_group()
     assert(shown == "none" and not Window.IsOpen() and not Poll.Running() and Session.Me().name == "Other")
     assert(Fake.has(Fake.find(liveWindow(), "Tabs")[1]:GetPage(2), "You are not in a group."))
     Poll.OnLost(nil); Window.Shutdown()
+end
+local function runTicks(n)
+    for _ = 1, n do
+        windowTick = windowTick + 1
+        Mock.fire("Logic", { logicTick = windowTick })
+    end
+end
+local function hostWithTwoWaiting()
+    Fixtures.start()
+    Fixtures.host()
+    local sync = Fixtures.hostSync()
+    sync.applicants = require("net/json").Array({
+        Fixtures.meets("a_1", "Mossgiant"),
+        Fixtures.meets("a_2", "Quillon"),
+    })
+    return sync
+end
+function T.closing_sends_nothing_more()
+    Fixtures.start()
+    Window.Open()
+    local before = #Mock.requests
+    Session.Withdraw("a1")
+    local heard = {}
+    Session.Pin({ boss = "amascut", mode = "Normal", purpose = "experienced", world = 84, loot = "split",
+        autoAccept = false, requirements = {}, seats = { { role = "DPS", member = "You" }, { role = "DPS" } } }, 15,
+        function(ok) heard[#heard + 1] = ok end)
+    assert(#Mock.requests == before + 1)
+    Window.Close()
+    Mock.answer(Mock.requests[before + 1], { status = 204 })
+    runTicks(3000)
+    assert(#Mock.requests == before + 1, #Mock.requests - before)
+    assert(#heard == 1 and heard[1] == false)
+    Window.Shutdown()
+end
+function T.closing_with_a_follow_up_in_flight_does_not_block_later_follow_ups()
+    local sync = hostWithTwoWaiting()
+    sync.notice.autoAccept = true
+    Window.Open()
+    runTicks(30)
+    Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = require("net/json").Encode(sync) })
+    assert(Mock.requests[#Mock.requests].path == "/applications/a_1/accept")
+    local before = #Mock.requests
+    Window.Close()
+    Window.Open()
+    runTicks(30)
+    assert(Mock.requests[#Mock.requests].path:find("^/sync"), Mock.requests[#Mock.requests].path)
+    Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = require("net/json").Encode(sync) })
+    assert(#Mock.requests > before)
+    assert(Mock.requests[#Mock.requests].path == "/applications/a_2/accept", Mock.requests[#Mock.requests].path)
+    Window.Shutdown()
+end
+function T.closing_and_opening_quickly_sends_one_sync()
+    Fixtures.start()
+    Window.Open()
+    runTicks(30)
+    Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = require("net/json").Encode(Fixtures.sync()) })
+    runTicks(30)
+    assert(Mock.requests[#Mock.requests].path == "/board", Mock.requests[#Mock.requests].path)
+    local before = #Mock.requests
+    Window.Close()
+    Window.Open()
+    runTicks(30)
+    assert(#Mock.requests == before + 1, #Mock.requests - before)
+    assert(Mock.requests[#Mock.requests].path:find("^/sync"), Mock.requests[#Mock.requests].path)
+    Window.Shutdown()
 end
 return T

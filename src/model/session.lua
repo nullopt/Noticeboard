@@ -75,10 +75,31 @@ local function saveRecord()
     if state.name then Account.Save(state.name, state.record) end
 end
 
-function Session.Reset()
-    Http.Reset()   -- nothing queued goes out under another character's key
+-- Cancels the request in flight and empties the queue, so nothing queued goes out under another character's key.
+-- Returns the actions that were waiting for an answer, each one's done, or true.
+local function cancelRequests()
+    Http.Reset()
+    state.followBusy = false
     local waiting = state.inFlight
     state.inFlight = {}
+    return waiting
+end
+
+-- Http.Reset dropped their answers, which will never come: a form waiting on one hears false, so nobody keeps
+-- waiting.
+local function tellNo(waiting)
+    for _, done in pairs(waiting) do
+        if type(done) == "function" then UiLog.Safely(done, false) end
+    end
+end
+
+-- Drops every request without forgetting anything else: the window is closed and nothing may go out or come back.
+function Session.DropRequests()
+    tellNo(cancelRequests())
+end
+
+function Session.Reset()
+    local waiting = cancelRequests()
     state = fresh(Me.Read())
     local name, record = state.name, state.record
     Api.Use({
@@ -92,11 +113,7 @@ function Session.Reset()
             if name then Account.Save(name, record) end
         end,
     })
-    -- Http.Reset dropped their answers, which will never come: a form waiting on one hears false, so nobody keeps
-    -- waiting.
-    for _, done in pairs(waiting) do
-        if type(done) == "function" then UiLog.Safely(done, false) end
-    end
+    tellNo(waiting)
     changed("reset")
 end
 
