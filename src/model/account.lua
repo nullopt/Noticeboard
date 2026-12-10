@@ -2,8 +2,9 @@
 -- sharing screen, the server key, and their settings.
 local Account = {}
 
--- The number of the sharing screen's text. It goes up whenever what the plugin reads or sends changes.
-Account.SHARING_VERSION = 2
+-- The number of the sharing screen's text. It goes up whenever what the plugin reads or sends changes, or what
+-- the screen tells players about it (3: it names the privacy notice).
+Account.SHARING_VERSION = 3
 
 local DEFAULTS = { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 

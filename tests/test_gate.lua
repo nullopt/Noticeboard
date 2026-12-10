@@ -24,13 +24,21 @@ end
 function T.a_consent_from_version_1_asks_again()
     fresh(); Mock.db.account_You.consent = 1; Session.Reset(); assert(Session.Ready() == "consent")
 end
+-- Version 3 names the privacy notice, so an acceptance of version 2 asks again.
+function T.a_consent_from_version_2_asks_again()
+    fresh(); Mock.db.account_You.consent = 2; Session.Reset(); assert(Session.Ready() == "consent")
+end
+function T.the_screen_names_the_privacy_notice()
+    fresh({ consent = false }); Window.Open()
+    assert(Fake.has(dialogs()[1], "Full privacy notice: noticeboard.nullopt.com/privacy"))
+end
 function T.not_now_stores_nothing_and_sends_nothing()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Not now")
     assert(Session.Ready() == "consent" and Mock.db.account_You == nil and windows() == 0 and #Mock.requests == 0)
 end
 function T.accepting_stores_consent_and_opens_the_board()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
-    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 2 and windows() == 1 and #dialogs() == 0)
+    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 3 and windows() == 1 and #dialogs() == 0)
 end
 function T.a_box_unticked_on_the_sharing_screen_is_saved()
     fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]

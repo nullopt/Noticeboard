@@ -44,6 +44,7 @@ end
 
 local function addBody(window, ticks)
     window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK. Nothing is sent until you accept.")
+    window:AddText("Full privacy notice: noticeboard.nullopt.com/privacy")
     heading(window, "It reads from your game")
     bullet(window, "Your display name and your skill levels.")
     bullet(window, "Your kill count and best kill time at each boss, and your combat achievement points.")
