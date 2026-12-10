@@ -28,12 +28,11 @@ Theme.PAPER = {
 Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule = Theme.RULE, tone = Theme.TONE,
                 purpose = Theme.PURPOSE, shadowed = true }
 -- The cork board behind the notices, as in the mockup: an 8-unit dark wood frame with 12 units of cork inside it
--- (16 at the top), shaded 32 units in from the frame, with 12 between cards and 16 between rows. Each card
+-- (16 at the top), with 12 between cards and 16 between rows. Each card
 -- casts a shadow onto the cork (view/board.lua).
 Theme.FRAME = 0x55351BFF
 Theme.FRAME_WIDTH = 8
 Theme.CORK_INSET = { side = 20, top = 24, bottom = 20 }
-Theme.CORK_SHADE = 32
 Theme.CARD_GAP = 12
 Theme.ROW_GAP = 16
 Theme.WINDOW = { width = 1000, height = 560, minWidth = 720, minHeight = 420 }

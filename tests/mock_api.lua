@@ -111,7 +111,7 @@ function Mock.install()
     for _, b in ipairs({ "amascut", "vorago", "solak", "zamorak", "aod", "croesus", "sanctum" }) do
         resources["boss_" .. b] = { imageResource = true, path = "resources/boss_" .. b .. ".png" }
     end
-    for _, name in ipairs({ "parchment", "cork", "pin", "shade_top", "shade_left", "shadow" }) do
+    for _, name in ipairs({ "parchment", "cork", "pin", "shadow" }) do
         resources[name] = { imageResource = true, path = "resources/" .. name .. ".png" }
     end
     Plugin = { resources = resources, urls = { noticeboard = "https://noticeboard.nullopt.com" } }

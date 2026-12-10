@@ -7,8 +7,6 @@ on Beta), copied from the "Parchment on cork" look in mockups/index.html:
 - shadow.png (252 x 260): the note's drop shadow (0 6px 12px rgba(0,0,0,.45)), a card-sized block blurred
   in a 12 px margin, which the board lays under each card (view/board.lua SHADOW).
 - cork.png (64 x 64, seamless, tiled): the mockup's cork, #B48550 with its three kinds of speckle.
-- shade_top.png (1 x 32) and shade_left.png (32 x 1): the mockup's inset shadow (inset 0 0 30px
-  rgba(50,25,5,.6)), as strips the board lays along its edges (flipped for the bottom and right).
 - pin.png (16 x 16, view/card.lua PIN_SIZE): pale, so the card can tint it with the purpose's colour.
 
 Seeded, so a rerun gives the same files.
@@ -26,7 +24,6 @@ OUT = os.path.join("src", "resources")
 
 CARD_W, CARD_H = 228, 236
 BLUR = 12                          # the shadow's margin around the card (view/board.lua SHADOW.blur)
-SHADE = 32                         # depth of the cork's edge shading (view/board.lua)
 
 
 def lerp(a, b, t):
@@ -86,19 +83,6 @@ def cork(rng):
     return img
 
 
-def shade_alpha(d):
-    """The mockup's inset shadow d px in from the edge: a 30px blur (sigma 15) of everything outside, at .6."""
-    return 0.6 * 0.5 * math.erfc(d / (15 * math.sqrt(2)))
-
-
-def shade(horizontal):
-    colour = (50, 25, 5)
-    img = Image.new("RGBA", (SHADE, 1) if horizontal else (1, SHADE))
-    for d in range(SHADE):
-        img.putpixel((d, 0) if horizontal else (0, d), colour + (round(255 * shade_alpha(d + 0.5)),))
-    return img
-
-
 def pin():
     size, scale = 16, 4   # drawn 4x larger, then scaled down for smooth edges
     big = size * scale
@@ -117,8 +101,7 @@ def main():
     rng = random.Random(7)
     os.makedirs(OUT, exist_ok=True)
     paper, darkest = parchment(rng)
-    images = (("parchment", paper), ("shadow", shadow()), ("cork", cork(rng)), ("shade_top", shade(False)), ("shade_left", shade(True)),
-              ("pin", pin()))
+    images = (("parchment", paper), ("shadow", shadow()), ("cork", cork(rng)), ("pin", pin()))
     for name, img in images:
         path = os.path.join(OUT, name + ".png")
         img.save(path)

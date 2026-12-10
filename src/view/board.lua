@@ -116,33 +116,14 @@ local function addFilters(page, actions, state)
     return filterArea
 end
 
--- The cork's edge shading: strips of fixed depth along each side (the bottom and right ones flipped), so it
--- stays the same however tall the board grows. Each is moved to the back, so call this before the cork.
--- Adds each strip to `backs`.
-local function addShade(cork, backs)
-    local depth = Theme.CORK_SHADE
-    local top, left = Art.Image("shade_top"), Art.Image("shade_left")
-    local function strip(image, w, h, wAnchor, hAnchor, x, y, xAnchor, yAnchor, flip)
-        if not image then return end
-        local s = Art.Backdrop(cork, image)
-        backs[#backs + 1] = s
-        s:SetSize(w, h, wAnchor, hAnchor)
-        s:SetPos(x, y, xAnchor, yAnchor)
-        if flip then s[flip] = true end
-    end
-    strip(top, 0, depth, 1.0, 0, 0, 0, 0, 0)
-    strip(top, 0, depth, 1.0, 0, 0, -depth, 0, 1.0, "isFlippedVertical")
-    strip(left, depth, 0, 0, 1.0, 0, 0, 0, 0)
-    strip(left, depth, 0, 0, 1.0, -depth, 0, 1.0, 0, "isFlippedHorizontally")
-end
-
 -- The cork board the notices are pinned to, as in the mockup: the tiled cork picture (if the client has
--- loaded it), shaded toward a dark wood frame. Made once per Build; Refresh only rebuilds the rows. Returns
--- the board, the grid column the rows go in, and the cork's own pictures from front to back.
+-- loaded it) in a dark wood frame. The mockup also shades the cork toward the frame; edge strips drew pale and
+-- dark bands with a line at their inner edge on Beta, and the owner preferred the plain cork (2026-12-10).
+-- Made once per Build; Refresh only rebuilds the rows. Returns the board, the grid column the rows go in, and
+-- the cork's own pictures, which go back behind the shadows.
 local function addCork(page)
     local cork = page:AddContainer({ gap = 0 })
     local backs = {}
-    addShade(cork, backs)
     local image = Art.Image("cork")
     if image then backs[#backs + 1] = Art.Backdrop(cork, image, { tiling = true }) end
     local frame = prettyui.NewComponent(ui.Rectangle, cork.content)
@@ -171,7 +152,7 @@ local function castShadows(count)
         shadow:SetSize(-2 * side / n - (n - 1) * gap / n + 2 * blur, height + 2 * blur, 1 / n, 0)
         built.shadows[#built.shadows + 1] = shadow
     end
-    -- Moving each shadow to the back put it behind the cork: send the shading and then the cork back again.
+    -- Moving each shadow to the back put it behind the cork: send the cork back again.
     for _, back in ipairs(built.backs) do back:MoveToBack() end
 end
 

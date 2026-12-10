@@ -185,7 +185,7 @@ function T.set_now_moves_the_age_and_the_start()
     Card.SetNow(times, Demo.now + 3); assert(Fake.has(card, "5m") and Fake.has(card, "Now") and #Fake.find(h, "Text") == count)
 end
 function T.board_art_files_exist()
-    for _, name in ipairs({ "parchment", "cork", "pin", "shade_top", "shade_left", "shadow" }) do
+    for _, name in ipairs({ "parchment", "cork", "pin", "shadow" }) do
         local f = io.open("src/resources/" .. name .. ".png", "rb"); assert(f, name .. ".png missing"); f:close()
     end
 end

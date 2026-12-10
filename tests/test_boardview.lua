@@ -185,22 +185,19 @@ function T.board_builds_without_cork()
     end)
     Plugin.resources.cork = saved; assert(ok, err)
 end
--- As in the mockup (an inset shadow 30 units deep): the cork darkens toward the frame. Four strips of fixed
--- depth, so the shading stays the same however many rows the board grows to. Over the cork, under the notes.
-function T.cork_darkens_toward_the_frame()
-    local page = build(); local cork = spriteOfPage(page, Plugin.resources.cork)
-    local strips = {}
-    for _, s in ipairs(Fake.find(cork.parent, "Sprite")) do
-        if s.sprite == Plugin.resources.shade_top or s.sprite == Plugin.resources.shade_left then strips[#strips + 1] = s end
-    end
-    assert(#strips == 4, #strips .. " strips")
-    local top, bottom, left, right = strips[1], strips[2], strips[3], strips[4]
-    assert(top.sprite == Plugin.resources.shade_top and top.size[2] == 32 and top.size[3] == 1.0 and not top.isFlippedVertical)
-    assert(bottom.sprite == Plugin.resources.shade_top and bottom.isFlippedVertical and bottom.pos[2] == -32 and bottom.pos[4] == 1.0)
-    assert(left.sprite == Plugin.resources.shade_left and left.size[1] == 32 and left.size[4] == 1.0 and not left.isFlippedHorizontally)
-    assert(right.sprite == Plugin.resources.shade_left and right.isFlippedHorizontally and right.pos[1] == -32 and right.pos[3] == 1.0)
-    for _, s in ipairs(strips) do
-        assert(s.clickthrough and s.movedToBack and cork.backOrder > s.backOrder, "the cork goes behind the shading")
+-- The cork has no edge shading: on Beta the strips drew pale and dark bands with a line at their inner edge
+-- (2026-12-10), and the owner preferred the plain cork. Only the cork, the shadows and the frame are drawn.
+function T.the_cork_has_no_edge_shading()
+    -- Even a client that still has the old shading pictures draws none.
+    Fixtures.start()
+    Plugin.resources.shade_top = { imageResource = true, path = "resources/shade_top.png" }
+    Plugin.resources.shade_left = { imageResource = true, path = "resources/shade_left.png" }
+    local page = mount(); local cork = spriteOfPage(page, Plugin.resources.cork)
+    Plugin.resources.shade_top, Plugin.resources.shade_left = nil, nil
+    for _, s in ipairs(cork.parent.children) do   -- the cork's own pictures, not the cards'
+        if s.kind == "Sprite" then
+            assert(s.sprite == Plugin.resources.cork or s.sprite == Plugin.resources.shadow, "an unexpected picture on the cork")
+        end
     end
 end
 -- The mockup's padding inside its 8-unit frame: 12 at the sides and bottom, 16 at the top.
@@ -239,15 +236,12 @@ function T.shadows_follow_the_filter()
     local page = build(); Fake.choose(page, 1, "vorago"); assert(#shadows(page) == 2)
     BoardView.Refresh(); BoardView.Refresh(); assert(#shadows(page) == 2)
 end
--- Back to front: the cork, its edge shading, the shadows, then the cards.
+-- Back to front: the cork, the shadows, then the cards.
 function T.shadows_lie_between_the_cork_and_the_cards()
     local page = build(); BoardView.Refresh()
     local cork = spriteOfPage(page, Plugin.resources.cork)
-    local shade = spriteOfPage(page, Plugin.resources.shade_top)
     assert(#shadows(page) == 8)
-    for _, s in ipairs(shadows(page)) do
-        assert(s.movedToBack and shade.backOrder > s.backOrder and cork.backOrder > shade.backOrder)
-    end
+    for _, s in ipairs(shadows(page)) do assert(s.movedToBack and cork.backOrder > s.backOrder) end
 end
 local Json = require("net/json")
 -- A board answer of n copies of n4, with the IDs x1..xn.
