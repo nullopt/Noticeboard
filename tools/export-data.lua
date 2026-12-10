@@ -1,4 +1,4 @@
--- Writes the plugin's fixed lists (bosses, worlds, skills, purposes, loot rules, presets) as JSON for the server.
+-- Writes the plugin's fixed lists (bosses with their mass sizes and combat tasks, worlds, skills, purposes, loot rules, presets) as JSON for the server.
 -- Usage (from repo root): lua tools/export-data.lua > ../noticeboard-server/internal/gamedata/data.json
 package.path = "src/?.lua;" .. package.path
 
@@ -6,6 +6,7 @@ local Bosses = require("data/bosses")
 local Worlds = require("data/worlds")
 local Choices = require("data/choices")
 local Presets = require("data/presets")
+local Achievements = require("data/achievements")
 
 local Export = {}
 
@@ -18,7 +19,10 @@ end
 function Export.Build()
     local bosses, worlds, presets = {}, {}, {}
     for i, b in ipairs(Bosses.list) do
-        bosses[i] = { id = b.id, name = b.name, modes = b.modes, maxSize = b.maxSize, roles = b.roles }
+        local tasks = {}
+        for j, a in ipairs(Achievements.ForBoss(b.id)) do tasks[j] = a.id end
+        bosses[i] = { id = b.id, name = b.name, modes = b.modes, maxSize = b.maxSize, massSize = b.massSize, roles = b.roles,
+                      achievements = tasks }
     end
     for i, w in ipairs(Worlds) do worlds[i] = w.world end
     for i, p in ipairs(Presets.list) do
@@ -26,6 +30,7 @@ function Export.Build()
     end
     return {
         anyRole = Bosses.ANY_ROLE,
+        massKeySeats = Bosses.MASS_KEY_SEATS,
         bosses = bosses,
         worlds = worlds,
         skills = Choices.SKILLS,
@@ -59,9 +64,12 @@ function Export.Json()
     return table.concat({
         "{",
         '"anyRole":' .. str(d.anyRole) .. ",",
+        '"massKeySeats":' .. string.format("%d", d.massKeySeats) .. ",",
         '"bosses":' .. lines(d.bosses, function(b)
-            return string.format('{"id":%s,"name":%s,"modes":%s,"maxSize":%d,"roles":%s}',
-                str(b.id), str(b.name), strings(b.modes), b.maxSize, strings(b.roles))
+            local ids = {}
+            for j, n in ipairs(b.achievements) do ids[j] = string.format("%d", n) end
+            return string.format('{"id":%s,"name":%s,"modes":%s,"maxSize":%d,"massSize":%d,"roles":%s,"achievements":[%s]}',
+                str(b.id), str(b.name), strings(b.modes), b.maxSize, b.massSize, strings(b.roles), table.concat(ids, ","))
         end) .. ",",
         '"worlds":' .. lines(d.worlds, function(n) return string.format("%d", n) end) .. ",",
         '"skills":' .. lines(d.skills, str) .. ",",

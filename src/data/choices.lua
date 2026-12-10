@@ -7,6 +7,7 @@ Choices.PURPOSES = {
     { id = "speed", name = "Speed" },
     { id = "achievements", name = "Achievements" },
     { id = "hunt", name = "Pet or item hunt" },
+    { id = "mass", name = "Mass" },
 }
 
 Choices.LOOT = {

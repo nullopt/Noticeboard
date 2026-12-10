@@ -19,7 +19,7 @@ end
 function T.lists_skills_purposes_and_loot_rules()
     local d = Export.Build()
     assert(#d.skills == 29 and d.skills[29] == "Necromancy")
-    assert(#d.purposes == 5 and d.purposes[5] == "hunt")
+    assert(#d.purposes == 6 and d.purposes[5] == "hunt")
     assert(#d.loot == 2 and d.loot[2] == "ffa")
 end
 
@@ -36,7 +36,17 @@ function T.json_is_the_same_every_time_with_keys_in_a_fixed_order()
     assert(json == Export.Json())
     assert(json:find('"anyRole":"Any role"', 1, true))
     assert(json:find('{"id":"hop","hostOnly":true,"takesNumber":true,"status":""}', 1, true))
-    assert(json:find('{"id":"zamorak","name":"Zamorak","modes":["Normal"],"maxSize":5,"roles":["Base tank","Witcher","DPS"]}', 1, true))
+    assert(json:find('{"id":"zamorak","name":"Zamorak","modes":["Normal"],"maxSize":5,"massSize":5,"roles":["Base tank","Witcher","DPS"],"achievements":[', 1, true))
+    assert(json:find('"massKeySeats":6', 1, true))
+end
+
+function T.bosses_carry_their_mass_size_and_achievement_ids()
+    local d = Export.Build()
+    assert(d.massKeySeats == 6)
+    assert(d.bosses[2].id == "vorago" and d.bosses[2].maxSize == 7 and d.bosses[2].massSize == 50)
+    assert(#d.bosses[2].achievements == 38 and d.bosses[2].achievements[1] == 3836)
+    assert(d.bosses[6].id == "croesus" and d.bosses[6].massSize == 50 and #d.bosses[6].achievements == 0)
+    assert(#d.purposes == 6 and d.purposes[6] == "mass")
 end
 
 return T

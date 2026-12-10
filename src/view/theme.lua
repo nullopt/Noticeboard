@@ -13,7 +13,7 @@ Theme.STATUS = { ready = 0x9FDF7AFF, soon = 0xF0B35AFF }
 -- A requirement's result in a table, as in the mockup: plain when met, red when missed, dimmed when not checked.
 Theme.RESULT = { met = Theme.TEXT, missed = 0xEE7B6CFF, unchecked = Theme.MUTED }
 Theme.PURPOSE = { learner = 0x4F9A45FF, experienced = 0x3F79B8FF, speed = 0xC8402FFF, achievements = 0x7B5AB8FF,
-                  hunt = 0xC28A1CFF }
+                  hunt = 0xC28A1CFF, mass = 0x6B7A8FFF }
 -- How a notice card is coloured. PAPER: dark ink on parchment. Every text colour reaches WCAG 2.2 AA
 -- contrast (4.5:1) on the parchment's darkest pixel (tests/test_card.lua); the rule is decoration.
 -- PANEL: the window's own colours, for a card drawn as a panel when the parchment picture is not loaded.
@@ -22,7 +22,7 @@ Theme.PAPER = {
     text = 0x3A2814FF, muted = 0x5B452BFF, name = 0x3A2814FF, rule = 0xB89C6BFF, shadowed = false,
     tone = { good = 0x29521DFF, warn = 0x683E09FF, bad = 0x87261FFF },
     purpose = { learner = 0x255321FF, experienced = 0x234A79FF, speed = 0x862619FF, achievements = 0x543889FF,
-                hunt = 0x60420AFF },
+                hunt = 0x60420AFF, mass = 0x3A4555FF },
 }
 Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule = Theme.RULE, tone = Theme.TONE,
                 purpose = Theme.PURPOSE, shadowed = true }

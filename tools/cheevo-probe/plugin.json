@@ -1,0 +1,9 @@
+{
+    "name": "Noticeboard achievement probe",
+    "version": "0.0.1",
+    "contactEmailAddress": "nullgpt@protonmail.com",
+    "requiredPermissions": [],
+    "optionalPermissions": [],
+    "requiredDependencies": {},
+    "optionalDependencies": {}
+}
