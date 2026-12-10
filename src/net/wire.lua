@@ -67,8 +67,10 @@ function Wire.Applicant(a, statKey)
     local v = a.values or {}
     local values = { name = a.player and a.player.name, levels = copy(v.levels or {}), levelSources = copy(v.levelSources),
                      points = v.points, loadout = copy(v.loadout) }
-    if v.kills ~= nil then values.kills = { [statKey] = v.kills } end
-    if v.time ~= nil then values.times = { [statKey] = v.time } end
+    if statKey ~= nil then   -- nil: the notice names no boss, so there is nothing to file them under
+        if v.kills ~= nil then values.kills = { [statKey] = v.kills } end
+        if v.time ~= nil then values.times = { [statKey] = v.time } end
+    end
     return { id = a.id, role = a.role, away = a.away, meetsAll = a.meetsAll, nameShared = a.nameShared,
              hasLoadout = a.hasLoadout, playerId = a.player and a.player.id, values = values }
 end

@@ -41,6 +41,7 @@ end
 -- The name a player's kill count and best time for a group go under: the boss for a Normal group, and
 -- "<boss>:hard" for a Hard or enrage one, which asks for the hard-mode values.
 function Bosses.StatKey(id, mode)
+    if type(id) ~= "string" then return nil end   -- a notice without a boss (malformed) has nothing to look up
     if mode == nil or mode == "Normal" then return id end
     return id .. ":hard"
 end

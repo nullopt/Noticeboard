@@ -100,6 +100,21 @@ function T.saving_settings_for_a_character_who_left_saves_nothing()
     Fixtures.start(); Session.Settings().shareGear = false; Mock.player.name = "Other"; Session.SaveSettings()
     assert(Mock.db.account_You.settings.shareGear == nil and Mock.db.account_Other == nil and Session.Settings().shareGear == true)
 end
+-- Final review 9: malformed server data on the poll path is taken without an error.
+function T.a_message_number_that_is_not_a_number_is_skipped()
+    Fixtures.start(); Fixtures.member(); local alerts = {}; Session.OnAlert(function(kind) alerts[#alerts + 1] = kind end)
+    local s = Fixtures.memberSync(); s.cursor = "b.9"
+    s.notice.messages[6] = Fixtures.message("6", "Tindra", "ready"); s.notice.messages[7] = Fixtures.message(7, "Tindra", "omw")
+    assert(pcall(Session.TakeSync, s)); assert(#alerts == 1 and alerts[1] == "message")
+end
+function T.an_applicant_to_a_notice_with_no_boss_is_taken()
+    for _, mode in ipairs({ "Normal", "Enrage 1000%" }) do
+        Fixtures.start(); local s = Fixtures.hostSync(); s.notice.boss, s.notice.mode = nil, mode
+        assert(pcall(Session.TakeSync, s)); assert(#Session.Applicants() == 3 and Session.Applicants()[1].values.kills == nil)
+        s = Fixtures.hostSync(); s.notice.boss, s.notice.mode, s.cursor = 42, mode, "b.3"
+        assert(pcall(Session.TakeSync, s)); assert(#Session.Applicants() == 3 and Session.Applicants()[1].values.kills == nil)
+    end
+end
 -- Carried from Task 7: reading my stats again under another character starts that character afresh, so the last
 -- character's group never sits beside the newcomer's stats.
 function T.refreshing_me_as_another_character_resets()
