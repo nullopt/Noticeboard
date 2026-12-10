@@ -4,6 +4,7 @@
 local REPORT_KEY, TICK_KEY = "probe_report", "noticeboard-probe"
 local WATCH_TICKS, WATCH_EVERY, CANCEL_WAIT = 3000, 25, 100
 
+local say = print        -- to the client console; captured at load so the tests can silence it
 local lines = {}
 local count = 0          -- logic ticks since loading
 local pending = {}       -- { due = tick, run = fn }
@@ -11,7 +12,7 @@ local watching = true
 local key                -- the key the server gave; never stored in the report
 
 local function save() PersistentDB:Set(REPORT_KEY, table.concat(lines, "\n")) end
-local function add(line) lines[#lines + 1] = line; save() end
+local function add(line) lines[#lines + 1] = line; save(); say("[probe] " .. line) end
 local function tidy(text) return (tostring(text):gsub("\r\n", " ; "):gsub("[\r\n]", " ; ")) end
 local function hideKey(text)
     if key and key ~= "" then
@@ -40,6 +41,7 @@ local function stopWatching()
     Event.Logic.Unsubscribe(TICK_KEY)
 end
 
+say("[probe] started: watching for a world hop for the next minute")
 local lastAvailable, lastName = Player.IsAvailable(), displayName()
 add("player | available=" .. tostring(lastAvailable) .. " name=[" .. lastName .. "] bytes=" .. bytesOf(lastName))
 
