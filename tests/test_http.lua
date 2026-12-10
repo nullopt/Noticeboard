@@ -94,4 +94,33 @@ function T.retry_after_is_read_whatever_the_body()
     fresh(); local g = send("GET", "/sync"); Mock.answer(Mock.requests[1], { status = 429, data = "<html>Too many</html>", header = "Retry-After: 30\r\n" })
     assert(g.r.ok == false and g.r.retryAfter == 30)
 end
+-- Every request that fails without an answer says why on the client's console, which the popup does not.
+local function logged(fn)
+    fresh(); local lines, saved = {}, log
+    log = function(text) lines[#lines + 1] = tostring(text) end
+    local ok, err = pcall(fn); log = saved; assert(ok, err)
+    return table.concat(lines, "\n")
+end
+function T.a_failed_request_logs_why()
+    local text = logged(function()
+        send("GET", "/board"); Mock.fail(Mock.requests[1], { errorCode = 7, errorInfo = "refused" })
+    end)
+    assert(text:find("GET /board", 1, true) and text:find("code=0", 1, true) and text:find("err=7", 1, true)
+        and text:find("refused", 1, true), text)
+end
+function T.a_request_that_cannot_start_logs_the_error()
+    local text = logged(function()
+        local saved = HTTPRequest.new
+        HTTPRequest.new = function() error("This plugin doesn't have the required httpAccess permission for this function") end
+        local g = send("GET", "/sync"); HTTPRequest.new = saved
+        assert(g.r.error == "network")
+    end)
+    assert(text:find("GET /sync", 1, true) and text:find("httpAccess permission", 1, true), text)
+end
+function T.a_request_given_up_logs_it()
+    local text = logged(function()
+        send("GET", "/board"); Http.Tick(1); Http.Tick(1 + Http.GIVE_UP + 1)
+    end)
+    assert(text:find("GET /board", 1, true) and text:find("no answer", 1, true), text)
+end
 return T

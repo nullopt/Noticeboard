@@ -18,6 +18,11 @@ end
 
 local function networkError() return { ok = false, status = 0, error = "network" } end
 
+-- The popup says only that Noticeboard could not be reached; the client's console says why. Never the key or a body.
+local function logFailure(entry, why)
+    if type(log) == "function" then log("[noticeboard] " .. entry.method .. " " .. entry.path .. " failed: " .. why) end
+end
+
 local function classify(request)
     local code = tonumber(request.responseCode)
     if request.timedOut or not code or code < 100 then return networkError() end
@@ -59,13 +64,18 @@ end
 
 local function start(entry)
     current = entry
-    local ok = pcall(function()
+    local ok, err = pcall(function()
         local request = HTTPRequest.new(Plugin.urls.noticeboard, entry.path)
         entry.request = request
         for key, value in pairs(entry.headers or {}) do request:AddHeader(key, value) end
         local function onAnswer(answered)
             if current ~= entry then return end   -- let go: dropped
-            finish(entry, classify(answered))
+            local result = classify(answered)
+            if result.error == "network" then
+                logFailure(entry, string.format("timedOut=%s code=%s err=%s info=%s", tostring(answered.timedOut),
+                    tostring(answered.responseCode), tostring(answered.errorCode), tostring(answered.errorInfo)))
+            end
+            finish(entry, result)
         end
         if entry.method == "POST" then
             request:Post(Json.Encode(entry.body or {}), onAnswer)
@@ -74,6 +84,7 @@ local function start(entry)
         end
     end)
     if not ok and current == entry then
+        logFailure(entry, tostring(err))
         current = nil   -- let go first: a callback fired by Cancel is dropped
         if entry.request then pcall(entry.request.Cancel, entry.request) end
         finish(entry, networkError())
@@ -102,6 +113,7 @@ function Http.Tick(logicTick)
     if not entry then return end
     if not entry.startTick then entry.startTick = logicTick; return end
     if logicTick - entry.startTick > Http.GIVE_UP then
+        logFailure(entry, "no answer in 30 seconds")
         current = nil   -- let go first: a callback fired by Cancel is dropped
         if entry.request then pcall(entry.request.Cancel, entry.request) end
         finish(entry, networkError())
