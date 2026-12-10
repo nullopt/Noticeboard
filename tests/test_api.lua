@@ -93,4 +93,25 @@ function T.use_forgets_a_registration_in_flight()
     ok(2, '{"key":"k9","playerId":"p_9"}')
     assert(Mock.requests[3].path == "/notices/n_1/close" and Mock.requests[3].headers["X-Noticeboard-Key"] == "k9" and not stale)
 end
+function T.a_call_made_while_the_key_is_replaced_waits_for_the_new_key()
+    fresh("old"); Api.Sync("", function() end)
+    Mock.answer(Mock.requests[1], { status = 401, data = '{"error":"no_key"}' })
+    assert(Mock.requests[2].path == "/register")
+    local got; Api.Close("n_1", function(r) got = r end)
+    assert(#Mock.requests == 2)
+    ok(2, '{"key":"new","playerId":"p_2"}')
+    Mock.answer(Mock.requests[3], { status = 204 }); ok(4)
+    local closes = 0; for _, r in ipairs(Mock.requests) do if r.path == "/notices/n_1/close" then closes = closes + 1 end end
+    assert(closes == 1 and #Mock.requests == 4 and got.ok and Mock.requests[4].headers["X-Noticeboard-Key"] == "new")
+end
+function T.consent_withdrawn_during_a_registration_saves_no_key_and_sends_nothing()
+    fresh("old"); local got, saves = nil, 0
+    Api.Use({ allowed = function() return saved.allowed ~= false end, name = function() return "You" end, key = function() return saved.key end,
+              saveKey = function(k, id) saves = saves + 1; saved.key = k end })
+    Api.Sync("", function(r) got = r end)
+    Mock.answer(Mock.requests[1], { status = 401, data = '{"error":"no_key"}' })
+    assert(Mock.requests[2].path == "/register"); saved.allowed = false; saved.key = nil
+    ok(2, '{"key":"new","playerId":"p_2"}')
+    assert(saves == 0 and saved.key == nil and #Mock.requests == 2 and got.error == "consent")
+end
 return T

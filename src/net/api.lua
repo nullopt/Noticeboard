@@ -39,7 +39,9 @@ local function register(resume)
     Http.Send("POST", "/register", { name = cfg.name() }, nil, function(result)
         if mine ~= generation then return end
         registering = false
-        if result.ok then
+        if result.ok and not cfg.allowed() then
+            result = consent()      -- consent was withdrawn meanwhile: keep no key
+        elseif result.ok then
             local body = result.body
             if type(body) == "table" and type(body.key) == "string" and body.key ~= "" then
                 cfg.saveKey(body.key, body.playerId)
@@ -55,11 +57,11 @@ end
 
 -- noRegister: never registers (Api.Delete): with no key there is nothing to delete.
 local function keyed(method, path, body, onDone, noRegister)
-    if not cfg.allowed() then onDone(consent()); return end
     local function send(retried)
+        if not cfg.allowed() then onDone(consent()); return end
         local key = currentKey()
-        if not key then
-            if noRegister then onDone({ ok = true, status = 0 }); return end
+        if (registering and not noRegister) or not key then
+            if not key and noRegister then onDone({ ok = true, status = 0 }); return end
             register(function(result)
                 if result.ok then send(retried) else onDone(result) end
             end)
