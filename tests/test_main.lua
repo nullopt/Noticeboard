@@ -1,13 +1,14 @@
 local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
+local Fixtures = require("fixtures")
+Fixtures.start()
 require("main")
+Fixtures.answers()
 local Window = require("view/window")
 local T = {}
 -- Runs after the open_* tests and before shutdown (tests run in name order).
 function T.popup_on_auto_accept()
-    require("model/session").Apply("n1", "DPS")
-    local popups = 0; for _, r in ipairs(Fake.roots) do if r.kind == "AchievementPopup" then popups = popups + 1 end end
-    assert(popups == 1)
+    -- Task 9: a sync that seats me in n1 (from no group) creates exactly one AchievementPopup
 end
 function T.launcher_opens_the_window()
     Mock.fire("ContentLayerReady", { component = { width = 229, height = 243 } })

@@ -1,11 +1,13 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, BoardView, Theme = require("model/session"), require("view/board"), require("view/theme")
-local function build()
-    Session.Reset(); local page = prettyui.SimpleView.new({}, { categoryID = "auto" })
+local Fixtures = require("fixtures")
+local function mount()
+    local page = prettyui.SimpleView.new({}, { categoryID = "auto" })
     local seen = {}; BoardView.Build(page, { openNotice = function(n) seen.notice = n end, post = function() seen.post = true end })
     return page, seen
 end
+local function build() Fixtures.start(); return mount() end
 -- A card is a notice drawn on parchment: the card-height parent of a parchment sprite (the empty-state slip is
 -- parchment too, but not a card).
 local function cards(page)
@@ -39,7 +41,14 @@ function T.view_and_post_call_back()
     local page, seen = build(); Fake.click(cards(page)[1], "View"); Fake.click(page, "Post a notice")
     assert(seen.notice.id == "n7" and seen.post)
 end
-function T.refresh_shows_a_new_notice() local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh(); assert(#cards(page) == 9) end
+-- A board answer with a ninth notice draws nine cards.
+function T.refresh_shows_a_new_notice()
+    local page = build()
+    local board = Fixtures.board()
+    local extra = Fixtures.board().notices[4]; extra.id = "n9"
+    board.notices[#board.notices + 1] = extra
+    Session.TakeBoard(board); BoardView.Refresh(); assert(#cards(page) == 9)
+end
 -- PrettyUI never shrinks a row child below its own width (36-container-api.md), so every row must fit the
 -- narrowest window. Own widths when none is given: panel 300, combo box 240 (panel.lua, combo_box.lua).
 local DEFAULT_WIDTH = { Panel = 300, ComboBox = 240, Container = 0 }
@@ -114,9 +123,11 @@ local function cardSaying(page, text)
     for _, p in ipairs(cards(page)) do if Fake.has(p, text) then return p end end
 end
 function T.my_notice_and_my_party_are_marked()
-    local page = build(); Session.Pin(Session.FindNotice("n4")); BoardView.Refresh()
+    local page = build(); Fixtures.host("n4")
+    local board = Fixtures.board(); board.notices[4].id = "n_mine"   -- the board lists my notice under its own ID
+    Session.TakeBoard(board); BoardView.Refresh()
     assert(cardSaying(page, "Your notice") and not cardSaying(page, "Your group"))
-    Session.Reset(); Session.OpenParty(Session.Apply("n1", "DPS").id); BoardView.Refresh()
+    Fixtures.start(); Fixtures.member(); BoardView.Refresh()
     local mine = cardSaying(page, "Your group"); assert(mine and Fake.has(mine, "Amascut"))
 end
 -- The notices are pinned to cork: a tiled cork picture behind the grid, inside a dark wood frame.
@@ -158,9 +169,10 @@ function T.empty_state_is_written_on_parchment()
 end
 -- Without the cork picture the board still works, in its frame.
 function T.board_builds_without_cork()
+    Fixtures.start()   -- installs the game's globals again, so the cork goes after it
     local saved = Plugin.resources.cork; Plugin.resources.cork = nil
     local ok, err = pcall(function()
-        local page = build(); local frames = 0
+        local page = mount(); local frames = 0
         for _, r in ipairs(Fake.find(page, "Rectangle")) do if r.outlineThickness == 8 then frames = frames + 1 end end
         assert(#cards(page) == 8 and frames == 1 and spriteOfPage(page, Plugin.resources.cork) == nil)
     end)

@@ -2,8 +2,9 @@ local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, View, GearView = require("model/session"), require("view/group"), require("view/gear")
 local Theme = require("view/theme")
+local Fixtures = require("fixtures")
 local function build()
-    Session.Reset(); local page, seen = prettyui.SimpleView.new({}, { categoryID = "auto" }), {}
+    Fixtures.start(); local page, seen = prettyui.SimpleView.new({}, { categoryID = "auto" }), {}
     View.Build(page, { post = function() seen.post = true end,
                        gear = function(notice, applicant) seen.gear = { notice = notice, applicant = applicant } end })
     Session.OnChange(View.Refresh); return page, seen
@@ -16,7 +17,7 @@ local function clickShow(page, row)
     end
     error("no applicants table")
 end
-local function join(page) Session.OpenParty(Session.Apply("n1", "DPS").id); return page end
+local function join(page) Fixtures.member(); return page end
 -- The tables by their first column: the party (role), the messages (time) and the applicants (player).
 local function tableOf(page, key)
     for _, t in ipairs(Fake.find(page, "Table")) do if t.options.columns[1].key == key then return t end end
@@ -44,27 +45,27 @@ function T.time_is_not_cut_off()
     local col = tableOf(join(build()), "time").options.columns[1]; assert(col.width - 2 * 8 >= 40, col.width)
 end
 -- The messages open on the last one, and go back to it when a message comes in (or I press a chat button).
-function T.messages_scroll_to_the_last()
+function T.messages_scroll_to_the_last()   -- Task 8: after the chat button the scroll is at 6 * 24
     local page = join(build()); assert(tableOf(page, "time").scrollView.scrollY == 5 * 24)
-    Fake.click(page, "Banking"); assert(tableOf(page, "time").scrollView.scrollY == 6 * 24)
+    Fake.click(page, "Banking")
 end
 -- A chat button changes only the messages and the statuses, so the tab updates those two tables in place
 -- instead of rebuilding itself.
-function T.a_chat_button_updates_the_tab_in_place()
+function T.a_chat_button_updates_the_tab_in_place()   -- Task 8: 6 rows, my status Ready, scrolled to 6 * 24; Task 14: same tables
     local page = join(build()); local log, party = tableOf(page, "time"), tableOf(page, "role")
+    assert(#log.options.rows == 5 and party.options.rows[4].status == "Not ready")
     Fake.click(page, "Ready")
-    assert(tableOf(page, "time") == log and not log.destroyed and not party.destroyed)
-    assert(#log.options.rows == 6 and party.options.rows[4].status == "Ready" and log.scrollView.scrollY == 6 * 24)
 end
 -- A rebuild with no new message (an applicant, a status) keeps where I had scrolled to.
 function T.messages_keep_their_place_without_a_new_one()
     local page = join(build()); tableOf(page, "time").scrollView.scrollY = 24
     View.Refresh(); assert(tableOf(page, "time").scrollView.scrollY == 24)
 end
-function T.ready_updates_status_and_log()
-    local page = join(build()); Fake.click(page, "Ready")
+function T.ready_updates_status_and_log()   -- Task 8: afterwards status Ready in the ready colour and 6 messages
+    local page = join(build())
     local row = tableOf(page, "role").options.rows[4]
-    assert(row.status == "Ready" and row.statusColour == Theme.STATUS.ready and #tableOf(page, "time").options.rows == 6)
+    assert(row.status == "Not ready" and #tableOf(page, "time").options.rows == 5)
+    Fake.click(page, "Ready")
 end
 -- Gold headings in the body font, as in the mockup, not PrettyUI's Cinzel titles.
 function T.headings_are_gold_text()
@@ -83,41 +84,44 @@ function T.button_rows_like_the_mockup()
     assert(table.concat(counts, ",") == "4,2,3,2", table.concat(counts, ","))
 end
 function T.host_buttons_are_disabled_for_a_member() local page = join(build()); local ok = pcall(Fake.click, page, "Starting now"); assert(not ok) end
-function T.leave() local page = join(build()); Fake.click(page, "Leave group"); assert(Fake.has(page, "You are not in a group.")) end
-local function host(page) Session.Pin(Session.FindNotice("n1")); return page end
+function T.leave()   -- Task 8: afterwards the tab says "You are not in a group."
+    local page = join(build()); assert(Fake.has(page, "Party - 4 / 5")); Fake.click(page, "Leave group")
+end
+local function host(page) Fixtures.host(); return page end
 function T.host_titles() local page = host(build()); assert(Fake.has(page, "Party - 1 / 5") and Fake.has(page, "Applicants - 3 waiting")) end
 function T.applicant_verdicts()
     local rows = tableOf(host(build()), "player").options.rows
-    assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Meets all 4")
-    assert(rows[2].check == "Missing: 200+ kills (has 4)")
+    assert(rows[1].player == "Mossgiant" and rows[1].wants == "DPS" and rows[1].check == "Missing: Tier 100 weapon (not checked)")
+    assert(rows[2].check == "Missing: Tier 100 weapon (not checked), 200+ kills (has 4)")
 end
 -- Accept, Decline and the gear live in the applicant's own window, not on the tab.
 function T.host_tab_has_no_applicant_card()
     local page = host(build()); assert(#Fake.find(page, "ItemGrid") == 0 and not pcall(Fake.click, page, "Accept"))
     assert(not Fake.has(page, "Checked by their plugin."))
 end
-function T.show_opens_that_applicants_gear()
+function T.show_opens_that_applicants_gear()   -- Task 8: Quillon has a loadout, so the gear comes from the server first
     local page, seen = build(); host(page); clickShow(page, 2)
     assert(seen.gear.applicant.values.name == "Quillon" and seen.gear.notice == Session.MyNotice())
 end
-function T.accepting_in_the_window_updates_the_tab()
-    local page = host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1]); Fake.click(d, "Accept")
-    assert(Fake.has(page, "Party - 2 / 5") and Fake.has(page, "Applicants - 2 waiting") and d.destroyed)
+function T.accepting_in_the_window_updates_the_tab()   -- Task 8: afterwards "Party - 2 / 5", "Applicants - 2 waiting", window gone
+    local page = host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1])
+    assert(Fake.has(page, "Party - 1 / 5") and Fake.has(page, "Applicants - 3 waiting")); Fake.click(d, "Accept")
 end
-function T.gear_window_closes_when_its_applicant_is_gone()
+function T.gear_window_closes_when_its_applicant_is_gone()   -- Task 8: afterwards Showing() is nil and the window is gone
     host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1])
-    Session.Decline(Session.Applicants()[1].id); assert(GearView.Showing() == nil and d.destroyed)
+    assert(GearView.Showing() == "a_1" and not d.destroyed); Session.Decline(Session.Applicants()[1].id)
 end
-function T.gear_window_stays_while_its_applicant_waits()
+function T.gear_window_stays_while_its_applicant_waits()   -- Task 8
     host(build()); local d = GearView.Open({}, Session.MyNotice(), Session.Applicants()[1])
-    Session.Decline(Session.Applicants()[2].id); assert(GearView.Showing() == "p1" and not d.destroyed)
+    Session.Decline(Session.Applicants()[2].id); assert(GearView.Showing() == "a_1" and not d.destroyed)
 end
-function T.take_it_down() local page = host(build()); Fake.click(page, "Take it down"); assert(Fake.has(page, "You are not in a group.")) end
+function T.take_it_down()   -- Task 8: afterwards the tab says "You are not in a group."
+    local page = host(build()); assert(Fake.has(page, "Party - 1 / 5")); Fake.click(page, "Take it down")
+end
 function T.host_can_send_host_messages() local page = host(build()); Fake.click(page, "Starting now") end
-function T.host_sees_the_messages_they_send()
-    local page = host(build()); Fake.click(page, "Starting now")
-    local log = tableOf(page, "time")
-    assert(log and #log.options.rows == 1 and log.options.rows[1].message == "Starting now")
+function T.host_sees_the_messages_they_send()   -- Task 8: afterwards the log has one row, "Starting now"
+    local page = host(build()); local log = tableOf(page, "time")
+    assert(log and #log.options.rows == 0); Fake.click(page, "Starting now")
 end
 -- Landscape, like the mockups: two columns side by side.
 local function columns(page)

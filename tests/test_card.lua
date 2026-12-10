@@ -1,6 +1,10 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
-local Card, Demo, Theme = require("view/card"), require("data/demo"), require("view/theme")
+local Fixtures, Wire = require("fixtures"), require("net/wire")
+-- The demo board, as the views see it: the fixtures' board notices through Wire, and the fixtures' player.
+local Demo = { notices = {}, me = Fixtures.me(), now = Fixtures.NOW }
+for i, n in ipairs(Fixtures.board().notices) do Demo.notices[i] = Wire.Notice(n) end
+local Card, Theme = require("view/card"), require("view/theme")
 local function host() return prettyui.SimpleView.new({}, { categoryID = "auto", width = 220, height = 200 }) end
 -- The column the card's rows go in: inside the parchment's inset, or the Panel itself in the fallback.
 local function bodyOf(card)

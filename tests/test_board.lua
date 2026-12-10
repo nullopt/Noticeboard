@@ -1,4 +1,8 @@
-local Demo, Board, Check = require("data/demo"), require("model/board"), require("model/check")
+local Fixtures, Wire = require("fixtures"), require("net/wire")
+-- The demo board, as the views see it: the fixtures' board notices through Wire, and the fixtures' player.
+local Demo = { notices = {}, me = Fixtures.me(), now = Fixtures.NOW }
+for i, n in ipairs(Fixtures.board().notices) do Demo.notices[i] = Wire.Notice(n) end
+local Board, Check = require("model/board"), require("model/check")
 local function verdict(id)
     for _, n in ipairs(Demo.notices) do if n.id == id then return (Check.Verdict(Check.All(n, Demo.me))) end end
 end

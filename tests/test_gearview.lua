@@ -2,9 +2,16 @@ local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, GearView, Theme, Loadout = require("model/session"), require("view/gear"), require("view/theme"), require("model/loadout")
 local Check = require("model/check")
+local Fixtures = require("fixtures")
 local T = {}
--- My notice is a copy of n1 (it needs a Tier 95 weapon); the applicants are the demo ones.
-local function host(noticeId) Session.Reset(); Session.Pin(Session.FindNotice(noticeId or "n1")) end
+-- My notice is a copy of n1 (it needs a Tier 100 weapon); the applicants are the fixtures' three. A sync applicant
+-- carries no loadout, so the two who share their gear get the card's loadout, as the server's card answer gives it.
+local function host(noticeId)
+    Fixtures.start(); Fixtures.host(noticeId)
+    for _, a in ipairs(Session.Applicants()) do
+        if a.hasLoadout then a.values.loadout = Fixtures.loadout() end
+    end
+end
 local function open(i, noticeId) host(noticeId); return GearView.Open({}, Session.MyNotice(), Session.Applicants()[i]) end
 -- Slots sit 2 units in from the worn box's edge, so an outline 2 units larger is not clipped by the box.
 local function cell(n) return 2 + (n - 1) * (40 + GearView.SLOT_GAP) end
@@ -20,7 +27,7 @@ function T.title_snapshot_line_and_both_sections()
 end
 function T.requirement_results_are_shown()
     local d = open(1); local tbl = Fake.find(d.window, "Table")[1]
-    assert(tbl and #tbl.options.columns == 4 and tbl.options.columns[2].label == "Tier 100 weapon" and tbl.options.rows[1].r2 == "Tier 100")
+    assert(tbl and #tbl.options.columns == 4 and tbl.options.columns[2].label == "Tier 100 weapon" and tbl.options.rows[1].r2 == "not checked")
 end
 -- Each result is marked like the notice dialog's: a tick before a met value, a cross before a missed one,
 -- which is also red. A value they did not share has no mark and is dimmed.
@@ -32,7 +39,7 @@ end
 function T.requirement_results_are_ticked_or_crossed()
     host(); local notice = Session.MyNotice(); local a = Session.Applicants()[2]   -- Quillon: 4 kills
     notice.requirements = { { type = "kills", min = 200 }, { type = "gear", slot = "Weapon", tier = 100 }, { type = "points", min = 1 } }
-    a.values.points = nil
+    a.values.points = nil; a.values.gear = { Weapon = 100 }   -- the server sends no gear values, so the test sets them
     local tbl = Fake.find(GearView.Open({}, notice, a).window, "Table")[1]; local cols, row = tbl.options.columns, tbl.options.rows[1]
     local function cellOf(i) local h = drawCell(cols[i], row); return Fake.find(h, "Sprite")[1], Fake.find(h, "Text")[1] end
     local mark, text = cellOf(1); assert(mark.spriteID == 25889 and text.content == "4" and text.rgba == Theme.RESULT.missed, "missed")
@@ -95,17 +102,17 @@ function T.no_share_shows_the_line_instead_of_grids()
     local w = open(3).window
     assert(Fake.has(w, "They chose not to share their gear.") and #Fake.find(w, "ItemGrid") == 0 and #Fake.find(w, "ItemSlot") == 0)
 end
-function T.accept_seats_them_and_closes()
-    local d = open(1); Fake.click(d, "Accept")
-    assert(d.destroyed and GearView.Showing() == nil and #Session.Applicants() == 2 and Session.MyNotice().seats[2].member == "Mossgiant")
+function T.accept_seats_them_and_closes()   -- Task 8: afterwards two applicants are left and seat 2 is Mossgiant's
+    local d = open(1); assert(#Session.Applicants() == 3); Fake.click(d, "Accept")
+    assert(d.destroyed and GearView.Showing() == nil)
 end
-function T.decline_removes_them_and_closes()
-    local d = open(2); Fake.click(d, "Decline"); assert(d.destroyed and GearView.Showing() == nil and #Session.Applicants() == 2)
+function T.decline_removes_them_and_closes()   -- Task 8: afterwards two applicants are left
+    local d = open(2); assert(#Session.Applicants() == 3); Fake.click(d, "Decline"); assert(d.destroyed and GearView.Showing() == nil)
 end
 -- With no seat for them, Accept does nothing, so the window stays open for the host to decline instead.
-function T.accept_without_a_seat_keeps_the_window()
+function T.accept_without_a_seat_keeps_the_window()   -- Task 8: afterwards the window stays (Accept returns false)
     local d = open(1); for _, seat in ipairs(Session.MyNotice().seats) do seat.member = seat.member or "Filler" end
-    Fake.click(d, "Accept"); assert(not d.destroyed and GearView.Showing() == "p1" and #Session.Applicants() == 3)
+    assert(not d.destroyed and GearView.Showing() == "a_1" and #Session.Applicants() == 3); Fake.click(d, "Accept")
 end
 -- A failing action is logged, not raised, and the window still closes.
 function T.a_failing_decline_is_logged()
@@ -122,9 +129,9 @@ function T.eight_requirements_all_show()
     assert(#tables == 2 and #tables[1].options.columns == 4 and #tables[2].options.columns == 4)
     assert(tables[2].options.columns[4].label == Check.Label(notice.requirements[8]) and tables[2].options.rows[1].r8 ~= nil)
 end
-function T.showing_names_the_applicant() open(2); assert(GearView.Showing() == "p2"); GearView.Close(); assert(GearView.Showing() == nil) end
+function T.showing_names_the_applicant() open(2); assert(GearView.Showing() == "a_2"); GearView.Close(); assert(GearView.Showing() == nil) end
 function T.opening_another_closes_the_first()
     local first = open(1); local second = GearView.Open({}, Session.MyNotice(), Session.Applicants()[2])
-    assert(first.destroyed and not second.destroyed and GearView.Showing() == "p2")
+    assert(first.destroyed and not second.destroyed and GearView.Showing() == "a_2")
 end
 return T

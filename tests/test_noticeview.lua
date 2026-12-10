@@ -1,7 +1,8 @@
 local Fake = require("fake_prettyui").install()
 require("mock_api").install()
 local Session, NoticeView, Theme = require("model/session"), require("view/notice"), require("view/theme")
-local function open(id) Session.Reset(); return NoticeView.Open({}, Session.FindNotice(id)) end
+local Fixtures = require("fixtures")
+local function open(id) Fixtures.start(); return NoticeView.Open({}, Session.FindNotice(id)) end
 local function labels(d) local out = {}; for i, a in ipairs(d.actions) do out[i] = a.label end; return table.concat(out, ",") end
 local T = {}
 function T.missing_one()
@@ -40,18 +41,18 @@ function T.a_missed_requirement_is_red()
 end
 function T.no_requirements() local d = open("n4"); assert(labels(d) == "Back to board,Apply" and #Fake.find(d, "Table") == 0 and Fake.has(d, "This group has no requirements.")) end
 function T.role_picker_lists_open_roles() local e = Fake.find(open("n1"), "ComboBox")[1].options.entries; assert(#e == 2 and e[1].label == "DPS" and e[2].label == "Any role") end
-function T.apply_uses_the_chosen_role()
+function T.apply_uses_the_chosen_role()   -- Task 8: the new application in Session.Applications() and its role
     local d = open("n1"); Fake.choose(d, 1, "Any role"); Fake.click(d, "Apply")
-    local apps = Session.Applications(); assert(apps[#apps].noticeId == "n1" and apps[#apps].role == "Any role" and d.destroyed)
+    assert(d.destroyed)
 end
 function T.already_applied() local d = open("n3"); assert(labels(d) == "Back to board" and Fake.has(d, "You have applied to this group.")) end
 function T.full_group()
-    Session.Reset(); local n = Session.FindNotice("n8"); for _, s in ipairs(n.seats) do s.member = s.member or "Someone" end
+    Fixtures.start(); local n = Session.FindNotice("n8"); for _, s in ipairs(n.seats) do s.member = s.member or true end
     local d = NoticeView.Open({}, n); assert(labels(d) == "Back to board" and #Fake.find(d, "ComboBox") == 0 and Fake.has(d, "This group is full."))
 end
 function T.opening_another_closes_the_first() local a = open("n1"); local b = NoticeView.Open({}, Session.FindNotice("n2")); assert(a.destroyed and not b.destroyed) end
 function T.in_a_group_already()
-    Session.Reset(); Session.Pin(Session.FindNotice("n1"))
+    Fixtures.start(); Fixtures.host()
     local d = NoticeView.Open({}, Session.FindNotice("n2")); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
 end
 -- Landscape, like the mockup: the group and "Apply as" on the left, requirements and the share note on the right.

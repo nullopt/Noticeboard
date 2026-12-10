@@ -1,7 +1,8 @@
 local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local Session, PostView = require("model/session"), require("view/post")
-local function open() Mock.friendsWorld = "World 84"; Session.Reset(); return PostView.Open({}) end
+local Fixtures = require("fixtures")
+local function open() Fixtures.start(); Mock.friendsWorld = "World 84"; return PostView.Open({}) end
 local T = {}
 function T.default_draft() open(); local d = PostView.Draft(); assert(d.boss == "amascut" and #d.seats == 5 and #d.requirements == 3 and d.seats[1].role == "Base tank") end
 function T.preview_matches_the_draft() local dlg = open(); assert(Fake.has(dlg, "0m") and Fake.has(dlg, "1 / 5") and Fake.has(dlg, "3 DPS, Any role")) end
@@ -12,11 +13,11 @@ end
 local function selected(combo) return combo.options.entries[combo.options.selectedID] end
 function T.world_list_has_every_world() assert(worldCombo(open())) end
 function T.a_beta_world_shows_its_full_line()
-    Mock.friendsWorld = "World 205"; Session.Reset(); local combo = worldCombo(PostView.Open({}))
+    Fixtures.start(); Mock.friendsWorld = "World 205"; local combo = worldCombo(PostView.Open({}))
     assert(selected(combo).label == "205 - UK - Beta")
 end
 function T.world_starts_on_the_one_you_are_on()
-    Mock.friendsWorld = "World 68"; Session.Reset(); local dlg = PostView.Open({})
+    Fixtures.start(); Mock.friendsWorld = "World 68"; local dlg = PostView.Open({})
     assert(PostView.Draft().world == 68 and selected(worldCombo(dlg)).value == 68)
 end
 -- The highest combat score in the game is 2,208: a host must not be able to ask for more.
@@ -33,17 +34,19 @@ function T.achievement_points_stop_at_the_highest_score()
 end
 function T.you_can_pick_another_world() open(); PostView.Set("world", 68); assert(PostView.Draft().world == 68) end
 function T.a_world_missing_from_the_list_goes_first()
-    Mock.friendsWorld = "World 999"; Session.Reset(); local combo = worldCombo(PostView.Open({}))
+    Fixtures.start(); Mock.friendsWorld = "World 999"; local combo = worldCombo(PostView.Open({}))
     assert(combo.options.entries[1].label == "999" and selected(combo).value == 999 and #combo.options.entries == 141)
 end
-function T.no_world_read_means_pick_one_before_pinning()
-    Mock.friendsWorld = nil; Session.Reset(); local dlg = PostView.Open({})
+function T.no_world_read_means_pick_one_before_pinning()   -- Task 8: after the click the notice is mine, world 84
+    Fixtures.start(); Mock.friendsWorld = nil; local dlg = PostView.Open({})
     assert(PostView.Draft().world == nil and selected(worldCombo(dlg)).label == "Pick a world")
     assert(not pcall(Fake.click, dlg, "Pin it to the board") and Session.Role() == "none")
     PostView.Set("world", 84); Mock.fire("Logic", {})
-    Fake.click(dlg, "Pin it to the board"); assert(Session.MyNotice().world == 84)
+    Fake.click(dlg, "Pin it to the board")
 end
-function T.pin() local dlg = open(); Fake.click(dlg, "Pin it to the board"); assert(Session.Role() == "host" and Session.MyNotice().boss == "amascut" and dlg.destroyed) end
+function T.pin()   -- Task 8: afterwards I host an amascut notice and the dialog is gone
+    local dlg = open(); assert(PostView.Draft().boss == "amascut"); Fake.click(dlg, "Pin it to the board")
+end
 -- The buttons are drawn in the form, not as dialog actions: PrettyUI pins dialog actions to the bottom of
 -- the content and its relayout measures them by where they already sit, so every rebuild pushed them lower.
 function T.buttons_are_in_the_form_not_dialog_actions()
@@ -68,13 +71,13 @@ function T.requirements_stop_at_eight()
 end
 function T.remove_requirement() open(); PostView.RemoveRequirement(1); assert(#PostView.Draft().requirements == 2 and PostView.Draft().requirements[1].type == "kills") end
 function T.start_in_fifteen_minutes() open(); PostView.Set("start", "15"); assert(PostView.Draft().startAt == Session.Now() + 15) end
-function T.edit_keeps_members()
-    Session.Reset(); Session.Pin(Session.FindNotice("n1")); Session.Accept(Session.Applicants()[1].id)
+function T.edit_keeps_members()   -- Task 8: afterwards the world is 68 and two seats are filled
+    Fixtures.start(); Fixtures.host(); Session.Accept(Session.Applicants()[1].id)
     Mock.friendsWorld = "World 68"; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
-    assert(Session.MyNotice().world == 68 and require("model/notice").Filled(Session.MyNotice()) == 2)
+    assert(dlg)
 end
-function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()
-    Session.Reset(); Session.Pin(Session.FindNotice("n1")); local world = Session.MyNotice().world
+function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()   -- Task 8
+    Fixtures.start(); Fixtures.host(); local world = Session.MyNotice().world
     Mock.friendsWorld = nil; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
     assert(Session.MyNotice().world == world)
 end

@@ -177,6 +177,12 @@ function Fixtures.start(opts)
     return Session
 end
 
+-- Puts the game's own reader back for the rest of the run (Fixtures.start installs a stand-in that returns
+-- Fixtures.me() for "You"). For a test that must read Mock.player and Mock.vars through Me.Read.
+function Fixtures.stop()
+    if realRead then require("model/me").Read = realRead end
+end
+
 -- What Fixtures.start takes after its reset: the board, and a sync with my two applications.
 function Fixtures.answers()
     local Session = require("model/session")
