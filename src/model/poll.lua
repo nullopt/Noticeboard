@@ -42,7 +42,7 @@ local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until: 
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
--- A group is a party with at least two members seated; a host on their own or an applicant is not in one.
+-- A group is a party with at least two members seated; a host on their own is not in one. Only the sync pace asks.
 local function inGroup()
     local party = Session.Party()
     return party ~= nil and Notice.Filled(party.notice) >= 2
@@ -58,7 +58,7 @@ end
 local function boardSeconds()
     local seconds = Session.NextBoardSeconds() or 0
     if seconds > 0 then seconds = math.max(seconds, MIN_BOARD_SECONDS) end
-    if inGroup() then seconds = seconds * 3 end   -- a player in a group is not looking for one
+    if Session.Role() ~= "none" then seconds = seconds * 3 end   -- a player in a group is not looking for one
     return seconds
 end
 

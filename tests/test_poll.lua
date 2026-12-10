@@ -94,12 +94,12 @@ function T.a_fast_board_pace_is_held_to_twenty_seconds()
     assert(count() - at >= 2 and count() - at <= 3, count() - at)
 end
 
--- A server pace of 0.1 is held to 20 seconds, then tripled in a group: one board in 60 seconds, not one in 20.
-function T.a_fast_board_pace_in_a_group_is_held_to_sixty_seconds()
+-- A server pace of 0.1 is held to 20 seconds, then tripled for a host: one board in 60 seconds, not one in 20.
+function T.a_fast_board_pace_for_a_host_is_held_to_sixty_seconds()
     start()
     Poll.Start()
     run(30)
-    answerHostSync(0, true)
+    answerHostSync(0)
     run(30)
     local board = Fixtures.board()
     board.nextPollSeconds = 0.1
