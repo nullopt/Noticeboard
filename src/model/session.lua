@@ -10,7 +10,6 @@ local Wire = require("net/wire")
 local Api = require("net/api")
 local Http = require("net/http")
 local Json = require("net/json")
-local Bosses = require("data/bosses")
 local Presets = require("data/presets")
 local UiLog = require("view/uilog")
 
@@ -215,16 +214,15 @@ function Session.TakeSync(sync)
     local party = notice and Wire.Party(notice, myId) or nil
     local applicants = {}
     if notice then
-        local statKey = Bosses.StatKey(notice.boss, notice.mode)
         for _, a in ipairs(sync.applicants or {}) do
-            applicants[#applicants + 1] = Wire.Applicant(a, statKey)
+            applicants[#applicants + 1] = Wire.Applicant(a, notice.boss, notice.mode)
         end
     end
     local applications = {}
     for _, a in ipairs(sync.applications or {}) do
         applications[#applications + 1] = Wire.Application(a)
     end
-    local ended = sync.ended
+    local ended = Wire.Ended(sync.ended)
     local now = newsState(sync.boot, party, applicants, ended)
     local news = News.Between(state.news, now)
     state.cursor = sync.cursor
@@ -532,10 +530,9 @@ function Session.ShowCard(applicantId, onCard)
     if not applicant.hasLoadout then onCard(applicant); return end
     local mine = Session.MyNotice()
     if not mine then return end
-    local statKey = Bosses.StatKey(mine.boss, mine.mode)
     send("Card " .. applicantId, function(cb) Api.Card(applicantId, cb) end, {
         ok = function(answer)
-            local card = Wire.Applicant(answer, statKey)
+            local card = Wire.Applicant(answer, mine.boss, mine.mode)
             if card then onCard(card) end
         end,
     })
@@ -555,6 +552,7 @@ function Session.DeleteEverything(onDone)
         if onDone then onDone() end
     end
     if not name or type(key) ~= "string" or key == "" then forget(); return end
+    -- True once the server replied: a done(false) without a reply means the request was dropped.
     local answered = false
     send("Delete", function(cb)
         Api.Delete(function(result)

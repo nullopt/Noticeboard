@@ -73,6 +73,7 @@ function T.names_lose_tags_and_stop_at_12_characters()
     local p = Wire.Party(raw, "p_me")
     assert(p.notice.host == "col=ff0000Mo")
     assert(p.members[2].name == "bTindra/b")
+    assert(p.notice.seats[2].member == "bTindra/b")
     assert(p.messages[1].from == "col=ff0000Mo")
     local board = Fixtures.board().notices[1]
     board.host.name = "<col=ff0000>Mod Ash</col>"
@@ -168,8 +169,85 @@ function T.an_applicant_carries_values_the_check_understands()
     local bare = Wire.Applicant(Fixtures.applicant("a_2", "Sedge", "Any role"), "amascut"); assert(bare.values.kills == nil and bare.values.times == nil)
 end
 function T.an_applicant_is_read_under_the_stat_key_of_their_notice()
-    local a = Wire.Applicant(Fixtures.applicant("a_1", "Mossgiant", "DPS", { values = { levels = {}, kills = 412, time = 292 } }), "amascut:hard")
-    assert(a.values.kills["amascut:hard"] == 412 and a.values.kills.amascut == nil and a.values.times["amascut:hard"] == 292)
+    local raw = Fixtures.applicant("a_1", "Mossgiant", "DPS", { values = { levels = {}, kills = 412, time = 292 } })
+    local a = Wire.Applicant(raw, "amascut", "Enrage 1000%")
+    assert(a.values.kills["amascut:hard"] == 412)
+    assert(a.values.kills.amascut == nil)
+    assert(a.values.times["amascut:hard"] == 292)
+end
+function T.an_applicant_value_that_is_not_a_number_is_left_out()
+    local raw = Fixtures.applicant("a_1", "Mossgiant", "DPS", { values = {
+        levels = { Ranged = 99, Magic = "99", [1] = 5 }, levelSources = { Ranged = "hiscores", Magic = 7 },
+        kills = "lots", time = {}, points = true } })
+    local a = Wire.Applicant(raw, "amascut")
+    assert(a.values.kills == nil and a.values.times == nil and a.values.points == nil)
+    assert(a.values.levels.Ranged == 99 and a.values.levels.Magic == nil and a.values.levels[1] == nil)
+    assert(a.values.levelSources.Ranged == "hiscores" and a.values.levelSources.Magic == nil)
+    raw.values.levels = "all"
+    raw.values.levelSources = 5
+    a = Wire.Applicant(raw, "amascut")
+    assert(next(a.values.levels) == nil and a.values.levelSources == nil)
+end
+function T.an_applicants_gear_is_kept_only_when_it_can_be_drawn()
+    local gear = Fixtures.loadout()
+    local shared = Fixtures.applicant("a_1", "Mossgiant", "DPS", { values = { levels = {}, loadout = gear } })
+    local a = Wire.Applicant(shared, "amascut")
+    assert(a.values.loadout.at == gear.at and a.values.loadout.pack[1].id == gear.pack[1].id)
+    for _, spoil in ipairs({
+        function(l) l.at = "noon" end, function(l) l.pack = 5 end, function(l) l.worn = "none" end,
+        function(l) l.pack[2] = { id = "x", count = 1 } end, function(l) l.worn.weapon = 7 end }) do
+        local bad = Fixtures.loadout()
+        spoil(bad)
+        local sent = Fixtures.applicant("a_1", "Mossgiant", "DPS", { values = { levels = {}, loadout = bad } })
+        assert(Wire.Applicant(sent, "amascut").values.loadout == nil)
+    end
+end
+function T.a_notice_with_a_world_or_start_that_is_not_a_number_is_dropped()
+    for field, value in pairs({ world = "<b>84", startAt = "soon" }) do
+        local raw = Fixtures.board().notices[1]
+        raw[field] = value
+        assert(Wire.Notice(raw) == nil)
+    end
+    local raw = Fixtures.board().notices[1]
+    raw.world = nil
+    assert(Wire.Notice(raw) == nil)
+    raw = Fixtures.board().notices[1]
+    raw.startAt = nil
+    assert(Wire.Notice(raw) ~= nil)
+end
+function T.a_level_requirement_for_an_unknown_skill_drops_its_notice()
+    local raw = Fixtures.board().notices[1]
+    raw.requirements[1] = { type = "level", skill = "<col=ff0000>Magic", min = 90 }
+    assert(Wire.Notice(raw) == nil)
+end
+function T.a_member_status_the_plugin_does_not_know_reads_as_not_ready()
+    local raw = Fixtures.party("n1", "member", { seat = 4 })
+    raw.seats[2].member.status = "<col=ff0000>Free gold"
+    raw.seats[3].member.status = "10 minutes"
+    local p = Wire.Party(raw, "p_me")
+    assert(p.members[2].status == "Not ready")
+    assert(p.members[3].status == "10 minutes")
+end
+function T.a_message_without_a_numeric_time_or_a_sender_name_is_dropped()
+    local late = Fixtures.message(1, "Harrow", "ready")
+    late.at = "noon"
+    local nameless = Fixtures.message(2, "Harrow", "ready")
+    nameless.from = {}
+    local unsent = Fixtures.message(3, "Harrow", "ready")
+    unsent.from = nil
+    local good = Fixtures.message(4, "Tindra", "ready")
+    local raw = Fixtures.party("n1", "member", { messages = { late, nameless, unsent, good } })
+    local p = Wire.Party(raw, "p_me")
+    assert(#p.messages == 1)
+    assert(p.messages[1].seq == 4)
+end
+function T.why_a_group_ended_is_kept_only_for_a_known_boss_and_reason()
+    local ended = Wire.Ended({ noticeId = "n1", boss = "amascut", reason = "host_gone", at = 5 })
+    assert(ended.noticeId == "n1" and ended.boss == "amascut" and ended.reason == "host_gone" and ended.at == 5)
+    assert(Wire.Ended({ noticeId = "n1", boss = "newboss", reason = "host_gone", at = 5 }) == nil)
+    assert(Wire.Ended({ noticeId = "n1", boss = "amascut", reason = {}, at = 5 }) == nil)
+    assert(Wire.Ended(7) == nil)
+    assert(Wire.Ended({ boss = "amascut", reason = "expired", at = "late" }).at == nil)
 end
 function T.an_application_embeds_its_notice()
     local a = Wire.Application(Fixtures.application("a1", "n3", "DPS", "waiting"))

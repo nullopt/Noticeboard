@@ -60,6 +60,21 @@ function T.why_my_group_ended_is_kept()
     Fixtures.start(); Session.TakeSync(Fixtures.sync({ ended = { noticeId = "n1", boss = "amascut", reason = "host_gone", at = Fixtures.NOW } }))
     assert(Session.Ended().reason == "host_gone" and Session.Role() == "none")
 end
+function T.an_applicant_with_a_bad_value_does_not_block_the_sync()
+    Fixtures.start()
+    local sync = Fixtures.hostSync()
+    sync.applicants[2].values.kills = "lots"
+    sync.applicants[2].values.levels.Ranged = {}
+    Session.TakeSync(sync)
+    assert(#Session.Applicants() == 3)
+    assert(Session.Cursor() == sync.cursor)
+    assert(Session.Applicants()[2].values.kills == nil)
+end
+function T.an_ended_group_that_names_no_known_boss_is_not_kept()
+    Fixtures.start()
+    Session.TakeSync(Fixtures.sync({ ended = { noticeId = "n1", boss = "newboss", reason = "host_gone", at = 5 } }))
+    assert(Session.Ended() == nil)
+end
 function T.changes_say_how_much_changed()
     Fixtures.start(); Fixtures.member(); local seen = {}; Session.OnChange(function(what) seen[#seen + 1] = what or "all" end)
     Session.TakeBoard(Fixtures.board())

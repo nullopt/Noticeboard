@@ -23,35 +23,32 @@ end
 
 local STATUSES = { accepted = true, waiting = true, declined = true, closed = true }
 
+-- What a seat can say about itself: the statuses the presets set, and the one before any of them is chosen.
+local NOT_READY = "Not ready"
+local MEMBER_STATUSES = { [NOT_READY] = true }
+for _, preset in ipairs(Presets.list) do
+    if preset.status then MEMBER_STATUSES[preset.status] = true end
+end
+
 -- The number each requirement type needs, and the field it is in.
 local REQUIREMENT_FIELD = { level = "min", kills = "min", points = "min", time = "max" }
+
+-- Whether value is in list; with a field, whether it is the field of one of the list's entries.
+local function contains(list, value, field)
+    for _, entry in ipairs(list) do
+        if (field and entry[field] or entry) == value then return true end
+    end
+    return false
+end
 
 local function validRequirement(r)
     local field = type(r) == "table" and REQUIREMENT_FIELD[r.type]
     if not field or type(r[field]) ~= "number" then return false end
-    return r.type ~= "level" or type(r.skill) == "string"
-end
-
-local function inList(list, id)
-    for _, entry in ipairs(list) do
-        if entry.id == id then return true end
-    end
-    return false
+    return r.type ~= "level" or contains(Choices.SKILLS, r.skill)
 end
 
 local function knownRole(boss, role)
-    if role == Bosses.ANY_ROLE then return true end
-    for _, r in ipairs(boss.roles) do
-        if r == role then return true end
-    end
-    return false
-end
-
-local function knownMode(boss, mode)
-    for _, m in ipairs(boss.modes) do
-        if m == mode then return true end
-    end
-    return false
+    return role == Bosses.ANY_ROLE or contains(boss.roles, role)
 end
 
 -- The fields of a notice the board and a party share, or nil when the server's notice is not one the plugin can
@@ -59,8 +56,9 @@ end
 local function noticeFields(src)
     if type(src) ~= "table" then return nil end
     local boss = type(src.boss) == "string" and Bosses.Get(src.boss)
-    if not boss or type(src.id) ~= "string" or not knownMode(boss, src.mode) or type(src.postedAt) ~= "number"
-        or not inList(Choices.PURPOSES, src.purpose) or not inList(Choices.LOOT, src.loot)
+    if not boss or type(src.id) ~= "string" or not contains(boss.modes, src.mode) or type(src.postedAt) ~= "number"
+        or type(src.world) ~= "number" or (src.startAt ~= nil and type(src.startAt) ~= "number")
+        or not contains(Choices.PURPOSES, src.purpose, "id") or not contains(Choices.LOOT, src.loot, "id")
         or type(src.requirements or {}) ~= "table" then
         return nil
     end
@@ -89,10 +87,11 @@ function Wire.Notice(board)
     return n
 end
 
--- The preset of a message the plugin can show: a known preset, a numeric seq, a number when there is one and
--- whenever the preset takes one.
+-- The preset of a message the plugin can show: a known preset, a numeric seq and time, a sender with a name, a
+-- number when there is one and whenever the preset takes one.
 local function messagePreset(m)
-    if type(m) ~= "table" or type(m.seq) ~= "number" then return nil end
+    if type(m) ~= "table" or type(m.seq) ~= "number" or type(m.at) ~= "number" then return nil end
+    if type(m.from) ~= "table" or not cleanName(m.from.name) then return nil end
     local preset = Presets.Get(m.preset)
     if not preset then return nil end
     if m.number ~= nil and type(m.number) ~= "number" then return nil end
@@ -113,7 +112,8 @@ function Wire.Party(party, myId)
             local m = s.member
             n.seats[#n.seats + 1] = { role = s.role, member = m and cleanName(m.name) or nil }
             if m then
-                members[#members + 1] = { role = s.role, name = cleanName(m.name), id = m.id, status = m.status,
+                members[#members + 1] = { role = s.role, name = cleanName(m.name), id = m.id,
+                                          status = MEMBER_STATUSES[m.status] and m.status or NOT_READY,
                                           away = m.away or false, world = type(m.world) == "number" and m.world or nil,
                                           host = m.id == hostId, me = m.id == myId }
             else
@@ -125,7 +125,7 @@ function Wire.Party(party, myId)
     for _, m in ipairs(party.messages or {}) do
         local preset = messagePreset(m)
         if preset then
-            local from = type(m.from) == "table" and m.from or {}
+            local from = m.from
             messages[#messages + 1] = { seq = m.seq, at = m.at, from = cleanName(from.name), fromId = from.id,
                                         preset = m.preset, number = m.number, text = Presets.Text(preset, m.number) }
         end
@@ -133,20 +133,70 @@ function Wire.Party(party, myId)
     return { notice = n, members = members, messages = messages }
 end
 
--- statKey: Bosses.StatKey of the notice the applicant applied to; the server holds one kill count and one time
--- per application, and the check looks them up under that name. Nil for an applicant without an id or with a role
--- the notice's boss does not have.
-function Wire.Applicant(a, statKey)
-    local boss = statKey and Bosses.Get((statKey:gsub(":hard$", "")))
-    if type(a) ~= "table" or type(a.id) ~= "string" or not boss or not knownRole(boss, a.role) then return nil end
+-- The entries of t whose key is a string and whose value has the given type; nil when t is not a table.
+local function entries(t, valueType)
+    if type(t) ~= "table" then return nil end
+    local out = {}
+    for k, v in pairs(t) do
+        if type(k) == "string" and type(v) == valueType then out[k] = v end
+    end
+    return out
+end
+
+-- An item in a backpack or worn slot: { id, count }, or nil.
+local function item(v)
+    if type(v) == "table" and type(v.id) == "number" and type(v.count) == "number" then
+        return { id = v.id, count = v.count }
+    end
+    return nil
+end
+
+-- The gear an applicant shared, or nil unless every part of it is one the gear view can draw.
+local function gearOf(l)
+    if type(l) ~= "table" or type(l.at) ~= "number" or type(l.pack) ~= "table" or type(l.worn) ~= "table" then
+        return nil
+    end
+    local out = { at = l.at, pack = {}, worn = {} }
+    for i = 1, Loadout.PACK_SLOTS do
+        local slot = l.pack[i]
+        out.pack[i] = item(slot) or false
+        if slot and not out.pack[i] then return nil end
+    end
+    for key in pairs(Loadout.WORN_INDEX) do
+        local slot = l.worn[key]
+        out.worn[key] = item(slot)
+        if slot and not out.worn[key] then return nil end
+    end
+    return out
+end
+
+-- boss and mode: those of the notice the applicant applied to; the server holds one kill count and one time per
+-- application, and the check looks them up under that notice's stat key. A value that is not a number is left out,
+-- so the check counts it as not checked. Nil for an applicant without an id or with a role the boss does not have.
+function Wire.Applicant(a, boss, mode)
+    local bossData = type(boss) == "string" and Bosses.Get(boss)
+    if type(a) ~= "table" or type(a.id) ~= "string" or not bossData or not knownRole(bossData, a.role) then
+        return nil
+    end
+    local statKey = Bosses.StatKey(boss, mode)
     local v = type(a.values) == "table" and a.values or {}
     local player = type(a.player) == "table" and a.player or {}
-    local values = { name = cleanName(player.name), levels = copy(v.levels or {}), levelSources = copy(v.levelSources),
-                     points = v.points, loadout = copy(v.loadout) }
-    if v.kills ~= nil then values.kills = { [statKey] = v.kills } end
-    if v.time ~= nil then values.times = { [statKey] = v.time } end
+    local values = { name = cleanName(player.name), levels = entries(v.levels, "number") or {},
+                     levelSources = entries(v.levelSources, "string"),
+                     points = type(v.points) == "number" and v.points or nil, loadout = gearOf(v.loadout) }
+    if type(v.kills) == "number" then values.kills = { [statKey] = v.kills } end
+    if type(v.time) == "number" then values.times = { [statKey] = v.time } end
     return { id = a.id, role = a.role, away = a.away, meetsAll = a.meetsAll, nameShared = a.nameShared,
              hasLoadout = a.hasLoadout, playerId = player.id, values = values }
+end
+
+-- Why my group ended: nil unless it names a boss the plugin knows and a reason.
+function Wire.Ended(e)
+    if type(e) ~= "table" or type(e.boss) ~= "string" or not Bosses.Get(e.boss) or type(e.reason) ~= "string" then
+        return nil
+    end
+    return { noticeId = type(e.noticeId) == "string" and e.noticeId or nil, boss = e.boss, reason = e.reason,
+             at = type(e.at) == "number" and e.at or nil }
 end
 
 -- Nil for an application without an id, with a status the plugin does not know, or whose notice fails validation.
