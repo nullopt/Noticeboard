@@ -242,4 +242,46 @@ function T.shadows_lie_between_the_cork_and_the_cards()
         assert(s.movedToBack and shade.backOrder > s.backOrder and cork.backOrder > shade.backOrder)
     end
 end
+local Json = require("net/json")
+-- A board answer of n copies of n4, with the IDs x1..xn.
+local function bigBoard(n)
+    local board, list = Fixtures.board(), {}
+    for i = 1, n do local copy = {}; for k, v in pairs(board.notices[4]) do copy[k] = v end; copy.id = "x" .. i; list[i] = copy end
+    board.notices, board.total = Json.Array(list), n; return board
+end
+local function take(board) Session.TakeBoard(board); BoardView.Refresh() end
+function T.draws_at_most_24_cards()
+    local page = build(); take(bigBoard(300)); assert(#cards(page) == 24 and Fake.has(page, "Showing 24 of 300"))
+    take(bigBoard(10)); assert(#cards(page) == 10 and not Fake.has(page, "Showing 24 of 300"))
+end
+function T.unchanged_board_is_not_redrawn()
+    local page = build(); local first = cards(page)[1]; take(Fixtures.board()); assert(cards(page)[1] == first)
+    local board = Fixtures.board(); board.notices[4].seats[3].taken = true; take(board); assert(cards(page)[1] ~= first and #cards(page) == 8)
+end
+function T.ages_move_within_five_minutes()
+    local page = build(); local first = cards(page)[1]; local board = Fixtures.board(); board.now = board.now + 5; take(board); assert(cards(page)[1] ~= first)
+end
+function T.refresh_asks_the_poll_loop()
+    local page = build(); local asked, Poll = 0, require("model/poll"); local real = Poll.RefreshBoard
+    Poll.RefreshBoard = function() asked = asked + 1 end; Fake.click(page, "Refresh"); Poll.RefreshBoard = real; assert(asked == 1)
+end
+function T.the_countdown_reads_well()
+    assert(BoardView.CountdownText(12) == "Refreshing in 12s" and BoardView.CountdownText(0) == "Refreshing..." and BoardView.CountdownText(nil) == "")
+end
+function T.the_countdown_touches_nothing_else()
+    local page = build(); local first, sprites = cards(page)[1], #Fake.find(page, "Sprite")
+    BoardView.SetCountdown(12); BoardView.SetCountdown(11)
+    assert(Fake.has(page, "Refreshing in 11s") and not Fake.has(page, "Refreshing in 12s"))
+    BoardView.SetCountdown(nil)
+    assert(not Fake.has(page, "Refreshing in 11s") and not Fake.has(page, "Refreshing in 12s"))
+    assert(cards(page)[1] == first and #Fake.find(page, "Sprite") == sprites)
+end
+function T.an_empty_board_says_which_kind_of_empty()
+    local page = build(); Session.Reset(); BoardView.Refresh(); assert(Fake.has(page, "Loading the board..."))
+    local none = Fixtures.board(); none.notices, none.total = Json.Array({}), 0; take(none)
+    assert(Fake.has(page, "The board is empty. Post the first notice."))
+end
+function T.my_own_notice_is_marked()
+    local page = build(); Fixtures.host(); local board = Fixtures.board(); board.notices[1].id = "n_mine"; take(board); assert(Fake.has(page, "Your notice"))
+end
 return T

@@ -9,10 +9,15 @@ local UiLog = require("view/uilog")
 local Combo = require("view/combo")
 local Theme = require("view/theme")
 local Art = require("view/art")
+local Holder = require("view/holder")
+local Check = require("model/check")
+local Poll = require("model/poll")
 
 local BoardView = {}
 
 local CARDS_PER_ROW = 4
+BoardView.MAX_CARDS = 24
+local COUNTDOWN_WIDTH = 130
 -- The mockup's drop shadow under each card (0 6px 12px): resources/shadow.png is the card's size plus `blur`
 -- on every side, laid `drop` lower than the card.
 local SHADOW = { blur = 12, drop = 6 }
@@ -22,6 +27,7 @@ local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } en
 
 local built        -- { page, actions, filterRow, cork, backs, grid, rows, shadows }
 local filters = {}
+local lastSeconds   -- the last countdown given, so a rebuilt board starts with it
 
 local function items(first, list)
     local out = { { label = first, value = ANY } }
@@ -46,7 +52,19 @@ local function filterBox(row, first, list, key)
     end, { width = Theme.FILTER_MIN_WIDTH, grow = 1 })
 end
 
-local function addFilters(page, actions)
+function BoardView.CountdownText(seconds)
+    if seconds == nil then return "" end
+    if seconds <= 0 then return "Refreshing..." end
+    return "Refreshing in " .. seconds .. "s"
+end
+
+-- Puts the countdown on its label. Creates and destroys nothing, so it can run every second.
+function BoardView.SetCountdown(seconds)
+    lastSeconds = seconds
+    if built and built.countdown then built.countdown.content = BoardView.CountdownText(seconds) end
+end
+
+local function addFilters(page, actions, state)
     local filterArea = page:AddContainer({})
     local row = filterArea:AddContainer({ direction = "row" })
     local bosses, purposes, regions = {}, {}, {}
@@ -76,6 +94,24 @@ local function addFilters(page, actions)
         end,
         width = 220,
     })
+    -- "Showing 24 of N", in a holder of no width of its own that takes up the slack in the row.
+    state.counter = Holder.Add(second, function(inner)
+        if state.countLine then inner:AddText({ text = state.countLine, colour = Theme.MUTED, maxLines = 1 }) end
+    end, { width = 0, grow = 1 })
+    -- The countdown is one raw text, set in place; a container 130 wide holds it, as group.lua's cells do.
+    local box = second:AddContainer({ width = COUNTDOWN_WIDTH, height = 30 })
+    local label = prettyui.NewComponent(ui.Text, box.content)
+    label:SetPos(0, 0)
+    label:SetSize(0, 0, 1.0, 1.0)
+    label.content = BoardView.CountdownText(lastSeconds)
+    label.font = id.Font.MUSEO_SANS_13PT_REGULAR
+    label.rgba = Theme.MUTED
+    label.maxLines = 1
+    label.alignHorizontal = ui.AlignMode.TOPLEFT
+    label.alignVertical = ui.AlignMode.CENTRE
+    label.clickthrough = true
+    state.countdown = label
+    second:AddSimpleButton("Refresh", function() Poll.RefreshBoard() end, { width = 90 })
     second:AddSimpleButton("Post a notice", function() actions.post() end, { width = 120 })
     return filterArea
 end
@@ -145,7 +181,8 @@ function BoardView.Build(page, actions)
         built.cork:Destroy()
     end
     filters = {}
-    built = { page = page, actions = actions, filterRow = addFilters(page, actions), rows = {}, shadows = {} }
+    built = { page = page, actions = actions, rows = {}, shadows = {} }
+    built.filterRow = addFilters(page, actions, built)
     built.cork, built.grid, built.backs = addCork(page)
     BoardView.Refresh()
 end
@@ -177,23 +214,55 @@ local function mineLabel(notice)
     return nil
 end
 
+-- What a refresh would draw, as a string: if it equals the last one, nothing needs redrawing.
+local function signatureOf(shown, total, countLine, me, now)
+    local parts = { Session.BoardLoaded() and "loaded" or "loading", tostring(#Session.Notices()), tostring(total),
+        countLine or "", tostring(math.floor(now / 5)) }
+    for _, n in ipairs(shown) do
+        local seats = {}
+        for i, seat in ipairs(n.seats or {}) do seats[i] = tostring(seat.role) .. (seat.member and "+" or "-") end
+        local verdict = Check.Verdict(Check.All(n, me))
+        parts[#parts + 1] = table.concat({ tostring(n.id), tostring(n.version), table.concat(seats, ","), verdict,
+            mineLabel(n) or "" }, "|")
+    end
+    return table.concat(parts, ";")
+end
+
+local function emptyMessage(unfiltered)
+    if not Session.BoardLoaded() then return "Loading the board..." end
+    if unfiltered == 0 then return "The board is empty. Post the first notice." end
+    return "No notices match these filters."
+end
+
 function BoardView.Refresh()
     if not built then return end
-    clearGrid()
     local me, now = Session.Me(), Session.Now()
-    local notices = Board.Sort(Board.Filter(Session.Notices(), filters, me), me)
+    local sorted = Board.Sort(Board.Filter(Session.Notices(), filters, me), me)
+    local total = #sorted
+    local notices = {}
+    for i = 1, math.min(total, BoardView.MAX_CARDS) do notices[i] = sorted[i] end
+    local countLine = total > BoardView.MAX_CARDS and ("Showing " .. BoardView.MAX_CARDS .. " of " .. total) or nil
+    local signature = signatureOf(notices, total, countLine, me, now)
+    if signature == built.signature then return end
+    built.signature = signature
+    clearGrid()
+    if countLine ~= built.countLine then
+        built.countLine = countLine
+        Holder.Redraw(built.counter)
+    end
     if #notices == 0 then
         -- In a container: destroying added text directly would leave its space in the layout. No ink colour
         -- reaches WCAG AA contrast on the speckled cork, so the message goes on a parchment slip; without the
         -- picture it is plain text in the window's own colour.
+        local message = emptyMessage(#Session.Notices())
         local empty = built.grid:AddContainer({})
         local paper = Art.Image("parchment")
         if paper then
             Art.Backdrop(empty, paper)
             Art.Inset(empty, { side = 14, top = 10, bottom = 10 })
-                :AddText({ text = "No notices match these filters.", colour = Theme.PAPER.text, shadowed = false })
+                :AddText({ text = message, colour = Theme.PAPER.text, shadowed = false })
         else
-            empty:AddText("No notices match these filters.")
+            empty:AddText(message)
         end
         built.rows[1] = empty
     end

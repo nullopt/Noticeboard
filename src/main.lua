@@ -7,6 +7,7 @@ local Alerts = require("view/alerts")
 local UiLog = require("view/uilog")
 local SettingsView = require("view/settings")
 local Marquee = require("view/marquee")
+local BoardView = require("view/board")
 
 local CONTENT_KEY = "noticeboard-content"
 local SETTINGS_KEY = "noticeboard-settings"
@@ -15,6 +16,7 @@ Session.Reset()
 Window.Init()
 Poll.OnLost(Window.Close)          -- logged out for a minute, or another character: the board closes
 Poll.VisibleWhen(Window.Visible)
+Poll.OnCountdown(function(seconds) UiLog.Safely(BoardView.SetCountdown, seconds) end)
 -- An error answers something the player did, so it always shows; anything else only while the window is open, and
 -- a group message not while the My group tab already shows it.
 Session.OnAlert(function(kind, data)

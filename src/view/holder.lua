@@ -4,8 +4,9 @@
 -- so the content sits in a container of its own.
 local Holder = {}
 
-function Holder.Add(host, fill)
-    local s = { holder = host:AddContainer({}), fill = fill }
+-- layout: optional placement options for the holder (such as a width in a row).
+function Holder.Add(host, fill, layout)
+    local s = { holder = host:AddContainer(layout or {}), fill = fill }
     s.inner = s.holder:AddContainer({})
     fill(s.inner)
     return s
