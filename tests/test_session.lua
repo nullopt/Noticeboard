@@ -47,6 +47,32 @@ function T.as_a_member()
     local s = Session.Steps(); assert(#s == 3 and s[1].text == "Hop to world 84" and s[2].text == "Join the friends chat of Harrow")
     assert(not Session.IsMine(Session.FindNotice("n1")))
 end
+local function memberSeeing(messages)
+    Fixtures.start()
+    local party = Fixtures.party("n1", "member", { seat = 4, messages = messages })
+    Session.TakeSync(Fixtures.sync({ notice = party }))
+end
+function T.steps_show_the_latest_hop()
+    memberSeeing({
+        Fixtures.message(1, "Harrow", "hop", 84),
+        Fixtures.message(2, "Harrow", "fc"),
+        Fixtures.message(3, "Harrow", "hop", 42),
+    })
+    local steps = Session.Steps()
+    assert(#steps == 2)
+    assert(steps[1].id == "hop:42" and steps[1].text == "Hop to world 42")
+    assert(steps[2].id == "fc" and steps[2].text == "Join the friends chat of Harrow")
+end
+function T.a_repeated_hop_is_one_step()
+    memberSeeing({
+        Fixtures.message(1, "Harrow", "hop", 84),
+        Fixtures.message(2, "Harrow", "hop", 42),
+        Fixtures.message(3, "Harrow", "hop", 84),
+    })
+    local steps = Session.Steps()
+    assert(#steps == 1)
+    assert(steps[1].id == "hop:84" and steps[1].text == "Hop to world 84")
+end
 function T.as_a_host()
     Fixtures.start(); Fixtures.host()
     assert(Session.Role() == "host" and Session.MyNotice().id == "n_mine" and Session.IsMine(Session.MyNotice()) and #Session.Applicants() == 3)

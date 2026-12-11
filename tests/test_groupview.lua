@@ -352,6 +352,41 @@ function T.a_host_step_arriving_updates_the_checklist()
     asMember(page, function(p) p.messages = { Fixtures.message(1, "Harrow", "hop", 84) } end)
     assert(#liveBoxes(page) == 1 and liveBoxes(page)[1].args[1][1].text == "Hop to world 84" and not Fake.has(page, "Nothing yet. The host will say what to do."))
 end
+local function hopMessages(...)
+    local messages = {}
+    for i, world in ipairs({ ... }) do
+        messages[i] = Fixtures.message(i, "Harrow", "hop", world)
+    end
+    return messages
+end
+local function checklist(page)
+    local boxes = liveBoxes(page)
+    assert(#boxes == 1)
+    return boxes[1].args[1]
+end
+local function tick(page, ...)
+    local box = liveBoxes(page)[1]
+    box.args[2].onChange(box, { ... })
+end
+function T.a_new_hop_clears_the_old_tick()
+    local page = asMember(build(), function(p) p.messages = hopMessages(84) end)
+    tick(page, "hop:84")
+    local messages = hopMessages(84)
+    messages[2] = Fixtures.message(2, "Harrow", "fc")
+    asMember(page, function(p) p.messages = messages end)
+    assert(checklist(page)[1].selected == true)
+    asMember(page, function(p) p.messages = hopMessages(84, 42) end)
+    local choices = checklist(page)
+    assert(#choices == 1 and choices[1].text == "Hop to world 42" and choices[1].selected == false)
+end
+function T.a_hop_that_comes_back_is_not_ticked()
+    local page = asMember(build(), function(p) p.messages = hopMessages(84) end)
+    tick(page, "hop:84")
+    asMember(page, function(p) p.messages = hopMessages(84, 42) end)
+    asMember(page, function(p) p.messages = hopMessages(84, 42, 84) end)
+    local choices = checklist(page)
+    assert(#choices == 1 and choices[1].text == "Hop to world 84" and choices[1].selected == false)
+end
 function T.going_offline_does_not_touch_the_tab()
     local page = asMember(build()); local party = tableOf(page, "role"); Session.SetOnline(false); Session.SetOnline(true); assert(tableOf(page, "role") == party)
 end

@@ -327,8 +327,12 @@ local function addSteps(column)
         column:AddText("Nothing yet. The host will say what to do.")
         return
     end
-    local choices = {}
-    for i, step in ipairs(steps) do choices[i] = { text = step.text, value = step.id, selected = ticked[step.id] == true } end
+    local choices, kept = {}, {}
+    for i, step in ipairs(steps) do
+        kept[step.id] = ticked[step.id]
+        choices[i] = { text = step.text, value = step.id, selected = kept[step.id] == true }
+    end
+    ticked = kept   -- a step that went away takes its tick with it
     column:AddCheckboxButton(choices, {
         maxLines = 0,
         onChange = function(_, values)

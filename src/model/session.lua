@@ -333,16 +333,19 @@ function Session.FindNotice(id)
     return nil
 end
 
--- The host's directions, once each, from my party's messages.
+-- The host's directions, one per kind in the order first given, each as the host last said it. A hop's id names
+-- its world, so a new world is a new step.
 function Session.Steps()
     local party = Session.Party()
     if not party then return {} end
-    local steps, seen = {}, {}
+    local steps, place = {}, {}
     for _, m in ipairs(party.messages) do
         local text = STEP_TEXT[m.preset]
-        if m.fromId == party.notice.hostId and text and not seen[m.preset] then
-            seen[m.preset] = true
-            steps[#steps + 1] = { id = m.preset, text = text(m) }
+        if m.fromId == party.notice.hostId and text then
+            local id = m.preset == "hop" and "hop:" .. m.number or m.preset
+            local at = place[m.preset] or #steps + 1
+            place[m.preset] = at
+            steps[at] = { id = id, text = text(m) }
         end
     end
     return steps
