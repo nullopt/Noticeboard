@@ -66,6 +66,16 @@ function T.accepting_stores_consent_and_opens_the_board()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
     assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 4 and windows() == 1 and #dialogs() == 0)
 end
+-- Another character logs in while the sharing screen shows: the accept is theirs.
+function T.accepting_after_a_switch_accepts_for_the_character_playing()
+    fresh({ consent = false })
+    Window.Open()
+    Mock.db.account_Other = { name = "Other", key = "k_other", settings = {} }
+    Mock.player.name = "Other"
+    Fake.click(dialogs()[1], "Accept and open the board")
+    assert(Session.Name() == "Other" and Session.Ready() == "ok")
+    assert(Mock.db.account_Other.consent == 4 and Mock.db.account_You == nil and windows() == 1)
+end
 function T.a_box_unticked_on_the_sharing_screen_is_saved()
     fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]
     boxes.options.onChange(boxes, { "levels", "kills", "points" }); Fake.click(dialogs()[1], "Accept and open the board")

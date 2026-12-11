@@ -15,7 +15,7 @@ function T.post_opens_a_new_notice_or_edits_mine_or_shows_my_party()
     Fixtures.start(); Fixtures.member(); Window.Post()
     assert(lastDialog() == nil)
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
-    assert(Fake.find(w, "Tabs")[1]:GetActiveIndex() == 2)
+    assert(Fake.find(w, "Tabs")[1]:GetActiveIndex() == Window.TAB.GROUP)
     Window.Shutdown()
 end
 -- A kill made while the window was shut shows the next time it opens.
@@ -35,7 +35,7 @@ function T.title_bar_names_my_group()
 end
 local function liveWindow() for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then return r end end end
 function T.the_title_says_when_the_connection_is_lost()
-    Fixtures.start(); Window.Open(); local w = liveWindow(); local page = Fake.find(w, "Tabs")[1]:GetPage(2); local first = page.children[1]
+    Fixtures.start(); Window.Open(); local w = liveWindow(); local page = Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.GROUP); local first = page.children[1]
     Session.SetOnline(false); assert(w.title == "Noticeboard - No connection, trying again", w.title)
     Session.SetOnline(true); assert(w.title == "Noticeboard", w.title)
     assert(page.children[1] == first and not first.destroyed)   -- the My group tab was not rebuilt
@@ -72,7 +72,7 @@ function T.a_change_on_another_tab_does_not_rebuild_the_board()
     Fixtures.start()
     Window.Open()
     Window.SelectTab(Window.TAB.GROUP)
-    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(1)
+    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(Window.TAB.BOARD)
     local before = nodesUnder(page)
     Fixtures.host()
     local after = nodesUnder(page)
@@ -102,7 +102,7 @@ function T.switching_to_an_out_of_date_tab_refreshes_it_once()
     Window.Shutdown()
 end
 local function friendsChatBox()
-    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(2)
+    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(Window.TAB.GROUP)
     return Fake.find(page, "CheckboxButton")[1]
 end
 -- A tick belongs to the group it was made in: another group's checklist starts unticked even when My group was
@@ -186,7 +186,7 @@ function T.a_character_switch_closes_the_window_and_forgets_the_group()
     local shown; Poll.OnLost(function() shown = Session.Role(); Window.Close() end)
     Mock.player = { name = "Other", levels = {} }; Mock.fire("Logic", { logicTick = 100000 })
     assert(shown == "none" and not Window.IsOpen() and not Poll.Running() and Session.Me().name == "Other")
-    assert(Fake.has(Fake.find(liveWindow(), "Tabs")[1]:GetPage(2), "You are not in a group."))
+    assert(Fake.has(Fake.find(liveWindow(), "Tabs")[1]:GetPage(Window.TAB.GROUP), "You are not in a group."))
     Poll.OnLost(nil); Window.Shutdown()
 end
 local function runTicks(n)

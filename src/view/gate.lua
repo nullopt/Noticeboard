@@ -95,7 +95,7 @@ function GateView.Open(parent, onReady)
             { text = "Not now", onClick = closing() },
             { text = onReady and "Accept and open the board" or "Accept", variant = "positive",
               onClick = closing(function()
-                  if not Session.CheckIdentity() then return end   -- these ticks were for the last character
+                  Session.CheckIdentity()   -- after a switch, the ticks on screen apply to the character playing
                   Sharing.Apply(values)
                   Session.SaveSettings()
                   Session.AcceptSharing()

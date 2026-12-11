@@ -71,7 +71,9 @@ local function addSharing(page)
     end
     page:AddText({ text = "Switching one off means a host sees \"not shared\" for it, and any requirement that needs it shows as not checked.",
                    colour = Theme.MUTED })
-    page:AddSimpleButton("What Noticeboard reads and sends", function() GateView.Open(Window.Parent()) end)
+    page:AddSimpleButton("What Noticeboard reads and sends", function()
+        change(function() GateView.Open(Window.Parent()) end)
+    end)
     page:AddDivider()
     if Session.Name() == nil then
         page:AddText("Log in to delete everything.")

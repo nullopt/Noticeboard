@@ -83,15 +83,15 @@ end
 function T.window_has_three_tabs() local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" then w = r end end; assert(#Fake.find(w, "Tabs")[1].args[1] == 3) end
 function T.open_applications_tab()
     Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
-    local page = Fake.find(w, "Tabs")[1]:GetPage(3); assert(#Fake.find(page, "Table") == 1)
+    local page = Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.APPLICATIONS); assert(#Fake.find(page, "Table") == 1)
 end
 function T.open_group_tab()
     Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
-    assert(Fake.has(Fake.find(w, "Tabs")[1]:GetPage(2), "You are not in a group."))
+    assert(Fake.has(Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.GROUP), "You are not in a group."))
 end
 function T.open_post_dialog()
     Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
-    Fake.click(Fake.find(w, "Tabs")[1]:GetPage(1), "Post a notice")
+    Fake.click(Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.BOARD), "Post a notice")
     local d; for _, r in ipairs(Fake.roots) do if r.kind == "Dialog" and not r.destroyed then d = r end end
     assert(d and Fake.has(d, "How it will look")); Fake.click(d, "Cancel"); assert(d.destroyed)
 end

@@ -17,12 +17,14 @@ function T.same_identity_notices_another_character()
     assert(Session.Ready() == "consent")
 end
 function T.ready_does_not_reset()
-    Fixtures.start(); Mock.player = { name = "Other", levels = {} }
+    Fixtures.start()
+    Mock.player = { name = "Other", levels = {} }
     Session.Ready()
     assert(Session.Name() == "You")
 end
 function T.check_identity_resets_for_another_character()
-    Fixtures.start(); assert(Session.CheckIdentity() and Session.Name() == "You")
+    Fixtures.start()
+    assert(Session.CheckIdentity() and Session.Name() == "You")
     Mock.player = { name = "Other", levels = {} }
     assert(Session.CheckIdentity() == false)
     assert(Session.Name() == "Other")
@@ -153,7 +155,7 @@ end
 function T.settings_are_saved_with_the_account()
     Fixtures.start(); Session.Settings().shareGear = false; Session.SaveSettings(); assert(Mock.db.account_You.settings.shareGear == false)
 end
--- Settings belong to whoever is playing now, even when nothing else has asked since they logged in.
+-- Settings belong to whoever is playing now, after the identity check.
 function T.settings_follow_the_character_playing()
     Fixtures.start(); Fixtures.host(); Mock.player.name = "Other"
     Session.CheckIdentity()
@@ -162,10 +164,6 @@ function T.settings_follow_the_character_playing()
     Fixtures.start(); local player = Mock.player; Mock.player = nil; Session.Reset()   -- started at the lobby
     Mock.player = player; Session.CheckIdentity(); Session.Settings().shareGear = false; Session.SaveSettings()
     assert(Mock.db.account_You.settings.shareGear == false)
-end
-function T.saving_settings_for_a_character_who_left_saves_nothing()
-    Fixtures.start(); Session.Settings().shareGear = false; Mock.player.name = "Other"; Session.SaveSettings()
-    assert(Mock.db.account_You.settings.shareGear == nil and Mock.db.account_Other == nil and Session.Settings().shareGear == true)
 end
 -- Malformed server data on the poll path is taken without an error.
 function T.a_message_number_that_is_not_a_number_is_skipped()
@@ -242,12 +240,13 @@ function T.an_applicant_with_an_unknown_role_is_left_out_of_the_sync()
     assert(pcall(Session.TakeSync, s))
     assert(#Session.Applicants() == 2)
 end
--- Reading my stats again under another character starts that character afresh, so the last
--- character's group never sits beside the newcomer's stats.
-function T.refreshing_me_as_another_character_resets()
-    Fixtures.start(); Fixtures.host(); assert(Session.Role() == "host")
-    Mock.player = { name = "Other", levels = {} }; Session.CheckIdentity()
-    assert(Session.Me().name == "Other" and Session.Role() == "none" and #Session.Notices() == 0)
+-- Reading my stats again leaves the session as it is; the identity check is what starts a newcomer afresh.
+function T.refreshing_me_does_not_reset()
+    Fixtures.start()
+    Fixtures.host()
+    Mock.player = { name = "Other", levels = {} }
+    Session.RefreshMe()
+    assert(Session.Name() == "You" and Session.Role() == "host")
 end
 -- ... and nothing an action or a follow-up started for the last character goes out under the newcomer's name.
 function T.an_apply_made_as_another_character_sends_nothing()

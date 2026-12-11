@@ -74,7 +74,7 @@ local function tell(value)
 end
 
 -- Whole seconds, rounded up, until the board is next due; 0 while a fetch is due or in flight; nil when the loop
--- is stopped, the board is not showing, or nothing is scheduled.
+-- is stopped, the Board tab is not showing, or nothing is scheduled.
 function Poll.BoardIn()
     if not running or not boardShowing then return nil end
     if now == nil or (boardInFlight and Http.Busy()) then return 0 end

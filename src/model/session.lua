@@ -94,9 +94,8 @@ function Session.Reset()
     state = fresh(Me.Read())
     local name, record = state.name, state.record
     Api.Use({
-        -- Another character playing, or a reset that installed their config, says no here, so a registration sent
-        -- for me never saves its key into the newcomer's record.
-        allowed = function() return Session.Ready() == "ok" and Session.SameIdentity() and state.name == name end,
+        -- Another character playing refuses, so nothing built for this character goes out or saves its key.
+        allowed = function() return Session.Ready() == "ok" and Session.SameIdentity() end,
         name = function() return name or "" end,
         key = function() return record.key end,
         saveKey = function(key, playerId)
@@ -113,7 +112,7 @@ function Session.SameIdentity()
     return name == nil or name == state.name
 end
 
--- Whether another character is playing is for CheckIdentity to act on; this only reads.
+-- "logged_out" without a character in the game, "consent" until the sharing screen is accepted, else "ok".
 function Session.Ready()
     if not Me.Available() then return "logged_out" end
     if state.record.consent ~= Account.SHARING_VERSION then return "consent" end
@@ -141,9 +140,8 @@ function Session.Settings()
     return state.record.settings
 end
 
--- Saves the settings. Changes made before another character logged in were the last one's: they are dropped.
+-- Saves the settings of the character the session belongs to.
 function Session.SaveSettings()
-    if not Session.CheckIdentity() then return end
     saveRecord()
 end
 
@@ -561,7 +559,7 @@ end
 -- (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also drops every
 -- queued request. A delete dropped before it was answered raises the network error, so the player presses it again.
 function Session.DeleteEverything(onDone)
-    Session.CheckIdentity()
+    Session.CheckIdentity()   -- after a switch, the delete is for the character playing now
     local name, key = state.name, state.record.key
     local function forget()
         if name then Account.Forget(name) end
