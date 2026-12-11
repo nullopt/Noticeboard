@@ -60,4 +60,11 @@ function T.everyone_ready_alerts_the_host_once()
     local m = Fixtures.party("n1", "member", { seat = 4 }); local n = Fixtures.party("n1", "member", { seat = 4, allReady = true })
     assert(#News.Between(state({ party = m }), state({ party = n })) == 0)
 end
+function T.a_message_with_a_non_numeric_seq_is_skipped_without_an_error()
+    local before = state({ party = Fixtures.party("n1", "member", { seat = 4, messages = { Fixtures.message(1, "Harrow", "fc") } }) })
+    local after = state({ party = Fixtures.party("n1", "member", { seat = 4, messages = { Fixtures.message(1, "Harrow", "fc") } }) })
+    local messages = after.party.messages
+    messages[#messages + 1] = { seq = "two", from = "Harrow", text = "hop", fromId = "p_other" }
+    assert(#News.Between(before, after) == 0)
+end
 return T

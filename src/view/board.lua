@@ -195,7 +195,7 @@ local function addSlot(row)
         local shown = slot.shown
         if not shown then return end
         local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice, nil,
-                                  shown.groupLabel)
+                                  shown.mineLabel)
         slot.times = times
     end, cardLayout())
     return slot
@@ -235,7 +235,7 @@ local function myGroup()
 end
 
 -- What my own card says, if this notice is the group I am in.
-local function mineLabel(notice)
+local function mineLabelOf(notice)
     local id, label = myGroup()
     if id ~= nil and id == notice.id then return label end
     return nil
@@ -249,14 +249,14 @@ end
 
 -- What a card draws, as a string: while it stays the same, its slot needs no redraw. The ages and starts are set
 -- in place.
-local function signatureOf(notice, me, groupLabel)
+local function signatureOf(notice, me, mineLabel)
     local seats = {}
     for i, seat in ipairs(notice.seats or {}) do
         seats[i] = tostring(seat.role) .. (seat.member and "+" or "-")
     end
     local verdict = Check.Verdict(Check.All(notice, me))
     local parts = {
-        tostring(notice.id), tostring(notice.version), table.concat(seats, ","), verdict, groupLabel or "",
+        tostring(notice.id), tostring(notice.version), table.concat(seats, ","), verdict, mineLabel or "",
     }
     return table.concat(parts, "|")
 end
@@ -318,10 +318,10 @@ function BoardView.Refresh()
     local shown = {}
     for i = 1, math.min(total, MAX_CARDS) do
         local notice = sorted[i]
-        local groupLabel = mineLabel(notice)
+        local mineLabel = mineLabelOf(notice)
         shown[i] = {
-            notice = notice, me = me, now = now, groupLabel = groupLabel,
-            signature = signatureOf(notice, me, groupLabel),
+            notice = notice, me = me, now = now, mineLabel = mineLabel,
+            signature = signatureOf(notice, me, mineLabel),
         }
     end
     local changed = fitRows(math.ceil(#shown / CARDS_PER_ROW))

@@ -83,8 +83,8 @@ function News.Between(before, after)
         for _, m in ipairs(party.messages) do
             local fromMe = mySeatNow ~= nil and m.fromId == mySeatNow.id
             local numbered = type(m.seq) == "number"   -- a malformed message is skipped, not compared
-            local unseen = seen == nil or m.seq > seen
-            if numbered and unseen and not fromMe and (newest == nil or m.seq > newest.seq) then
+            local unseen = numbered and (seen == nil or m.seq > seen)
+            if unseen and not fromMe and (newest == nil or m.seq > newest.seq) then
                 newest = m
             end
         end
