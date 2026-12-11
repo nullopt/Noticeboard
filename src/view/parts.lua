@@ -10,13 +10,17 @@ end
 
 -- Buttons at the right of their own row, under the content. They are not dialog actions: PrettyUI pins those to the
 -- bottom of the content and measures them by where they already sit, so a rebuild would push them down.
--- buttons: { { text, onClick, variant, disabled } }. Returns the buttons made, in order.
+-- buttons: { { text, onClick, variant, disabled, plain } }; plain makes a simple button, not a fancy one. Returns the buttons made, in order.
 function Parts.ButtonRow(parent, buttons)
     local row = parent:AddContainer({ direction = "row" })
     row:AddContainer({ grow = 1, height = 1 })
     local made = {}
     for i, b in ipairs(buttons) do
-        made[i] = row:AddFancyButton(b.text, b.onClick, { variant = b.variant, disabled = b.disabled })
+        if b.plain then
+            made[i] = row:AddSimpleButton(b.text, b.onClick)
+        else
+            made[i] = row:AddFancyButton(b.text, b.onClick, { variant = b.variant, disabled = b.disabled })
+        end
     end
     return made
 end

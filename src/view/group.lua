@@ -360,7 +360,7 @@ local function buildMember(root, party)
     addParty(left, party, false)
     addSteps(left)
     addClosingNote(left, false)
-    addTalk(right, party, false, { { text = "Leave group", onClick = function()
+    addTalk(right, party, false, { { text = "Leave group", plain = true, onClick = function()
         Confirm.Ask({ title = "Leave the group?", body = "You give up your seat. To come back, you would have to apply again.",
                       label = "Leave", onConfirm = function() act(Session.Leave) end })
     end } })
@@ -418,10 +418,10 @@ local function buildHost(root, notice, party)
         buttons[#buttons + 1] = { text = "Complete group", variant = "positive",
                                   onClick = function() act(Session.Complete) end }
     end
-    buttons[#buttons + 1] = { text = "Edit notice", onClick = function()
+    buttons[#buttons + 1] = { text = "Edit notice", plain = true, onClick = function()
         if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
     end }
-    buttons[#buttons + 1] = { text = "Take it down", onClick = function()
+    buttons[#buttons + 1] = { text = "Take it down", plain = true, onClick = function()
         Confirm.Ask({ title = "Take your notice down?", body = "It comes off the board, and everyone in your group loses their seat.",
                       label = "Take it down", onConfirm = function() act(Session.TakeDown) end })
     end }

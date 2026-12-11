@@ -461,4 +461,23 @@ function T.a_group_draw_that_fails_is_tried_again()
     assert(tableOf(page, "role"))
     assert(Fake.has(page, "Party - 4 / 5"))
 end
+local function kindOf(page, label)
+    for _, kind in ipairs({ "SimpleButton", "FancyButton" }) do
+        for _, b in ipairs(Fake.find(page, kind)) do
+            if b.content == label then return kind end
+        end
+    end
+end
+-- Leave group, Edit notice and Take it down are plain buttons; only Complete group is drawn fancy.
+function T.the_bottom_buttons_keep_their_kinds()
+    local member = join(build())
+    assert(kindOf(member, "Leave group") == "SimpleButton")
+    local page = asHost(build())
+    assert(kindOf(page, "Edit notice") == "SimpleButton")
+    assert(kindOf(page, "Take it down") == "SimpleButton")
+    assert(kindOf(page, "Complete group") == nil)
+    asHost(page, function(party) party.allReady = true end)
+    assert(kindOf(page, "Complete group") == "FancyButton")
+    assert(kindOf(page, "Edit notice") == "SimpleButton")
+end
 return T
