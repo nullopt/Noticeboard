@@ -416,8 +416,14 @@ end
 -- A rebuild that raises leaves the shape unrecorded, so the next refresh builds the tab again.
 function T.a_group_draw_that_fails_is_tried_again()
     local page = build()
-    page.AddContainer = function() page.AddContainer = nil; error("draw failed") end
+    local addContainer = page.AddContainer
+    page.AddContainer = function()
+        page.AddContainer = addContainer
+        error("draw failed")
+    end
     assert(not pcall(Fixtures.member))
-    View.Refresh(); assert(tableOf(page, "role") and Fake.has(page, "Party - 4 / 5"))
+    View.Refresh()
+    assert(tableOf(page, "role"))
+    assert(Fake.has(page, "Party - 4 / 5"))
 end
 return T
