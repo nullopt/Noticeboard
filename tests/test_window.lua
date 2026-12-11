@@ -101,6 +101,67 @@ function T.switching_to_an_out_of_date_tab_refreshes_it_once()
     assert(count == 1, count)
     Window.Shutdown()
 end
+local function friendsChatBox()
+    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(2)
+    return Fake.find(page, "CheckboxButton")[1]
+end
+-- A tick belongs to the group it was made in: another group's checklist starts unticked even when My group was
+-- hidden while the first group ended and the second began.
+function T.a_tick_does_not_carry_to_the_next_group()
+    Fixtures.start()
+    Window.Open()
+    Fixtures.member()
+    Window.SelectTab(2)
+    local box = friendsChatBox()
+    box.args[2].onChange(box, { "fc" })
+    Window.SelectTab(1)
+    Session.TakeSync(Fixtures.sync({ cursor = "b.3" }))
+    local second = Fixtures.party("n2", "member", { seat = 1, messages = { Fixtures.message(1, "Pellam", "fc") } })
+    Session.TakeSync(Fixtures.sync({ cursor = "b.4", notice = second }))
+    Window.SelectTab(2)
+    local choices = friendsChatBox().args[1]
+    assert(#choices == 1 and choices[1].text == "Join the friends chat of Pellam", #choices)
+    assert(choices[1].selected == false)
+    Window.Shutdown()
+end
+-- A tab whose refresh fails stays out of date, so showing it again tries again.
+function T.a_failed_refresh_is_tried_again_when_the_tab_is_shown()
+    local BoardView = require("view/board")
+    Fixtures.start()
+    Window.Open()
+    Window.SelectTab(2)
+    local refresh, count = BoardView.Refresh, 0
+    BoardView.Refresh = function()
+        count = count + 1
+        error("draw failed")
+    end
+    Fixtures.host()
+    Window.SelectTab(1)
+    Window.SelectTab(2)
+    Window.SelectTab(1)
+    BoardView.Refresh = refresh
+    assert(count == 2, count)
+    Window.Shutdown()
+end
+-- A change made before the window is first built is drawn by the build, so the first visit to a tab draws nothing more.
+function T.a_tab_built_after_a_change_is_not_refreshed_on_its_first_visit()
+    local GroupView = require("view/group")
+    Fixtures.start()
+    Window.Open()
+    Window.Close()
+    Window.Shutdown()
+    Fixtures.host()
+    Window.Open()
+    local refresh, count = GroupView.Refresh, 0
+    GroupView.Refresh = function()
+        count = count + 1
+        refresh()
+    end
+    Window.SelectTab(2)
+    GroupView.Refresh = refresh
+    assert(count == 0, count)
+    Window.Shutdown()
+end
 function T.a_change_while_closed_refreshes_the_shown_tab_when_it_opens()
     local BoardView = require("view/board")
     Fixtures.start()

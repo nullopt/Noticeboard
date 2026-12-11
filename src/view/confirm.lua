@@ -2,7 +2,7 @@
 -- everything, with Cancel and a red button named for the action. One question at a time.
 local Confirm = {}
 
--- Room for a body of five wrapped lines between the title bar and the buttons; PrettyUI's default height holds three.
+-- Tall enough for a body of five wrapped lines at the dialog's default width.
 Confirm.HEIGHT = 180
 
 local open   -- the dialog on screen, if any

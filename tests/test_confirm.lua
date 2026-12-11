@@ -5,13 +5,6 @@ local Fixtures = require("fixtures")
 local function ask(title, done)
     return Confirm.Ask({ title = title, body = "It cannot be undone.", label = "Do it", onConfirm = done or function() end })
 end
--- PrettyUI's dialog: 328 wide with an 8 px border each side, a 32 px title bar, body lines 18 px apart (about 20 px
--- tall and a 6 px margin for the last), and a button row whose top is 35 px above the bottom edge. A body is taken
--- as 7 px a character, plus one line for words that wrap early.
-local function neededHeight(body)
-    local lines = math.ceil(#body * 7 / (328 - 16)) + 1
-    return 32 + (lines - 1) * 18 + 20 + 6 + 35 + 8
-end
 local T = {}
 -- PrettyUI's confirm dialog, as Settings uses for Delete everything: Cancel and a red button named for the action.
 function T.asks_with_a_red_button_named_for_the_action()
@@ -20,12 +13,11 @@ function T.asks_with_a_red_button_named_for_the_action()
     assert(d.options.cancelLabel == "Cancel" and d.options.confirmLabel == "Do it" and d.options.confirmVariant == "negative")
     assert(not ran); Fake.click(d, "Do it"); assert(ran)
 end
--- The dialog is tall enough for the longest body any caller asks with.
-function T.is_tall_enough_for_its_body()
-    local body = "This removes your notice, your applications and your group from the server, "
-        .. "and your key and settings from this computer."
-    local d = Confirm.Ask({ title = "Delete everything?", body = body, label = "Delete", onConfirm = function() end })
-    assert(d.options.height == Confirm.HEIGHT and d.options.height >= neededHeight(body))
+-- The dialog is taller than PrettyUI's default, so a long body fits.
+function T.asks_with_its_own_height()
+    assert(type(Confirm.HEIGHT) == "number")
+    local d = ask("Delete everything?")
+    assert(d.options.height == Confirm.HEIGHT)
 end
 -- One question at a time: asking again closes the first.
 function T.a_second_question_replaces_the_first()

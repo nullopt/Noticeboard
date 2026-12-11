@@ -38,11 +38,10 @@ end
 
 -- The view of each tab, by tab number.
 local TAB_VIEWS = { BoardView, GroupView, ApplicationsView }
-local outOfDate = {}   -- tab number -> true: its view has not drawn the latest change
+local outOfDate = {}   -- tab number -> true: its view has not drawn the latest change, or its refresh failed
 
 local function refreshTab(index)
-    outOfDate[index] = nil
-    UiLog.Safely(TAB_VIEWS[index].Refresh)
+    outOfDate[index] = not UiLog.Safely(TAB_VIEWS[index].Refresh) or nil
 end
 
 -- A tab that shows refreshes now; one that is hidden waits until it shows (rebuilding stalls the game for a moment).
@@ -141,10 +140,13 @@ function Window.Open()
     end
     UiLog.Write("open")
     UiLog.Safely(Session.RefreshMe)   -- a kill made while the window was shut
-    if not window and not UiLog.Safely(build) then
-        if window then pcall(window.Destroy, window) end
-        window, tabs = nil, nil
-        return
+    if not window then
+        if not UiLog.Safely(build) then
+            if window then pcall(window.Destroy, window) end
+            window, tabs = nil, nil
+            return
+        end
+        outOfDate = {}   -- every view was built from the latest state
     end
     window:Show()
     Marquee.Resume()

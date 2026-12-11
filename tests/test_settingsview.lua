@@ -2,6 +2,7 @@ local Fake = require("fake_prettyui").install()
 local Mock = require("mock_api").install()
 local Session, View = require("model/session"), require("view/settings")
 local Fixtures = require("fixtures")
+local Confirm = require("view/confirm")
 local Http = require("net/http")
 local function mount(hidden) Fixtures.start(); if hidden then Session.Settings().hidden = hidden end; View.Mount({ width = 572, height = 300 }); return Fake.roots[#Fake.roots] end
 local T = {}
@@ -18,7 +19,10 @@ function T.remount_destroys_the_old_view() local a = mount(); View.Mount({ width
 function T.delete_everything_asks_first()
     local view = mount(); Fixtures.host(); Fake.click(view, "Delete everything stored about me")
     assert(Session.Role() == "host")                                   -- nothing happens until confirmed
-    local confirm = Fake.roots[#Fake.roots]; assert(confirm.kind == "Confirm" and confirm.options.height == require("view/confirm").HEIGHT)
+    local confirm = Fake.roots[#Fake.roots]
+    assert(confirm.kind == "Confirm")
+    assert(type(Confirm.HEIGHT) == "number")
+    assert(confirm.options.height == Confirm.HEIGHT)
     Fake.click(confirm, "Delete")
     assert(Mock.requests[#Mock.requests].path == "/me/delete" and Session.Role() == "host")
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })

@@ -18,7 +18,8 @@ local GroupView = {}
 -- { page, actions, root, shape, and what a poll updates in place: party, messages, applicants, partyHeading,
 -- applicantsHeading, and sigs: each table's rows as last given (rowsSignature) }
 local built
-local ticked = {}    -- step id -> true, kept across refreshes, cleared when I leave
+local ticked = {}    -- step id -> true, kept across refreshes while I stay in the group they were made in
+local tickedIn       -- the notice id of that group
 -- Sizes from the mockup (screen 5): table rows 24 high under a 30-unit header, messages five rows deep, the
 -- say buttons four to a row and the host's three.
 local ROW_HEIGHT, HEADER_HEIGHT = 24, 30
@@ -322,6 +323,8 @@ end
 
 local function addSteps(column)
     title(column, "What to do now")
+    local noticeId = Session.Party().notice.id
+    if noticeId ~= tickedIn then ticked, tickedIn = {}, noticeId end
     local steps = Session.Steps()
     if #steps == 0 then
         column:AddText("Nothing yet. The host will say what to do.")
@@ -519,7 +522,6 @@ end
 function GroupView.Refresh()
     if not built then return end
     local role = Session.Role()
-    if role ~= "member" then ticked = {} end
     -- The gear window shows one applicant; it goes once they are no longer waiting.
     local showing = GearView.Showing()
     if showing and (role ~= "host" or not findApplicant(showing)) then GearView.Close() end
