@@ -2,6 +2,9 @@
 -- Usage (from repo root): lua tools/export-data.lua > ../noticeboard-server/internal/gamedata/data.json
 package.path = "src/?.lua;" .. package.path
 
+-- The boss list reads id.Obj.* for icons when it loads; the export needs no icons, so every lookup gives 0.
+id = { Obj = setmetatable({}, { __index = function() return 0 end }) }
+
 local Bosses = require("data/bosses")
 local Worlds = require("data/worlds")
 local Choices = require("data/choices")
