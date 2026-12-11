@@ -18,7 +18,8 @@ function T.remount_destroys_the_old_view() local a = mount(); View.Mount({ width
 function T.delete_everything_asks_first()
     local view = mount(); Fixtures.host(); Fake.click(view, "Delete everything stored about me")
     assert(Session.Role() == "host")                                   -- nothing happens until confirmed
-    local confirm = Fake.roots[#Fake.roots]; assert(confirm.kind == "Confirm"); Fake.click(confirm, "Delete")
+    local confirm = Fake.roots[#Fake.roots]; assert(confirm.kind == "Confirm" and confirm.options.height == require("view/confirm").HEIGHT)
+    Fake.click(confirm, "Delete")
     assert(Mock.requests[#Mock.requests].path == "/me/delete" and Session.Role() == "host")
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })
     assert(Session.Role() == "none")

@@ -5,6 +5,7 @@ local UiLog = require("view/uilog")
 local Sharing = require("view/sharing")
 local GateView = require("view/gate")
 local Window = require("view/window")
+local Confirm = require("view/confirm")
 
 local SettingsView = {}
 
@@ -78,6 +79,7 @@ local function addSharing(page)
         if confirm then confirm:Destroy() end
         confirm = prettyui.Confirm.new(layer, {
             categoryID = "auto",
+            height = Confirm.HEIGHT,
             title = "Delete everything?",
             body = "This removes your notice, your applications and your group from the server, and your key and settings from this computer.",
             cancelLabel = "Cancel",

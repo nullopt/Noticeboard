@@ -2,6 +2,9 @@
 -- everything, with Cancel and a red button named for the action. One question at a time.
 local Confirm = {}
 
+-- Room for a body of five wrapped lines between the title bar and the buttons; PrettyUI's default height holds three.
+Confirm.HEIGHT = 180
+
 local open   -- the dialog on screen, if any
 
 function Confirm.Close()
@@ -14,6 +17,7 @@ function Confirm.Ask(options)
     Confirm.Close()
     open = prettyui.Confirm.new(ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA), {
         categoryID = "auto",
+        height = Confirm.HEIGHT,
         title = options.title,
         body = options.body,
         cancelLabel = "Cancel",
