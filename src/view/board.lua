@@ -194,7 +194,7 @@ local function addSlot(row)
         slot.times = nil
         local shown = slot.shown
         if not shown then return end
-        local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice, nil,
+        local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice,
                                   shown.mineLabel)
         slot.times = times
     end, cardLayout())

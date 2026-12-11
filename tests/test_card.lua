@@ -109,7 +109,7 @@ function T.top_line_runs_edge_to_edge()
 end
 -- The notice of the group I am in is greyed out, and says so in place of the verdict.
 function T.my_group_is_greyed_out()
-    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your group")
+    local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, "Your group")
     local texts = Fake.find(h, "Text")
     for _, t in ipairs(texts) do assert((t.rgba or t.options.colour) == Theme.PAPER.muted, t.content) end
     assert(texts[#texts].content == "Your group" and #Fake.find(h, "SimpleButton") == 1)
@@ -128,7 +128,7 @@ function T.my_group_has_a_green_border()
     -- On parchment, and in the fallback panel (the boss picture stays loaded: its absence is logged once).
     for _, resources in ipairs({ { "parchment", "pin", "boss_amascut" }, { "boss_amascut" } }) do
         withResources(resources, function()
-            local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, nil, "Your notice")
+            local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now, function() end, "Your notice")
             local bars = borderBars(h); assert(#bars == 4)
             for _, r in ipairs(bars) do assert(r.fill == true and r.clickthrough == true) end
             local other = host(); Card.Add(other, Demo.notices[1], Demo.me, Demo.now, function() end)

@@ -154,13 +154,11 @@ local function sheet(parent, options, notice, mineLabel)
     return card, Art.Inset(card, INSET), Theme.PAPER
 end
 
--- layout: optional placement options from the caller, such as { width = ..., grow = 1 } in a row.
 -- mineLabel: "Your group" or "Your notice" for the group I am in; the card is greyed out and says so instead of
 -- the verdict, since I cannot apply to it.
 -- Returns the card, and its times: what Card.SetNow updates as the clock moves, without redrawing the card.
-function Card.Add(parent, notice, values, now, onOpen, layout, mineLabel)
+function Card.Add(parent, notice, values, now, onOpen, mineLabel)
     local options = { height = Theme.CARD_HEIGHT, scrollable = false }
-    for k, v in pairs(layout or {}) do options[k] = v end
     local card, body, palette = sheet(parent, options, notice, mineLabel)
     local boss = Bosses.Get(notice.boss)
     local verdict, tone = Check.Verdict(Check.All(notice, values))
