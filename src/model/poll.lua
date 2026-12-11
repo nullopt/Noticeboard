@@ -35,7 +35,7 @@ local now                    -- the last logic tick seen
 local lastCheck              -- the tick of the last check; nil: the next tick is a check
 local startName              -- who was playing when the loop started
 local absentSince            -- the first check at which the game reported no player, in a row
-local tab = 1
+local boardShowing = true
 local syncForced, boardForced, refreshAsked = false, false, false
 local boardInFlight = false
 local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until_: the tick before which that poll waits
@@ -74,9 +74,9 @@ local function tell(value)
 end
 
 -- Whole seconds, rounded up, until the board is next due; 0 while a fetch is due or in flight; nil when the loop
--- is stopped, the Board tab is not showing, or nothing is scheduled.
+-- is stopped, the board is not showing, or nothing is scheduled.
 function Poll.BoardIn()
-    if not running or tab ~= 1 then return nil end
+    if not running or not boardShowing then return nil end
     if now == nil or (boardInFlight and Http.Busy()) then return 0 end
     local due
     local boardTick = Session.BoardTick()
@@ -177,7 +177,7 @@ local function syncDue(t)
 end
 
 local function boardDue(t)
-    if tab ~= 1 then return false end
+    if not boardShowing then return false end
     local last = Session.BoardTick()
     if boardForced or last == nil then return true end
     local seconds = boardSeconds()
@@ -203,7 +203,7 @@ local function check(t)
     end
     absentSince = nil
     if startName == nil then startName = name end
-    if name ~= startName or Session.Ready() ~= "ok" then lose(); return false end
+    if name ~= startName or not Session.CheckIdentity() or Session.Ready() ~= "ok" then lose(); return false end
     if refreshAsked then
         refreshAsked = false
         local last = Session.BoardTick()
@@ -251,9 +251,9 @@ end
 -- for tests
 function Poll.Running() return running end
 
-function Poll.SetTab(index)
-    tab = index
-    if tab ~= 1 then tell(nil) end
+function Poll.SetBoardShowing(showing)
+    boardShowing = showing
+    if not showing then tell(nil) end
 end
 
 function Poll.RefreshBoard() refreshAsked = true end

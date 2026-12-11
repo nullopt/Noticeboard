@@ -22,7 +22,7 @@ Poll.OnCountdown(function(seconds) UiLog.Safely(BoardView.SetCountdown, seconds)
 Session.OnAlert(function(kind, data)
     if kind ~= "error" then
         if not Window.IsOpen() then return end
-        if kind == "message" and Window.ActiveTab() == 2 then return end
+        if kind == "message" and Window.ActiveTab() == Window.TAB.GROUP then return end
     end
     UiLog.Safely(Alerts.Show, kind, data)
 end)

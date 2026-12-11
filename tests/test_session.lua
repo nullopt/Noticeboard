@@ -13,7 +13,20 @@ function T.a_newer_sharing_text_asks_again()
 end
 function T.same_identity_notices_another_character()
     Fixtures.start(); assert(Session.SameIdentity()); Mock.player = { name = "Other", levels = {} }; assert(not Session.SameIdentity())
-    assert(Session.Ready() == "consent" and Session.Me().name == "Other" and #Session.Notices() == 0)   -- asking resets for the newcomer
+    assert(not Session.CheckIdentity() and Session.Me().name == "Other" and #Session.Notices() == 0)
+    assert(Session.Ready() == "consent")
+end
+function T.ready_does_not_reset()
+    Fixtures.start(); Mock.player = { name = "Other", levels = {} }
+    Session.Ready()
+    assert(Session.Name() == "You")
+end
+function T.check_identity_resets_for_another_character()
+    Fixtures.start(); assert(Session.CheckIdentity() and Session.Name() == "You")
+    Mock.player = { name = "Other", levels = {} }
+    assert(Session.CheckIdentity() == false)
+    assert(Session.Name() == "Other")
+    assert(Session.CheckIdentity())
 end
 function T.no_player_for_a_moment_is_not_another_character()
     Fixtures.start(); Fixtures.member(); Mock.player = nil
@@ -143,10 +156,11 @@ end
 -- Settings belong to whoever is playing now, even when nothing else has asked since they logged in.
 function T.settings_follow_the_character_playing()
     Fixtures.start(); Fixtures.host(); Mock.player.name = "Other"
+    Session.CheckIdentity()
     Session.Settings().shareGear = false; Session.SaveSettings()
     assert(Mock.db.account_Other.settings.shareGear == false and Mock.db.account_You.settings.shareGear == nil and Session.Role() == "none")
     Fixtures.start(); local player = Mock.player; Mock.player = nil; Session.Reset()   -- started at the lobby
-    Mock.player = player; Session.Settings().shareGear = false; Session.SaveSettings()
+    Mock.player = player; Session.CheckIdentity(); Session.Settings().shareGear = false; Session.SaveSettings()
     assert(Mock.db.account_You.settings.shareGear == false)
 end
 function T.saving_settings_for_a_character_who_left_saves_nothing()
@@ -232,7 +246,7 @@ end
 -- character's group never sits beside the newcomer's stats.
 function T.refreshing_me_as_another_character_resets()
     Fixtures.start(); Fixtures.host(); assert(Session.Role() == "host")
-    Mock.player = { name = "Other", levels = {} }; Session.RefreshMe()
+    Mock.player = { name = "Other", levels = {} }; Session.CheckIdentity()
     assert(Session.Me().name == "Other" and Session.Role() == "none" and #Session.Notices() == 0)
 end
 -- ... and nothing an action or a follow-up started for the last character goes out under the newcomer's name.

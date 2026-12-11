@@ -28,10 +28,11 @@ local function alertChoices()
     return out
 end
 
--- Makes a change the player asked for. Reading the settings first resets the session if another character is
+-- Makes a change the player asked for. Checking who is playing first resets the session if another character is
 -- playing, which redraws this view; the redraw waits until the change is made, so it shows it.
 local function change(fn)
     changing = true
+    Session.CheckIdentity()
     UiLog.Safely(fn)
     changing = false
     if stale then
@@ -120,7 +121,7 @@ function SettingsView.Mount(component)
     end
     SettingsView.Destroy()
     layer = component
-    Session.Settings()   -- another character playing resets first, so this draw shows theirs
+    Session.CheckIdentity()   -- another character playing resets first, so this draw shows theirs
     view = prettyui.SimpleView.new(component, { categoryID = "auto", width = component.width, height = component.height })
     local tabs = view:AddTabs({ { text = "Sharing" }, { text = "Alerts" } }, { grow = 1 })
     addSharing(tabs:GetPage(1))

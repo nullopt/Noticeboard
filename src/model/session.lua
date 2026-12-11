@@ -94,9 +94,9 @@ function Session.Reset()
     state = fresh(Me.Read())
     local name, record = state.name, state.record
     Api.Use({
-        -- Ready() resets for a new character, which installs that character's config; this one then says no,
-        -- so a registration sent for me never saves its key into the newcomer's record.
-        allowed = function() return Session.Ready() == "ok" and state.name == name end,
+        -- Another character playing, or a reset that installed their config, says no here, so a registration sent
+        -- for me never saves its key into the newcomer's record.
+        allowed = function() return Session.Ready() == "ok" and Session.SameIdentity() and state.name == name end,
         name = function() return name or "" end,
         key = function() return record.key end,
         saveKey = function(key, playerId)
@@ -113,11 +113,19 @@ function Session.SameIdentity()
     return name == nil or name == state.name
 end
 
+-- Whether another character is playing is for CheckIdentity to act on; this only reads.
 function Session.Ready()
-    if not Session.SameIdentity() then Session.Reset() end
     if not Me.Available() then return "logged_out" end
     if state.record.consent ~= Account.SHARING_VERSION then return "consent" end
     return "ok"
+end
+
+-- Called first by everything that acts for the player. When another character is playing it starts the session
+-- afresh for them and returns false: what the caller was about to do belonged to the last character.
+function Session.CheckIdentity()
+    if Session.SameIdentity() then return true end
+    Session.Reset()
+    return false
 end
 
 function Session.AcceptSharing()
@@ -128,31 +136,23 @@ end
 -- The name of the character the session belongs to, or nil when it has none (the client started at the lobby).
 function Session.Name() return state.name end
 
--- The settings of whoever is playing now: another character starts afresh first, as RefreshMe does, since nothing
--- may have asked who is playing since they logged in (the board window shut).
+-- The settings of the character the session belongs to.
 function Session.Settings()
-    if not Session.SameIdentity() then Session.Reset() end
     return state.record.settings
 end
 
 -- Saves the settings. Changes made before another character logged in were the last one's: they are dropped.
 function Session.SaveSettings()
-    if not Session.SameIdentity() then Session.Reset(); return end
+    if not Session.CheckIdentity() then return end
     saveRecord()
 end
 
 function Session.Me() return state.me end
 
--- Reads my name, levels, kill counts, best times and combat achievement points from the game again. Another
--- character starts afresh, so their stats never sit beside the last character's group. Returns false then: what
--- the caller was about to send belonged to the last character.
+-- Reads my name, levels, kill counts, best times and combat achievement points from the game again.
 function Session.RefreshMe()
-    if not Session.SameIdentity() then Session.Reset(); return false end
     state.me = Me.Read() or noStats()
-    return true
 end
-
-local function anotherCharacter() return { ok = false, status = 0, error = "consent" } end
 
 function Session.OnChange(fn) changeListeners[#changeListeners + 1] = fn end
 function Session.OnAlert(fn) alertListeners[#alertListeners + 1] = fn end
@@ -437,10 +437,11 @@ end
 
 -- A notice I cannot see gives nothing to build the values from, so nothing is sent.
 function Session.Apply(noticeId, role)
+    if not Session.CheckIdentity() then return end
     local notice = Session.FindNotice(noticeId)
     if not notice then return end
     send("Apply " .. noticeId, function(onDone)
-        if not Session.RefreshMe() then onDone(anotherCharacter()); return end   -- dropped: the session was reset
+        Session.RefreshMe()
         local settings = Session.Settings()
         local loadout
         if settings.shareGear then loadout = captureGear() end
@@ -454,16 +455,25 @@ function Session.Apply(noticeId, role)
 end
 
 function Session.Withdraw(appId)
+    if not Session.CheckIdentity() then return end
     send("Withdraw " .. tostring(appId), function(onDone) Api.Withdraw(appId, onDone) end)
 end
 
 -- onDone(ok), when given, hears whether the server took the notice.
 function Session.Pin(draft, startIn, onDone)
+    if not Session.CheckIdentity() then
+        if onDone then onDone(false) end
+        return
+    end
     send("Post", function(cb) Api.Post(Wire.NoticeInput(draft, startIn), cb) end, { done = onDone })
 end
 
 -- startIn nil keeps the notice's start. With no notice of mine there is nothing to edit: onDone(false).
 function Session.Edit(draft, startIn, onDone)
+    if not Session.CheckIdentity() then
+        if onDone then onDone(false) end
+        return
+    end
     local mine = Session.MyNotice()
     if not mine then
         if onDone then onDone(false) end
@@ -477,12 +487,14 @@ local function close(noticeId)
 end
 
 function Session.TakeDown()
+    if not Session.CheckIdentity() then return end
     local mine = Session.MyNotice()
     if mine then close(mine.id) end
 end
 
 -- A host leaving takes the notice down; a member gives up their seat.
 function Session.Leave()
+    if not Session.CheckIdentity() then return end
     local role = Session.Role()
     if role == "host" then
         close(Session.MyNotice().id)
@@ -493,26 +505,31 @@ function Session.Leave()
 end
 
 function Session.Accept(applicantId)
+    if not Session.CheckIdentity() then return end
     send("Accept " .. tostring(applicantId), function(cb) Api.Accept(applicantId, cb) end)
 end
 
 function Session.Decline(applicantId)
+    if not Session.CheckIdentity() then return end
     send("Decline " .. tostring(applicantId), function(cb) Api.Decline(applicantId, cb) end)
 end
 
 function Session.Remove(playerId)
+    if not Session.CheckIdentity() then return end
     local mine = Session.MyNotice()
     if not mine then return end
     send("Remove " .. tostring(playerId), function(cb) Api.Remove(mine.id, playerId, cb) end)
 end
 
 function Session.Complete()
+    if not Session.CheckIdentity() then return end
     local mine = Session.MyNotice()
     if mine then send("Complete " .. mine.id, function(cb) Api.Complete(mine.id, cb) end) end
 end
 
 -- Nothing when I am in no open group, the preset is unknown, or it is the host's and I am a member.
 function Session.Send(presetId, number)
+    if not Session.CheckIdentity() then return end
     local party, preset = Session.Party(), Presets.Get(presetId)
     if not party or not preset then return end
     if preset.hostOnly and Session.Role() ~= "host" then return end
@@ -522,6 +539,7 @@ end
 
 -- An applicant who shared no gear is shown as the sync gave them; one who did is fetched first, for the gear.
 function Session.ShowCard(applicantId, onCard)
+    if not Session.CheckIdentity() then return end
     local applicant
     for _, a in ipairs(state.applicants) do
         if a.id == applicantId then applicant = a end
@@ -543,7 +561,7 @@ end
 -- (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also drops every
 -- queued request. A delete dropped before it was answered raises the network error, so the player presses it again.
 function Session.DeleteEverything(onDone)
-    Session.Ready()   -- first: it resets for another character
+    Session.CheckIdentity()
     local name, key = state.name, state.record.key
     local function forget()
         if name then Account.Forget(name) end
@@ -604,6 +622,7 @@ local function autoAccept()
 end
 
 function Session.FollowUp()
+    if not Session.CheckIdentity() then return end
     if state.followBusy then return end
     autoAccept()
 end

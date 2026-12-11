@@ -15,6 +15,8 @@ local Marquee = require("view/marquee")
 
 local Window = {}
 
+Window.TAB = { BOARD = 1, GROUP = 2, APPLICATIONS = 3 }
+
 local window, tabs, launcher
 local open = false   -- shown, and not closed since
 local initialised = false
@@ -56,7 +58,7 @@ end
 -- `what` is the change Session reported: a board answer touches only the board, and the connection only the title.
 function Window.Refresh(what)
     if what == "online" then UiLog.Safely(refreshTitle); return end
-    if what == "board" then refreshOrMark(1); return end
+    if what == "board" then refreshOrMark(Window.TAB.BOARD); return end
     UiLog.Safely(refreshTitle)
     for index in ipairs(TAB_VIEWS) do refreshOrMark(index) end
 end
@@ -75,7 +77,7 @@ end
 function Window.Post()
     local role = Session.Role()
     if role == "host" then return openPost(Session.MyNotice()) end
-    if role == "member" then return Window.SelectTab(2) end
+    if role == "member" then return Window.SelectTab(Window.TAB.GROUP) end
     openPost()
 end
 
@@ -83,6 +85,8 @@ end
 local function closeAll(steps)
     for _, step in ipairs(steps) do UiLog.Safely(step) end
 end
+
+local function showGroup() Window.SelectTab(Window.TAB.GROUP) end
 
 local function build()
     local size = Theme.WINDOW
@@ -109,25 +113,26 @@ local function build()
     })
     -- PrettyUI calls onChange itself when SetActive changes the tab, so Window.SelectTab needs nothing more.
     tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index)
-        Poll.SetTab(index)
+        Poll.SetBoardShowing(index == Window.TAB.BOARD)
         if outOfDate[index] then refreshTab(index) end
     end })
-    BoardView.Build(tabs:GetPage(1), {
+    BoardView.Build(tabs:GetPage(Window.TAB.BOARD), {
         openNotice = function(notice)
-            UiLog.Safely(NoticeView.Open, Window.Parent(), notice, function() Window.SelectTab(2) end)
+            UiLog.Safely(NoticeView.Open, Window.Parent(), notice, showGroup)
         end,
         post = function() Window.Post() end,
     })
-    GroupView.Build(tabs:GetPage(2), {
+    GroupView.Build(tabs:GetPage(Window.TAB.GROUP), {
         post = function() Window.Post() end,
         edit = openPost,
         gear = function(notice, applicant) UiLog.Safely(GearView.Open, Window.Parent(), notice, applicant) end,
     })
-    ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
+    ApplicationsView.Build(tabs:GetPage(Window.TAB.APPLICATIONS), { openParty = showGroup })
 end
 
 -- A build that fails is logged and torn down, so the next Open tries again.
 function Window.Open()
+    Session.CheckIdentity()
     if Session.Ready() ~= "ok" then   -- nothing opens until the sharing screen is accepted
         UiLog.Safely(GateView.Open, Window.Parent(), Window.Open)
         return
@@ -145,7 +150,7 @@ function Window.Open()
     Marquee.Resume()
     open = true
     local shown = tabs:GetActiveIndex()
-    Poll.SetTab(shown)
+    Poll.SetBoardShowing(shown == Window.TAB.BOARD)
     if outOfDate[shown] then refreshTab(shown) end
     Poll.Start()   -- already running: nothing more is sent
 end
@@ -163,7 +168,7 @@ function Window.Visible()
 end
 
 function Window.ActiveTab()
-    return tabs and tabs:GetActiveIndex() or 1
+    return tabs and tabs:GetActiveIndex() or Window.TAB.BOARD
 end
 
 function Window.SelectTab(index)

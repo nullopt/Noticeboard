@@ -50,7 +50,7 @@ function T.message_alerts_are_silent_on_the_group_tab()
         local n = 0; for i = before + 1, #Fake.roots do if Fake.roots[i].kind == "AchievementPopup" then n = n + 1 end end
         return n
     end
-    assert(popupsAfter(9, 2) == 0 and popupsAfter(10, 1) == 1)
+    assert(popupsAfter(9, Window.TAB.GROUP) == 0 and popupsAfter(10, Window.TAB.BOARD) == 1)
     Session.TakeSync(Fixtures.sync({ cursor = "b.left10" })); assert(Session.Role() == "none")
 end
 function T.only_errors_show_while_the_window_is_closed()
