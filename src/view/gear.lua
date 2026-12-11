@@ -62,7 +62,8 @@ local function addWorn(column, loadout)
         local item = loadout.worn[s.key]
         local object = item and config.Obj.FromID(item.id) or nil
         unsquash(box:AddItemSlot(object, {
-            x = cell(s.col), y = cell(s.row), quantity = item and item.count or nil, tooltip = object and object.name or nil,
+            x = cell(s.col), y = cell(s.row), quantity = item and item.count or nil,
+            tooltip = object and object.name or nil,
         }))
     end
 end
@@ -75,7 +76,9 @@ local function addGear(window, loadout)
     local row = window:AddContainer({ direction = "row", gap = 24 })
     local pack = row:AddContainer({ width = PACK_COLUMNS * SLOT + (PACK_COLUMNS - 1) * PACK_GAP })
     pack:AddText({ text = "Backpack", colour = Theme.MUTED, maxLines = 1 })
-    local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = PACK_COLUMNS, rows = PACK_ROWS, tooltip = true })
+    local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), {
+        columns = PACK_COLUMNS, rows = PACK_ROWS, tooltip = true,
+    })
     for i = 1, Loadout.PACK_SLOTS do unsquash(grid:GetSlot(i)) end
     addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout)
 end
@@ -111,7 +114,9 @@ local function hasAny(t) return type(t) == "table" and next(t) ~= nil end
 function GearView.SourcesLine(values)
     local parts = {}
     parts[#parts + 1] = levelsLine(values)
-    if hasAny(values.kills) or hasAny(values.times) or values.points ~= nil then parts[#parts + 1] = KEPT_BY_PLUGIN end
+    if hasAny(values.kills) or hasAny(values.times) or values.points ~= nil then
+        parts[#parts + 1] = KEPT_BY_PLUGIN
+    end
     return table.concat(parts, " ")
 end
 
@@ -145,14 +150,21 @@ function GearView.Open(parent, notice, applicant)
         modal = true,
         actions = {
             { label = "Decline", onClick = function() return decide(Session.Decline, applicant.id) end },
-            { label = "Accept", variant = "positive", onClick = function() return decide(Session.Accept, applicant.id) end },
+            {
+                label = "Accept", variant = "positive",
+                onClick = function() return decide(Session.Accept, applicant.id) end,
+            },
         },
         content = function(window)
             if applicant.nameShared then
-                window:AddText({ text = "Another account is using this name. Check who you invite.", colour = Theme.RESULT.missed })
+                window:AddText({
+                    text = "Another account is using this name. Check who you invite.", colour = Theme.RESULT.missed,
+                })
             end
             if loadout then
-                window:AddText({ text = "Gear at " .. Format.Clock(loadout.at) .. ", when they applied", colour = Theme.MUTED })
+                window:AddText({
+                    text = "Gear at " .. Format.Clock(loadout.at) .. ", when they applied", colour = Theme.MUTED,
+                })
             end
             addRequirements(window, notice, values)
             local sources = GearView.SourcesLine(values)

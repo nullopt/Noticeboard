@@ -20,6 +20,7 @@ local KEY = "noticeboard-poll"
 local TICKS_PER_SECOND = 50
 local CHECK_TICKS = 25
 local REFRESH_TICKS = 250   -- the board is fetched at most once in 5 seconds when asked for
+local IN_GROUP_BOARD_FACTOR = 3   -- a player in a group is not looking for one: the board is fetched this much less
 local MAX_WAIT = 120        -- seconds: the longest wait after failures
 local MAX_RETRY_AFTER = 600 -- seconds: the longest the server's Retry-After is obeyed
 local FALLBACK_SECONDS = 5  -- the interval a failure doubles when the server gave 0
@@ -38,7 +39,8 @@ local absentSince            -- the first check at which the game reported no pl
 local boardShowing = true
 local syncForced, boardForced, refreshAsked = false, false, false
 local boardInFlight = false
-local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until_: the tick before which that poll waits
+-- holdUntil: the tick before which that poll waits
+local holds = { sync = { failures = 0 }, board = { failures = 0 } }
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
@@ -58,13 +60,13 @@ end
 local function boardSeconds()
     local seconds = Session.NextBoardSeconds() or 0
     if seconds > 0 then seconds = math.max(seconds, MIN_BOARD_SECONDS) end
-    if Session.Role() ~= "none" then seconds = seconds * 3 end   -- a player in a group is not looking for one
+    if Session.Role() ~= "none" then seconds = seconds * IN_GROUP_BOARD_FACTOR end
     return seconds
 end
 
 local function held(which)
-    local until_ = holds[which].until_
-    return until_ ~= nil and now ~= nil and now < until_
+    local holdUntil = holds[which].holdUntil
+    return holdUntil ~= nil and now ~= nil and now < holdUntil
 end
 
 local function tell(value)
@@ -86,22 +88,22 @@ function Poll.BoardIn()
         local seconds = boardSeconds()
         if seconds > 0 then due = boardTick + TICKS_PER_SECOND * seconds end
     end
-    local until_ = holds.board.until_
-    if until_ ~= nil and now < until_ then due = math.max(due or until_, until_) end
+    local holdUntil = holds.board.holdUntil
+    if holdUntil ~= nil and now < holdUntil then due = math.max(due or holdUntil, holdUntil) end
     if due == nil then return nil end
     local ticks = due - now
     if ticks <= 0 then return 0 end
     return math.ceil(ticks / TICKS_PER_SECOND)
 end
 
-local function succeeded(which)
-    holds[which].failures, holds[which].until_ = 0, nil
+local function recordSuccess(which)
+    holds[which].failures, holds[which].holdUntil = 0, nil
     Session.SetOnline(true)
 end
 
 -- Holds the poll back for the longer of: its interval doubled for each failure in a row (at most two minutes), and
 -- the server's Retry-After (at most ten minutes).
-local function failed(which, result, interval)
+local function recordFailure(which, result, interval)
     local hold = holds[which]
     hold.failures = hold.failures + 1
     if interval <= 0 then interval = FALLBACK_SECONDS end
@@ -109,12 +111,12 @@ local function failed(which, result, interval)
     if type(result.retryAfter) == "number" then
         wait = math.max(wait, math.min(MAX_RETRY_AFTER, result.retryAfter))
     end
-    hold.until_ = (now or 0) + TICKS_PER_SECOND * wait
+    hold.holdUntil = (now or 0) + TICKS_PER_SECOND * wait
     Session.SetOnline(false)
 end
 
 -- An answer that cannot get better stops the loop and says why, once. Returns whether it was one.
-local function final(result)
+local function stopIfFinal(result)
     if not FINAL[result.error] then return false end
     Poll.Stop()
     Session.RaiseError(result)
@@ -122,7 +124,7 @@ local function final(result)
 end
 
 local function sendSync()
-    local mine = generation
+    local run = generation
     -- The world goes only while I am in a group, as the sharing screen says; 0 when the friends list cannot be read,
     -- so the group sees it as unknown rather than the last world I sent.
     local world = Session.Party() and (MyWorld.Read() or 0) or nil
@@ -136,23 +138,23 @@ local function sendSync()
         elseif result.ok then
             result = { ok = false, status = result.status, error = "bad_answer" }
         end
-        if mine ~= generation then return end   -- an answer from before a stop: its state is taken, nothing follows
+        if run ~= generation then return end   -- an answer from before a stop: its state is taken, nothing follows
         if result.ok then
             syncForced = false
-            succeeded("sync")
+            recordSuccess("sync")
             -- an answer that arrives once the window is hidden is taken, but sends nothing more
             if not visibleWhen or visibleWhen() then Session.FollowUp() end
-        elseif not final(result) then
-            failed("sync", result, syncSeconds())
+        elseif not stopIfFinal(result) then
+            recordFailure("sync", result, syncSeconds())
         end
     end)
 end
 
 local function sendBoard()
-    local mine = generation
+    local run = generation
     boardForced, boardInFlight = false, true
     Api.Board(function(result)
-        if mine == generation then boardInFlight = false end
+        if run == generation then boardInFlight = false end
         if result.ok and type(result.body) == "table" then
             if not UiLog.Safely(Session.TakeBoard, result.body) then
                 result = { ok = false, status = result.status, error = "bad_answer" }
@@ -160,11 +162,11 @@ local function sendBoard()
         elseif result.ok then
             result = { ok = false, status = result.status, error = "bad_answer" }
         end
-        if mine ~= generation then return end
+        if run ~= generation then return end
         if result.ok then
-            succeeded("board")
-        elseif not final(result) then
-            failed("board", result, boardSeconds())
+            recordSuccess("board")
+        elseif not stopIfFinal(result) then
+            recordFailure("board", result, boardSeconds())
         end
     end)
 end
@@ -198,18 +200,27 @@ local function check(t)
     local name = Me.Name()
     if name == nil then
         absentSince = absentSince or t
-        if t - absentSince >= ABSENT_LIMIT then lose(); return false end
+        if t - absentSince >= ABSENT_LIMIT then
+            lose()
+            return false
+        end
         return true
     end
     absentSince = nil
     if startName == nil then startName = name end
-    if name ~= startName or not Session.CheckIdentity() or Session.Ready() ~= "ok" then lose(); return false end
+    if name ~= startName or not Session.CheckIdentity() or Session.Ready() ~= "ok" then
+        lose()
+        return false
+    end
     if refreshAsked then
         refreshAsked = false
         local last = Session.BoardTick()
         if last == nil or t - last >= REFRESH_TICKS or t < last then boardForced = true end
     end
-    if syncDue(t) and not held("sync") then sendSync(); return true end
+    if syncDue(t) and not held("sync") then
+        sendSync()
+        return true
+    end
     if boardDue(t) and not held("board") then sendBoard() end
     return true
 end
@@ -230,7 +241,11 @@ local function subscribe()
 end
 
 function Poll.Start()
-    if running then subscribe(); return end   -- the loop goes on as it was: opening twice costs no request
+    -- The loop goes on as it was: opening twice costs no request.
+    if running then
+        subscribe()
+        return
+    end
     running = true
     generation = generation + 1
     holds = { sync = { failures = 0 }, board = { failures = 0 } }
@@ -260,6 +275,9 @@ function Poll.RefreshBoard() refreshAsked = true end
 
 function Poll.OnLost(fn) onLost = fn end
 function Poll.VisibleWhen(fn) visibleWhen = fn end
-function Poll.OnCountdown(fn) onCountdown = fn; told = nil end
+function Poll.OnCountdown(fn)
+    onCountdown = fn
+    told = nil
+end
 
 return Poll

@@ -87,7 +87,8 @@ local function addFilters(page, actions, state)
     end, { width = Theme.FILTER_MIN_WIDTH, grow = 1, disabled = true })
     filterBox(row, "Any region", regions, "region")
     local second = filterArea:AddContainer({ direction = "row" })
-    second:AddCheckboxButton({ { text = "Only ones I qualify for", value = "qualify", selected = filters.qualifyOnly } }, {
+    local qualify = { text = "Only ones I qualify for", value = "qualify", selected = filters.qualifyOnly }
+    second:AddCheckboxButton({ qualify }, {
         onChange = function(_, values)
             filters.qualifyOnly = #values > 0 or nil
             UiLog.Safely(BoardView.Refresh)
@@ -132,7 +133,8 @@ local function addCork(page)
     frame.rgba = Theme.FRAME
     frame.clickthrough = true
     local inset = Theme.CORK_INSET
-    return cork, Art.Inset(cork, { side = inset.side, top = inset.top, bottom = inset.bottom, gap = Theme.ROW_GAP }), backs
+    local inner = Art.Inset(cork, { side = inset.side, top = inset.top, bottom = inset.bottom, gap = Theme.ROW_GAP })
+    return cork, inner, backs
 end
 
 -- The shadow on the cork under the card in slot `index` (counted from 0). A card clips what it holds, so the cork
@@ -192,7 +194,8 @@ local function addSlot(row)
         slot.times = nil
         local shown = slot.shown
         if not shown then return end
-        local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice, nil, shown.mine)
+        local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice, nil,
+                                  shown.groupLabel)
         slot.times = times
     end, cardLayout())
     return slot
@@ -246,13 +249,15 @@ end
 
 -- What a card draws, as a string: while it stays the same, its slot needs no redraw. The ages and starts are set
 -- in place.
-local function signatureOf(notice, me, mine)
+local function signatureOf(notice, me, groupLabel)
     local seats = {}
     for i, seat in ipairs(notice.seats or {}) do
         seats[i] = tostring(seat.role) .. (seat.member and "+" or "-")
     end
     local verdict = Check.Verdict(Check.All(notice, me))
-    local parts = { tostring(notice.id), tostring(notice.version), table.concat(seats, ","), verdict, mine or "" }
+    local parts = {
+        tostring(notice.id), tostring(notice.version), table.concat(seats, ","), verdict, groupLabel or "",
+    }
     return table.concat(parts, "|")
 end
 
@@ -313,8 +318,11 @@ function BoardView.Refresh()
     local shown = {}
     for i = 1, math.min(total, MAX_CARDS) do
         local notice = sorted[i]
-        local mine = mineLabel(notice)
-        shown[i] = { notice = notice, me = me, now = now, mine = mine, signature = signatureOf(notice, me, mine) }
+        local groupLabel = mineLabel(notice)
+        shown[i] = {
+            notice = notice, me = me, now = now, groupLabel = groupLabel,
+            signature = signatureOf(notice, me, groupLabel),
+        }
     end
     local changed = fitRows(math.ceil(#shown / CARDS_PER_ROW))
     built.message.text = #shown == 0 and emptyMessage(#Session.BoardNotices()) or nil

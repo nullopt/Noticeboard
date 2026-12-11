@@ -21,7 +21,9 @@ local function networkError() return { ok = false, status = 0, error = "network"
 
 -- The popup says only that Noticeboard could not be reached; the client's console says why. Never the key or a body.
 local function logFailure(entry, why)
-    if type(log) == "function" then log("[noticeboard] " .. entry.method .. " " .. entry.path .. " failed: " .. why) end
+    if type(log) == "function" then
+        log("[noticeboard] " .. entry.method .. " " .. entry.path .. " failed: " .. why)
+    end
 end
 
 local function classify(request)
@@ -69,7 +71,10 @@ local function giveUpWhenLate(event)
     local logicTick = event.logicTick
     local entry = current
     if not entry then return end
-    if not entry.startTick then entry.startTick = logicTick; return end
+    if not entry.startTick then
+        entry.startTick = logicTick
+        return
+    end
     if logicTick - entry.startTick > Http.GIVE_UP then
         logFailure(entry, "no answer in 30 seconds")
         current = nil   -- let go first: a callback fired by Cancel is dropped

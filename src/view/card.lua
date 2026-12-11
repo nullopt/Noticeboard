@@ -72,7 +72,9 @@ end
 local ageWidth
 local function widestAge()
     if not ageWidth then
-        local ok, width = pcall(function() return config.Font.FromID(id.Font.MUSEO_SANS_15PT_REGULAR):GetStringWidth("59m", false) end)
+        local ok, width = pcall(function()
+            return config.Font.FromID(id.Font.MUSEO_SANS_15PT_REGULAR):GetStringWidth("59m", false)
+        end)
         ageWidth = (ok and type(width) == "number") and width + 4 or 28
     end
     return ageWidth
@@ -82,16 +84,21 @@ end
 -- Returns the value's text, or nil when it scrolls.
 local function fact(panel, palette, label, value, muted, scrolls)
     local r = row(panel)
-    r:AddText({ text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1, shadowed = palette.shadowed })
+    r:AddText({
+        text = label, colour = palette.muted, width = LABEL_WIDTH, maxLines = 1, shadowed = palette.shadowed,
+    })
     local colour = muted and palette.muted or palette.text
-    if scrolls then
-        Marquee.Add(r, value, { colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value,
-                                shadowed = palette.shadowed })
-    end
     local text
-    if not scrolls then
-        text = r:AddText({ text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
-                           shadowed = palette.shadowed })
+    if scrolls then
+        Marquee.Add(r, value, {
+            colour = colour, font = id.Font.MUSEO_SANS_15PT_REGULAR, align = "right", tooltip = value,
+            shadowed = palette.shadowed,
+        })
+    else
+        text = r:AddText({
+            text = value, colour = colour, grow = 1, maxLines = 1, alignHorizontal = ui.AlignMode.BOTTOMRIGHT,
+            shadowed = palette.shadowed,
+        })
     end
     endRow(r)
     return text
@@ -122,6 +129,7 @@ local function bar(card, x, y, xAnchor, yAnchor, w, h, wAnchor, hAnchor)
     edge.rgba = Theme.MINE
     edge.clickthrough = true
 end
+
 local function border(card)
     bar(card, 0, 0, 0, 0, 0, BORDER, 1.0, 0)                 -- top
     bar(card, 0, -BORDER, 0, 1.0, 0, BORDER, 1.0, 0)         -- bottom
@@ -130,41 +138,44 @@ local function border(card)
 end
 
 -- The card itself and the column its rows go in: parchment with a pin, or a panel without the picture.
-local function sheet(host, options, notice, mine)
+local function sheet(parent, options, notice, mineLabel)
     local paper = Art.Image("parchment")
     if not paper then
-        local panel = host:AddPanel(options)
-        if mine then border(panel) end
+        local panel = parent:AddPanel(options)
+        if mineLabel then border(panel) end
         return panel, panel, Theme.PANEL
     end
     options.scrollable = nil
-    local card = host:AddContainer(options)
+    local card = parent:AddContainer(options)
     -- Opaque even when greyed out: faded over the cork, the muted ink would fall below WCAG AA contrast.
     Art.Backdrop(card, paper)
-    if mine then border(card) end   -- under the pin, which goes through it
-    pin(card, Theme.PAPER, notice.purpose, mine)
+    if mineLabel then border(card) end   -- under the pin, which goes through it
+    pin(card, Theme.PAPER, notice.purpose, mineLabel)
     return card, Art.Inset(card, INSET), Theme.PAPER
 end
 
--- layout: optional placement options from the host, such as { width = ..., grow = 1 } in a row.
--- mine: "Your group" or "Your notice" for the group I am in; the card is greyed out and says so instead of
+-- layout: optional placement options from the caller, such as { width = ..., grow = 1 } in a row.
+-- mineLabel: "Your group" or "Your notice" for the group I am in; the card is greyed out and says so instead of
 -- the verdict, since I cannot apply to it.
 -- Returns the card, and its times: what Card.SetNow updates as the clock moves, without redrawing the card.
-function Card.Add(host, notice, values, now, onOpen, layout, mine)
+function Card.Add(parent, notice, values, now, onOpen, layout, mineLabel)
     local options = { height = Theme.CARD_HEIGHT, scrollable = false }
     for k, v in pairs(layout or {}) do options[k] = v end
-    local card, body, palette = sheet(host, options, notice, mine)
+    local card, body, palette = sheet(parent, options, notice, mineLabel)
     local boss = Bosses.Get(notice.boss)
     local verdict, tone = Check.Verdict(Check.All(notice, values))
-    local function colour(c) return mine and palette.muted or c end
+    local function colour(c) return mineLabel and palette.muted or c end
 
     local header = row(body)
-    icon(header, boss, mine)
+    icon(header, boss, mineLabel)
     -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
-    Marquee.Add(header, Bosses.Name(notice.boss), { colour = colour(palette.name), font = bold(),
-                                                                      shadowed = palette.shadowed })
-    local age = header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1,
-                                 width = widestAge(), alignHorizontal = ui.AlignMode.BOTTOMRIGHT, shadowed = palette.shadowed })
+    Marquee.Add(header, Bosses.Name(notice.boss), {
+        colour = colour(palette.name), font = bold(), shadowed = palette.shadowed,
+    })
+    local age = header:AddText({
+        text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1, width = widestAge(),
+        alignHorizontal = ui.AlignMode.BOTTOMRIGHT, shadowed = palette.shadowed,
+    })
     endRow(header)
     rule(body, palette, true)
     -- The mode joins the purpose when it is not the usual one: "Experienced - Enrage 1000%". An Achievements notice
@@ -180,15 +191,17 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     Marquee.Add(line, purpose, { colour = colour(palette.purpose[notice.purpose] or palette.text), font = bold(),
                                 tooltip = purpose ~= bare and purpose or nil, shadowed = palette.shadowed })
     endRow(line)
-    fact(body, palette, "Seats", Notice.SeatsText(notice), mine)
-    fact(body, palette, "Needs", Notice.NeedsText(notice), mine, true)
-    fact(body, palette, "World", Worlds.ShortLabel(notice.world), mine)
-    local start = fact(body, palette, "Starts", Format.Start(notice.startAt, now), mine)
+    fact(body, palette, "Seats", Notice.SeatsText(notice), mineLabel)
+    fact(body, palette, "Needs", Notice.NeedsText(notice), mineLabel, true)
+    fact(body, palette, "World", Worlds.ShortLabel(notice.world), mineLabel)
+    local start = fact(body, palette, "Starts", Format.Start(notice.startAt, now), mineLabel)
 
     rule(body, palette)
     local footer = row(body)
-    footer:AddText({ text = mine or verdict, colour = colour(palette.tone[tone]), font = bold(), grow = 1, maxLines = 1,
-                       shadowed = palette.shadowed })
+    footer:AddText({
+        text = mineLabel or verdict, colour = colour(palette.tone[tone]), font = bold(), grow = 1, maxLines = 1,
+        shadowed = palette.shadowed,
+    })
     if onOpen then
         footer:AddSimpleButton("View", function() onOpen(notice) end, { width = 56 })
     end

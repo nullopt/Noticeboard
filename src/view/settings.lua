@@ -24,7 +24,9 @@ local ALERTS = {
 -- Checkbox choices for the alerts, each selected from its setting.
 local function alertChoices()
     local settings, out = Session.Settings(), {}
-    for i, c in ipairs(ALERTS) do out[i] = { text = c.text, value = c.value, selected = settings[c.value] == true } end
+    for i, c in ipairs(ALERTS) do
+        out[i] = { text = c.text, value = c.value, selected = settings[c.value] == true }
+    end
     return out
 end
 
@@ -69,8 +71,11 @@ local function addSharing(page)
             end,
         })
     end
-    page:AddText({ text = "Switching one off means a host sees \"not shared\" for it, and any requirement that needs it shows as not checked.",
-                   colour = Theme.MUTED })
+    page:AddText({
+        text = "Switching one off means a host sees \"not shared\" for it, "
+            .. "and any requirement that needs it shows as not checked.",
+        colour = Theme.MUTED,
+    })
     page:AddSimpleButton("What Noticeboard reads and sends", function()
         change(function() GateView.Open(Window.Parent()) end)
     end)
@@ -84,7 +89,8 @@ local function addSharing(page)
         confirm = Confirm.Ask({
             parent = layer,
             title = "Delete everything?",
-            body = "This removes your notice, your applications and your group from the server, and your key and settings from this computer.",
+            body = "This removes your notice, your applications and your group from the server, "
+                .. "and your key and settings from this computer.",
             label = "Delete",
             onConfirm = function() Session.DeleteEverything() end,   -- its reset redraws the view
         })
@@ -100,9 +106,7 @@ local function addAlerts(page)
         onChange = function(_, _, value, selected)
             change(function()
                 local settings = Session.Settings()
-                for _, c in ipairs(ALERTS) do
-                    if c.value == value then settings[value] = selected == true end
-                end
+                settings[value] = selected == true
                 Session.SaveSettings()
             end)
         end,
@@ -124,7 +128,9 @@ function SettingsView.Mount(component)
     SettingsView.Destroy()
     layer = component
     Session.CheckIdentity()   -- another character playing resets first, so this draw shows theirs
-    view = prettyui.SimpleView.new(component, { categoryID = "auto", width = component.width, height = component.height })
+    view = prettyui.SimpleView.new(component, {
+        categoryID = "auto", width = component.width, height = component.height,
+    })
     local tabs = view:AddTabs({ { text = "Sharing" }, { text = "Alerts" } }, { grow = 1 })
     addSharing(tabs:GetPage(1))
     addAlerts(tabs:GetPage(2))

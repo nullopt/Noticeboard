@@ -44,7 +44,8 @@ function Board.Sort(notices, values, firstId)
     for i, notice in ipairs(notices) do
         local summary = Check.All(notice, values)
         local _, tone = Check.Verdict(summary)
-        keyed[i] = { notice = notice, first = firstId ~= nil and notice.id == firstId, good = tone == "good", missed = summary.missed, index = i,
+        keyed[i] = { notice = notice, first = firstId ~= nil and notice.id == firstId, good = tone == "good",
+                     missed = summary.missed, index = i,
                      free = #notice.seats - Notice.Filled(notice) }
     end
     -- Within a match level, the groups nearest full and then the oldest come first, so they fill first.

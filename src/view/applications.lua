@@ -34,7 +34,9 @@ end
 -- happens. Its notice is the application's own copy, which the server sends again whenever the seats change.
 local function statusOf(app)
     if app.status == "closed" then return CLOSED_BECAUSE[app.reason] or Choices.APPLICATION_STATUS.closed end
-    if app.status == "waiting" and app.notice and #Notice.OpenRoles(app.notice) == 0 then return "Waiting, group is full" end
+    if app.status == "waiting" and app.notice and #Notice.OpenRoles(app.notice) == 0 then
+        return "Waiting, group is full"
+    end
     return Choices.APPLICATION_STATUS[app.status]
 end
 
@@ -62,8 +64,10 @@ function ApplicationsView.Act(row)
     if row.action == "open" then
         built.actions.openParty()
     elseif row.action == "withdraw" then
-        Confirm.Ask({ title = "Withdraw your application?", body = "The host will no longer see it.", label = "Withdraw",
-                      onConfirm = function() Session.Withdraw(row.id) end })
+        Confirm.Ask({
+            title = "Withdraw your application?", body = "The host will no longer see it.", label = "Withdraw",
+            onConfirm = function() Session.Withdraw(row.id) end,
+        })
     end
 end
 
@@ -98,7 +102,10 @@ function ApplicationsView.Build(page, actions)
     })
     -- In a container: added text cannot be destroyed without leaving a gap in the layout.
     built.note = page:AddContainer({})
-    built.note:AddText({ text = "When you are accepted into a group, your other applications are withdrawn for you.", colour = Theme.MUTED })
+    built.note:AddText({
+        text = "When you are accepted into a group, your other applications are withdrawn for you.",
+        colour = Theme.MUTED,
+    })
 end
 
 function ApplicationsView.Refresh()

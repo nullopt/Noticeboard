@@ -25,16 +25,20 @@ end
 -- An indented line is a fill-width text straight on the dialog, moved in by INDENT. In a row the text kept its
 -- one-line width and the client cut long lines off at the dialog's edge; on the page it wraps.
 local PAGE_PADDING, INDENT = 14, 12   -- PrettyUI's default page padding either side; the indent within it
-local function bullet(host, text)
-    host:AddText({ text = text, x = PAGE_PADDING + INDENT, width = -(PAGE_PADDING + INDENT + PAGE_PADDING), widthAnchor = 1.0 })
+local function bullet(parent, text)
+    parent:AddText({
+        text = text, x = PAGE_PADDING + INDENT, width = -(PAGE_PADDING + INDENT + PAGE_PADDING), widthAnchor = 1.0,
+    })
 end
 
-local function addBody(window, ticks)
+local function addBody(window, tickBoxes)
     window:AddText("Noticeboard finds groups through its own server, noticeboard.nullopt.com, in the UK, reached "
         .. "through Cloudflare (USA). Nothing is sent until you accept.")
     -- The plugin cannot open a browser, so the address is text to type: gold, not link blue, so it promises no click.
     window:AddText("Full privacy notice, to type into a browser:")
-    window:AddText({ text = "noticeboard.nullopt.com/privacy", colour = Theme.GOLD, x = PAGE_PADDING + INDENT, maxLines = 1 })
+    window:AddText({
+        text = "noticeboard.nullopt.com/privacy", colour = Theme.GOLD, x = PAGE_PADDING + INDENT, maxLines = 1,
+    })
     Parts.Heading(window, "It reads from your game")
     bullet(window, "Your display name and your skill levels.")
     bullet(window, "Your kill count and best kill time at each boss, and your combat achievement points.")
@@ -47,9 +51,11 @@ local function addBody(window, ticks)
         .. "can see it with your name and world.")
     bullet(window, "The world you are on, while you are in a group, so the group can see who has hopped.")
     bullet(window, "The notices you post and the preset messages you send.")
-    bullet(window, "When you apply to a group: the levels that notice asks for, and what you leave ticked below. A kill count, a best time or your points go only when that notice asks for them.")
-    ticks(window)
-    window:AddText("Your levels are also checked against the public hiscores. A host you apply to sees what you sent.")
+    bullet(window, "When you apply to a group: the levels that notice asks for, and what you leave ticked below. "
+        .. "A kill count, a best time or your points go only when that notice asks for them.")
+    tickBoxes(window)
+    window:AddText(
+        "Your levels are also checked against the public hiscores. A host you apply to sees what you sent.")
     window:AddText("The server keeps an ended notice, application or group for 15 minutes, then removes it.")
     Parts.Heading(window, "It keeps on this computer")
     bullet(window, "The key the server gave you, and your settings.")
@@ -81,12 +87,15 @@ function GateView.Open(parent, onReady)
         if c.selected then values[#values + 1] = c.value end
     end
     local buttons
-    local function ticks(window)
+    local function tickBoxes(window)
         if ready == "ok" then
             window:AddText({ text = "You accepted this. Change what is shared in Settings.", colour = Theme.MUTED })
             return
         end
-        window:AddCheckboxButton(Sharing.Choices(), { maxLines = 0, onChange = function(_, ticked) values = ticked end })
+        window:AddCheckboxButton(Sharing.Choices(), {
+            maxLines = 0,
+            onChange = function(_, ticked) values = ticked end,
+        })
     end
     if ready == "ok" then
         buttons = { { text = "Close", onClick = closing() } }
@@ -106,7 +115,10 @@ function GateView.Open(parent, onReady)
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto", title = TITLE, width = 600, height = 620, modal = true,
         onDismiss = forget,
-        content = function(window) addBody(window, ticks); Parts.ButtonRow(window, buttons) end,
+        content = function(window)
+            addBody(window, tickBoxes)
+            Parts.ButtonRow(window, buttons)
+        end,
     })
     return open
 end

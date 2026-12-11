@@ -57,8 +57,14 @@ end
 
 -- `what` is the change Session reported: a board answer touches only the board, and the connection only the title.
 function Window.Refresh(what)
-    if what == "online" then UiLog.Safely(refreshTitle); return end
-    if what == "board" then refreshOrMark(Window.TAB.BOARD); return end
+    if what == "online" then
+        UiLog.Safely(refreshTitle)
+        return
+    end
+    if what == "board" then
+        refreshOrMark(Window.TAB.BOARD)
+        return
+    end
     UiLog.Safely(refreshTitle)
     for index in ipairs(TAB_VIEWS) do refreshOrMark(index) end
 end
@@ -120,10 +126,10 @@ local function build()
         openNotice = function(notice)
             UiLog.Safely(NoticeView.Open, Window.Parent(), notice, showGroup)
         end,
-        post = function() Window.Post() end,
+        post = Window.Post,
     })
     GroupView.Build(tabs:GetPage(Window.TAB.GROUP), {
-        post = function() Window.Post() end,
+        post = Window.Post,
         edit = openPost,
         gear = function(notice, applicant) UiLog.Safely(GearView.Open, Window.Parent(), notice, applicant) end,
     })
@@ -180,7 +186,7 @@ local function mountLauncher(layer)
     launcher = prettyui.SimpleView.new(layer, { categoryID = "auto", width = layer.width, height = layer.height })
     launcher:AddTitle("Noticeboard")
     launcher:AddText("Grouping Reimagined")
-    launcher:AddSimpleButton("Open the board", function() Window.Open() end)
+    launcher:AddSimpleButton("Open the board", Window.Open)
 end
 
 function Window.MountLauncher(layer)

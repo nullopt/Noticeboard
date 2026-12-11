@@ -28,19 +28,16 @@ local MESSAGE_ROWS = 5
 local PARTY_ROWS = 10   -- rows the party table shows before it scrolls (a mass can have 50 seats)
 local SAY_PER_ROW, HOST_PER_ROW = 4, 3
 local CELL_PADDING = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
-local FRAME = 0x716B61FF -- the thin line around the messages
 -- The message list's place, kept across rebuilds: the last message it showed (its notice and number: every answer
 -- brings new tables) and where it was scrolled to.
 local chat = { last = nil, scrollY = 0 }
 
 local function heading(notice, withLoot)
-    local parts = { Bosses.Name(notice.boss), Choices.PurposeName(notice.purpose), "World " .. tostring(notice.world) }
+    local parts = {
+        Bosses.Name(notice.boss), Choices.PurposeName(notice.purpose), "World " .. tostring(notice.world),
+    }
     if withLoot then parts[#parts + 1] = Choices.LootName(notice.loot) end
     return table.concat(parts, Theme.SEP)
-end
-
-local function act(fn, ...)
-    return UiLog.Safely(fn, ...)
 end
 
 local function rect(box, rgba)
@@ -53,32 +50,38 @@ end
 
 -- A thin frame on the box's edges, drawn over what is in it.
 local function frame(box)
-    rect(box, FRAME):SetSize(0, 1, 1.0, 0)
-    local bottom = rect(box, FRAME); bottom:SetPos(0, -1, 0, 1.0); bottom:SetSize(0, 1, 1.0, 0)
-    rect(box, FRAME):SetSize(1, 0, 0, 1.0)
-    local right = rect(box, FRAME); right:SetPos(-1, 0, 1.0, 0); right:SetSize(1, 0, 0, 1.0)
+    rect(box, Theme.MESSAGES_FRAME):SetSize(0, 1, 1.0, 0)
+    local bottom = rect(box, Theme.MESSAGES_FRAME)
+    bottom:SetPos(0, -1, 0, 1.0)
+    bottom:SetSize(0, 1, 1.0, 0)
+    rect(box, Theme.MESSAGES_FRAME):SetSize(1, 0, 0, 1.0)
+    local right = rect(box, Theme.MESSAGES_FRAME)
+    right:SetPos(-1, 0, 1.0, 0)
+    right:SetSize(1, 0, 0, 1.0)
 end
 
 -- The line above the bottom buttons: light over dark.
-local function divider(host)
-    local box = host:AddContainer({ height = 2 })
-    rect(box, 0x665A3AFF):SetSize(0, 1, 1.0, 0)
-    local dark = rect(box, 0x12100DFF); dark:SetPos(0, 1); dark:SetSize(0, 1, 1.0, 0)
+local function divider(parent)
+    local box = parent:AddContainer({ height = 2 })
+    rect(box, Theme.DIVIDER_LIGHT):SetSize(0, 1, 1.0, 0)
+    local dark = rect(box, Theme.DIVIDER_DARK)
+    dark:SetPos(0, 1)
+    dark:SetSize(0, 1, 1.0, 0)
 end
 
 -- Buttons in rows of perRow; PrettyUI rows do not wrap.
-local function buttonRows(host, buttons, perRow)
+local function buttonRows(parent, buttons, perRow)
     local row
     for i, b in ipairs(buttons) do
-        if (i - 1) % perRow == 0 then row = host:AddContainer({ direction = "row" }) end
+        if (i - 1) % perRow == 0 then row = parent:AddContainer({ direction = "row" }) end
         row:AddSimpleButton(b.text, b.action, { disabled = b.disabled })
     end
 end
 
 -- A heading that carries a count ("Party - 3 / 5"), in a holder so a poll redraws it alone when its text changes.
-local function countHeading(host, textOf)
+local function countHeading(parent, textOf)
     local h = { textOf = textOf }
-    h.section = Holder.Add(host, function(inner)
+    h.section = Holder.Add(parent, function(inner)
         h.text = textOf()
         Parts.Heading(inner, h.text)
     end)
@@ -89,16 +92,17 @@ local function redrawHeading(h)
     if h and h.textOf() ~= h.text then Holder.Redraw(h.section) end
 end
 
-local function presetButtons(host, hostOnly, enabled, world, perRow)
+-- options: hostOnly (which presets), enabled, world (the number a preset that takes one sends), perRow.
+local function presetButtons(parent, options)
     local buttons = {}
     for _, preset in ipairs(Presets.list) do
-        if (preset.hostOnly == true) == hostOnly then
-            local number = preset.takesNumber and world or nil
-            buttons[#buttons + 1] = { text = preset.text, disabled = not enabled,
-                                      action = function() act(Session.Send, preset.id, number) end }
+        if (preset.hostOnly == true) == options.hostOnly then
+            local number = preset.takesNumber and options.world or nil
+            buttons[#buttons + 1] = { text = preset.text, disabled = not options.enabled,
+                                      action = function() UiLog.Safely(Session.Send, preset.id, number) end }
         end
     end
-    buttonRows(host, buttons, perRow)
+    buttonRows(parent, buttons, options.perRow)
 end
 
 -- A table's rows as a string, from the fields its cells show: equal strings, the same cells.
@@ -126,12 +130,14 @@ local function fitHeight(rows) return HEADER_HEIGHT + ROW_HEIGHT * math.max(1, #
 
 -- stretch is said outright: the PrettyUI the game loads stretches only when told to, even with fillWidth, and a
 -- table that did not kept its minimum width on a wide window.
-local function table_(host, columns, rows, options)
-    local opts = { fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns,
-                   rows = rows }
+local function addTable(parent, columns, rows, options)
+    local opts = {
+        fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT, columns = columns,
+        rows = rows,
+    }
     for k, v in pairs(options or {}) do opts[k] = v end
     opts.height = opts.height or fitHeight(rows)
-    return host:AddTable(opts)
+    return parent:AddTable(opts)
 end
 
 -- A table cell whose text colour comes from its row (a table colours by column): colourOf(row) picks it.
@@ -188,8 +194,12 @@ local function partyRows(party)
             local player = m.name
             if m.me then player = "You" elseif m.host then player = m.name .. " (host)" end
             local status = m.away and "Away" or m.status
-            rows[#rows + 1] = { id = m.id, me = m.me, role = m.role, player = player, status = status, statusColour = statusColour(status),
-                                world = m.world and tostring(m.world) or "", worldColour = m.world and worldColour(m, target) or nil }
+            rows[#rows + 1] = {
+                id = m.id, me = m.me, role = m.role, player = player, status = status,
+                statusColour = statusColour(status),
+                world = m.world and tostring(m.world) or "",
+                worldColour = m.world and worldColour(m, target) or nil,
+            }
         elseif mass and i > Bosses.MASS_KEY_SEATS then
             openPast = openPast + 1
         else
@@ -197,7 +207,9 @@ local function partyRows(party)
         end
     end
     if openPast > 0 then
-        rows[#rows + 1] = { role = Bosses.ANY_ROLE, player = openPast .. " more open seats", status = "", muted = true }
+        rows[#rows + 1] = {
+            role = Bosses.ANY_ROLE, player = openPast .. " more open seats", status = "", muted = true,
+        }
     end
     return rows
 end
@@ -209,30 +221,35 @@ local function renderRemove(cell, row, width, height)
     if not row.id or row.me then return nil end
     local name = row.player
     return Parts.CellButton(cell, "Remove", function()
-        Confirm.Ask({ title = "Remove " .. name .. "?", body = name .. " loses their seat in your group.", label = "Remove",
-                      onConfirm = function() act(Session.Remove, row.id) end })
+        Confirm.Ask({
+            title = "Remove " .. name .. "?", body = name .. " loses their seat in your group.", label = "Remove",
+            onConfirm = function() UiLog.Safely(Session.Remove, row.id) end,
+        })
     end, width, height)
 end
 
 -- Role, Player, World, Status, and for the host a last column with Remove. A finished group has no World: worlds
 -- no longer matter, and its narrower table would cut off Status. The widths are minimums the table stretches; with
 -- Remove and a mass's scrollbar they fit the party column at the default window width.
-local function addPartyTable(host, party, withRemove, withWorld)
+-- options: withRemove, withWorld.
+local function addPartyTable(parent, party, options)
     local function plain(row) return row.muted and Theme.MUTED or Theme.TEXT end
     local columns = {
         { key = "role", label = "Role", width = 80, render = colouredCell("role", plain) },
         { key = "player", label = "Player", width = 100, render = colouredCell("player", plain) },
     }
-    if withWorld then
-        columns[#columns + 1] = { key = "world", label = "World", width = 50,
-                                  render = colouredCell("world", function(row) return row.worldColour or Theme.MUTED end) }
+    if options.withWorld then
+        local function worldOf(row) return row.worldColour or Theme.MUTED end
+        columns[#columns + 1] = { key = "world", label = "World", width = 50, render = colouredCell("world", worldOf) }
     end
-    columns[#columns + 1] = { key = "status", label = "Status", width = 90,
-                              render = colouredCell("status", function(row) return row.statusColour or Theme.MUTED end) }
-    if withRemove then columns[#columns + 1] = { label = "", width = 100, stretch = false, render = renderRemove } end
+    local function statusOf(row) return row.statusColour or Theme.MUTED end
+    columns[#columns + 1] = { key = "status", label = "Status", width = 90, render = colouredCell("status", statusOf) }
+    if options.withRemove then
+        columns[#columns + 1] = { label = "", width = 100, stretch = false, render = renderRemove }
+    end
     local rows = partyRows(party)
     built.sigs.party = rowsSignature(rows, PARTY_KEYS)
-    return table_(host, columns, rows, { height = partyHeight(rows) })
+    return addTable(parent, columns, rows, { height = partyHeight(rows) })
 end
 
 local function addParty(column, party, isHost)
@@ -240,13 +257,16 @@ local function addParty(column, party, isHost)
         local shown = shownParty()
         return "Party" .. Theme.SEP .. (shown and Notice.SeatsText(shown.notice) or "")
     end)
-    built.party = addPartyTable(column, party, isHost, true)
+    built.party = addPartyTable(column, party, { withRemove = isHost, withWorld = true })
 end
 
 -- Under the left column: what closing the window does.
 local function addClosingNote(column, isHost)
-    column:AddText({ text = "Keep this window open. Closing it stops Noticeboard: after 2 minutes you show as away, and after 15 "
-        .. (isHost and "your notice comes down." or "your seat is freed."), colour = Theme.MUTED })
+    column:AddText({
+        text = "Keep this window open. Closing it stops Noticeboard: after 2 minutes you show as away, and after 15 "
+            .. (isHost and "your notice comes down." or "your seat is freed."),
+        colour = Theme.MUTED,
+    })
 end
 
 local function messageRows(party)
@@ -278,12 +298,12 @@ local function addMessages(column, party)
     local height = ROW_HEIGHT * MESSAGE_ROWS
     local box = column:AddContainer({ height = height })
     local rows = messageRows(party)
-    local list = table_(box, {
+    local list = addTable(box, {
         { key = "time", label = "", width = 60, stretch = false, colour = Theme.MUTED },
         { key = "from", label = "", width = 90, stretch = false, colour = Theme.GOLD },
         { key = "message", label = "", width = 300 },
     }, rows, { height = height, headerHeight = 0, emptyText = "No messages yet.",
-               colours = { rowOdd = 0x181613FF, rowEven = 0x181613FF } })
+               colours = { rowOdd = Theme.TABLE_ROW, rowEven = Theme.TABLE_ROW } })
     frame(box)
     placeMessages(list, party)
     built.messages = list
@@ -295,9 +315,11 @@ end
 local function addTalk(column, party, isHost, bottomButtons)
     addMessages(column, party)
     Parts.Heading(column, "Say something")
-    presetButtons(column, false, true, nil, SAY_PER_ROW)
+    presetButtons(column, { hostOnly = false, enabled = true, perRow = SAY_PER_ROW })
     column:AddText({ text = "Host only", colour = Theme.MUTED, maxLines = 1 })
-    presetButtons(column, true, isHost, party.notice.world, HOST_PER_ROW)
+    presetButtons(column, {
+        hostOnly = true, enabled = isHost, world = party.notice.world, perRow = HOST_PER_ROW,
+    })
     divider(column)
     Parts.ButtonRow(column, bottomButtons)
 end
@@ -337,7 +359,8 @@ local function addAfterwards(root)
     local finished = Session.Finished()
     if finished then
         Parts.Heading(root, "Your " .. Bosses.Name(finished.notice.boss) .. " group is complete.")
-        built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, false, false)
+        local options = { withRemove = false, withWorld = false }
+        built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, options)
     end
 end
 
@@ -361,8 +384,10 @@ local function buildMember(root, party)
     addSteps(left)
     addClosingNote(left, false)
     addTalk(right, party, false, { { text = "Leave group", plain = true, onClick = function()
-        Confirm.Ask({ title = "Leave the group?", body = "You give up your seat. To come back, you would have to apply again.",
-                      label = "Leave", onConfirm = function() act(Session.Leave) end })
+        Confirm.Ask({
+            title = "Leave the group?", body = "You give up your seat. To come back, you would have to apply again.",
+            label = "Leave", onConfirm = function() UiLog.Safely(Session.Leave) end,
+        })
     end } })
 end
 
@@ -393,7 +418,8 @@ local function openGear(applicant)
 end
 
 local function renderShow(cell, row, width, height)
-    return Parts.CellButton(cell, "Show", function() act(Session.ShowCard, row.id, openGear) end, width, height)
+    local function show() UiLog.Safely(Session.ShowCard, row.id, openGear) end
+    return Parts.CellButton(cell, "Show", show, width, height)
 end
 
 -- The member's layout, with the applicants where a member has "What to do now", and the host's own buttons
@@ -406,7 +432,7 @@ local function buildHost(root, notice, party)
     end)
     local rows = applicantRows(notice, Session.Applicants())
     built.sigs.applicants = rowsSignature(rows, APPLICANT_KEYS)
-    built.applicants = table_(left, {
+    built.applicants = addTable(left, {
         { key = "player", label = "Player", width = 85 },
         { key = "wants", label = "Wants", width = 70 },
         { key = "check", label = "Check", width = 180 },
@@ -416,14 +442,17 @@ local function buildHost(root, notice, party)
     local buttons = {}
     if party.notice.allReady then
         buttons[#buttons + 1] = { text = "Complete group", variant = "positive",
-                                  onClick = function() act(Session.Complete) end }
+                                  onClick = function() UiLog.Safely(Session.Complete) end }
     end
     buttons[#buttons + 1] = { text = "Edit notice", plain = true, onClick = function()
-        if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
+        if built.actions.edit then UiLog.Safely(built.actions.edit, Session.MyNotice()) end
     end }
     buttons[#buttons + 1] = { text = "Take it down", plain = true, onClick = function()
-        Confirm.Ask({ title = "Take your notice down?", body = "It comes off the board, and everyone in your group loses their seat.",
-                      label = "Take it down", onConfirm = function() act(Session.TakeDown) end })
+        Confirm.Ask({
+            title = "Take your notice down?",
+            body = "It comes off the board, and everyone in your group loses their seat.",
+            label = "Take it down", onConfirm = function() UiLog.Safely(Session.TakeDown) end,
+        })
     end }
     addTalk(right, party, true, buttons)
 end
@@ -450,7 +479,8 @@ local function shape()
     local party = shownParty()
     if party then
         local n = party.notice
-        parts[#parts + 1] = table.concat({ tostring(n.id), tostring(n.version), tostring(n.state), tostring(n.allReady == true) }, ",")
+        local fields = { tostring(n.id), tostring(n.version), tostring(n.state), tostring(n.allReady == true) }
+        parts[#parts + 1] = table.concat(fields, ",")
     else
         parts[#parts + 1] = ""
     end
@@ -458,7 +488,11 @@ local function shape()
     for i, step in ipairs(Session.Steps()) do steps[i] = step.id end
     parts[#parts + 1] = table.concat(steps, ",")
     local ended = Session.Ended()
-    parts[#parts + 1] = ended and table.concat({ tostring(ended.noticeId), tostring(ended.reason), tostring(ended.at) }, ",") or ""
+    if ended then
+        parts[#parts + 1] = table.concat({ tostring(ended.noticeId), tostring(ended.reason), tostring(ended.at) }, ",")
+    else
+        parts[#parts + 1] = ""
+    end
     parts[#parts + 1] = Session.Finished() and "finished" or ""
     return table.concat(parts, "|")
 end
@@ -483,7 +517,8 @@ local function update()
         local sig = rowsSignature(rows, APPLICANT_KEYS)
         if sig ~= built.sigs.applicants then
             built.sigs.applicants = sig
-            built.applicants:SetSize(nil, fitHeight(rows))   -- PrettyUI tells the layout; the same height changes nothing
+            -- PrettyUI tells the layout; the same height changes nothing.
+            built.applicants:SetSize(nil, fitHeight(rows))
             built.applicants:SetRows(rows)
         end
     end
@@ -506,13 +541,14 @@ function GroupView.Refresh()
     -- The gear window shows one applicant; it goes once they are no longer waiting.
     local showing = GearView.Showing()
     if showing and (role ~= "host" or not findApplicant(showing)) then GearView.Close() end
-    local now = shape()
-    if built.root and now == built.shape then
+    local shapeNow = shape()
+    if built.root and shapeNow == built.shape then
         update()
         return
     end
     keepScroll()
-    built.messages, built.party, built.applicants, built.partyHeading, built.applicantsHeading = nil, nil, nil, nil, nil
+    built.messages, built.party, built.applicants = nil, nil, nil
+    built.partyHeading, built.applicantsHeading = nil, nil
     built.sigs = {}
     if built.root then built.root:Destroy() end
     built.root = built.page:AddContainer({})
@@ -524,7 +560,7 @@ function GroupView.Refresh()
     else
         buildNone(built.root)
     end
-    built.shape = now
+    built.shape = shapeNow
 end
 
 return GroupView

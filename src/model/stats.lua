@@ -8,9 +8,10 @@ local Choices = require("data/choices")
 
 local Stats = {}
 
+Stats.MAX_LEVEL = 120   -- the highest level a requirement can ask for
+
 local POINTS = "COMBAT_MASTERY_COMBATSCORE"
 local SKILL_TYPE = { Constitution = "HITPOINTS" }   -- the others are the skill's name in capitals
-local MAX_LEVEL = 120                               -- the highest level a requirement can ask for
 
 local function read(name)
     if name == nil then return nil end
@@ -27,9 +28,10 @@ end
 
 -- The level the player's XP gives, held to 1..120.
 local function level(skill)
-    local ok, value = pcall(function() return Player.GetLevelUncapped(SkillType[SKILL_TYPE[skill] or string.upper(skill)]) end)
+    local typeName = SKILL_TYPE[skill] or string.upper(skill)
+    local ok, value = pcall(function() return Player.GetLevelUncapped(SkillType[typeName]) end)
     if not ok or type(value) ~= "number" then return nil end
-    return math.max(1, math.min(MAX_LEVEL, value))
+    return math.max(1, math.min(Stats.MAX_LEVEL, value))
 end
 
 local function loggedOut()

@@ -31,12 +31,18 @@ Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule 
 -- casts a shadow onto the cork (view/board.lua).
 Theme.FRAME = 0x55351BFF
 Theme.FRAME_WIDTH = 8
+-- The My group tab: the line round the messages, the light and dark halves of the line above the buttons, and the
+-- table rows.
+Theme.MESSAGES_FRAME = 0x716B61FF
+Theme.DIVIDER_LIGHT = 0x665A3AFF
+Theme.DIVIDER_DARK = 0x12100DFF
+Theme.TABLE_ROW = 0x181613FF
 Theme.CORK_INSET = { side = 20, top = 24, bottom = 20 }
 Theme.CARD_GAP = 12
 Theme.ROW_GAP = 16
 Theme.WINDOW = { width = 1000, height = 560, minWidth = 720, minHeight = 420 }
--- Seven rows (26 units; the header 30 for the boss's 28-unit picture), two 5-unit lines, and the card's inset
--- (side 14, top 16), which takes the place of a panel's padding (14), start (12) and border (4).
+-- The same for every card, so a row of the board lines up. The header row is 30 units (the boss's 28-unit picture),
+-- six rows are 26, the two lines are 5 and the card's inset is 16 at the top: 212, with the rest below the last row.
 Theme.CARD_HEIGHT = 236
 -- A row child never shrinks below its own width, so cards and filters start small and grow to share the row.
 Theme.CARD_MIN_WIDTH = 150

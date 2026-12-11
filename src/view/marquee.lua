@@ -67,9 +67,9 @@ end
 -- Adds the box (it grows into the row's spare width) and its text. options: colour, font, minWidth;
 -- shadowed = false to drop the text's shadow;
 -- align = "right" to sit against the right edge when the text fits; tooltip, text shown on hover.
-function Marquee.Add(host, text, options)
+function Marquee.Add(parent, text, options)
     options = options or {}
-    local box = host:AddContainer({ width = options.minWidth or 40, grow = 1, height = HEIGHT })
+    local box = parent:AddContainer({ width = options.minWidth or 40, grow = 1, height = HEIGHT })
     local label = prettyui.NewComponent(ui.Text, box.content)
     label.content = text
     label.font = options.font

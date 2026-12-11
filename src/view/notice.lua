@@ -52,18 +52,13 @@ end
 local function addFacts(column, notice)
     local now = Session.Now()
     column:AddTitle("The group")
-    local facts = {
-        { "Mode", notice.mode },
-    }
+    fact(column, "Mode", notice.mode)
     local goal = notice.purpose == "achievements" and Achievements.Name(notice.achievement)
-    if goal then facts[#facts + 1] = { "Going for", goal } end
-    for _, f in ipairs({
-        { "Seats", Notice.SeatsText(notice) },
-        { "World", Worlds.ShortLabel(notice.world) },
-        { "Starts", Format.Start(notice.startAt, now) },
-        { "Loot", Choices.LootName(notice.loot) },
-    }) do facts[#facts + 1] = f end
-    for _, f in ipairs(facts) do fact(column, f[1], f[2]) end
+    if goal then fact(column, "Going for", goal) end
+    fact(column, "Seats", Notice.SeatsText(notice))
+    fact(column, "World", Worlds.ShortLabel(notice.world))
+    fact(column, "Starts", Format.Start(notice.startAt, now))
+    fact(column, "Loot", Choices.LootName(notice.loot))
 end
 
 local function addRequirements(window, summary)
@@ -94,8 +89,9 @@ local function sharingLine(notice)
     local text = "Applying shares these with the host: your name"
     if has.level then text = text .. ", the levels this notice asks for" end
     if settings.shareKills and (has.kills or has.time) then
-        text = text .. ", your " .. (has.kills and has.time and "kill count and best time" or has.kills and "kill count" or "best time")
-            .. " at this boss"
+        local kept = "best time"
+        if has.kills then kept = has.time and "kill count and best time" or "kill count" end
+        text = text .. ", your " .. kept .. " at this boss"
     end
     if settings.sharePoints and has.points then text = text .. ", your combat achievement points" end
     if settings.shareGear then text = text .. " and what you are wearing and carrying right now" end
@@ -146,8 +142,9 @@ function NoticeView.Open(parent, notice, openGroup)
         actions = actions,
         -- Landscape: the group and "Apply as" on the left, requirements on the right.
         content = function(window)
-            window:AddText({ text = "Posted " .. Format.Age(notice.postedAt, Session.Now()) .. " ago by " .. tostring(notice.host),
-                             colour = Theme.MUTED })
+            local age = Format.Age(notice.postedAt, Session.Now())
+            local posted = "Posted " .. age .. " ago by " .. tostring(notice.host)
+            window:AddText({ text = posted, colour = Theme.MUTED })
             local row = window:AddContainer({ direction = "row" })
             local left = row:AddContainer({ width = 280, grow = 1 })
             local right = row:AddContainer({ width = 360, grow = 1.35 })

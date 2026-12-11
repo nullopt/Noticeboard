@@ -5,8 +5,8 @@
 local Holder = {}
 
 -- layout: optional placement options for the holder (such as a width in a row).
-function Holder.Add(host, fill, layout)
-    local s = { holder = host:AddContainer(layout or {}), fill = fill }
+function Holder.Add(parent, fill, layout)
+    local s = { holder = parent:AddContainer(layout or {}), fill = fill }
     s.inner = s.holder:AddContainer({})
     fill(s.inner)
     return s

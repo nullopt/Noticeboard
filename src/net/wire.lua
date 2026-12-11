@@ -104,10 +104,12 @@ function Wire.Party(party, myId)
             local m = s.member
             n.seats[#n.seats + 1] = { role = s.role, member = m and cleanName(m.name) or nil }
             if m then
-                members[#members + 1] = { role = s.role, name = cleanName(m.name), id = m.id,
-                                          status = MEMBER_STATUSES[m.status] and m.status or NOT_READY,
-                                          away = m.away or false, world = type(m.world) == "number" and m.world or nil,
-                                          host = m.id == hostId, me = m.id == myId }
+                members[#members + 1] = {
+                    role = s.role, name = cleanName(m.name), id = m.id,
+                    status = MEMBER_STATUSES[m.status] and m.status or NOT_READY,
+                    away = m.away or false, world = type(m.world) == "number" and m.world or nil,
+                    host = m.id == hostId, me = m.id == myId,
+                }
             else
                 members[#members + 1] = { role = s.role, away = false, host = false, me = false }
             end

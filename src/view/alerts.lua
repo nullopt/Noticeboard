@@ -5,6 +5,7 @@ local Bosses = require("data/bosses")
 
 local Alerts = {}
 
+local MAX_KEPT_ALERTS = 10
 local shown = {}   -- popups that may still be on screen, destroyed at shutdown
 
 local ENDED_TEXT = {
@@ -23,7 +24,9 @@ local TEXTS = {
     end,
     message = function(d) return d.from, d.text end,
     applicant = function(d)
-        if (d.more or 0) > 0 then return d.name .. " and " .. d.more .. " more have applied", "Open My group to see them." end
+        if (d.more or 0) > 0 then
+            return d.name .. " and " .. d.more .. " more have applied", "Open My group to see them."
+        end
         return d.name .. " wants to join as " .. d.role, d.line
     end,
     allReady = function() return "Everyone is ready", "Complete the group to take it off the board." end,
@@ -45,9 +48,11 @@ function Alerts.Show(kind, data)
     local settings = Session.Settings()
     if not settings.alerts and kind ~= "error" then return end
     local title, text = Alerts.Text(kind, data)
-    local popup = prettyui.AchievementPopup.show({ categoryID = "auto", title = title, text = text, sound = settings.alertSound })
+    local popup = prettyui.AchievementPopup.show({
+        categoryID = "auto", title = title, text = text, sound = settings.alertSound,
+    })
     if popup then shown[#shown + 1] = popup end
-    if #shown > 10 then table.remove(shown, 1) end   -- a popup fades after four seconds
+    if #shown > MAX_KEPT_ALERTS then table.remove(shown, 1) end   -- a popup fades after four seconds
 end
 
 function Alerts.Shutdown()

@@ -3,6 +3,7 @@
 local Session = require("model/session")
 local Check = require("model/check")
 local Format = require("model/format")
+local Stats = require("model/stats")
 local Notice = require("model/notice")
 local Worlds = require("model/worlds")
 local MyWorld = require("model/myworld")
@@ -42,10 +43,12 @@ local function range(first, last, step, label)
 end
 
 local function valueItems(kind)
-    if kind == "level" then return range(1, 120, 1) end
+    if kind == "level" then return range(1, Stats.MAX_LEVEL, 1) end
     if kind == "kills" then
         local out = {}
-        for _, v in ipairs({ 1, 5, 10, 25, 50, 100, 200, 500, 1000 }) do out[#out + 1] = { label = Format.Number(v), value = v } end
+        for _, v in ipairs({ 1, 5, 10, 25, 50, 100, 200, 500, 1000 }) do
+            out[#out + 1] = { label = Format.Number(v), value = v }
+        end
         return out
     end
     if kind == "time" then return range(60, 1800, 30, function(v) return "Under " .. Format.Duration(v) end) end
@@ -69,13 +72,9 @@ local function resetPending(kind)
     pending = { type = kind, what = whatItems(kind)[1].value, value = valueItems(kind)[1].value }
 end
 
-local function membersSeated(notice)
-    return Notice.Filled(notice)
-end
-
 -- The smallest group the draft may shrink to: two, or everyone already seated.
 local function minimumSize()
-    return math.max(2, membersSeated(draft))
+    return math.max(2, Notice.Filled(draft))
 end
 
 local function boss()
@@ -85,7 +84,8 @@ end
 local function defaultDraft()
     local me = Session.Me()
     return {
-        id = "draft", host = me.name, postedAt = Session.Now(), boss = "amascut", mode = "Normal", purpose = "experienced",
+        id = "draft", host = me.name, postedAt = Session.Now(), boss = "amascut", mode = "Normal",
+        purpose = "experienced",
         seats = { { role = "Base tank", member = me.name }, { role = "DPS" }, { role = "DPS" }, { role = "DPS" },
                   { role = Bosses.ANY_ROLE } },
         world = nil, startAt = nil, loot = "split",
@@ -159,14 +159,14 @@ local function setBoss(id)
     fitPurpose()
 end
 
+-- What the form would send: 0, 15 or 30 minutes from now, or nil to keep an edited notice's start.
+local START_IN = { now = 0, ["15"] = 15, ["30"] = 30 }
+
 local function applyStart()
     if start == "keep" then draft.startAt = open and open.keptStart
     elseif start == "now" then draft.startAt = nil
-    elseif start == "15" or start == "30" then draft.startAt = Session.Now() + tonumber(start) end
+    elseif START_IN[start] then draft.startAt = Session.Now() + START_IN[start] end
 end
-
--- What the form would send: 0, 15 or 30 minutes from now, or nil to keep an edited notice's start.
-local START_IN = { now = 0, ["15"] = 15, ["30"] = 30 }
 
 function PostView.StartIn()
     return START_IN[start]
@@ -243,7 +243,9 @@ end
 
 local function startItems()
     local items = {
-        { label = "Now", value = "now" }, { label = "In 15 minutes", value = "15" }, { label = "In 30 minutes", value = "30" },
+        { label = "Now", value = "now" },
+        { label = "In 15 minutes", value = "15" },
+        { label = "In 30 minutes", value = "30" },
     }
     if open.editing then table.insert(items, 1, { label = "Keep the start time", value = "keep" }) end
     return items
@@ -272,7 +274,9 @@ local function addRoles(form, b)
         if (i - 1) % ROLES_PER_ROW == 0 then
             row = form:AddContainer({ direction = "row" })
             if i > 1 and i == lastRowStart and extra > 0 then
-                row:AddText({ text = "+" .. extra .. " more", colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1 })
+                row:AddText({
+                    text = "+" .. extra .. " more", colour = Theme.MUTED, width = LABEL_WIDTH, maxLines = 1,
+                })
             else
                 row:AddText({ text = i == 1 and "Roles" or "", width = LABEL_WIDTH, maxLines = 1 })
             end
@@ -292,7 +296,9 @@ end
 local function addGoal(form)
     if draft.purpose ~= "achievements" then return end
     line(form, "Going for", function(row)
-        Combo.Add(row, goalItems(), draft.achievement, function(v) PostView.Set("achievement", v) end, { width = 300 })
+        Combo.Add(row, goalItems(), draft.achievement, function(v)
+            PostView.Set("achievement", v)
+        end, { width = 300 })
     end)
 end
 
@@ -322,8 +328,10 @@ local function addRequirements(form)
     form:AddTitle("Requirements")
     local parts = open.parts
     parts.requirements = form:AddTable({
-        fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,   -- stretch said outright: the game's PrettyUI stretches only when told
-        height = HEADER_HEIGHT + ROW_HEIGHT * REQUIREMENT_ROWS, emptyText = "No requirements", rows = requirementRows(),
+        -- stretch is said outright: the game's PrettyUI stretches only when told.
+        fillWidth = true, stretch = true, rowHeight = ROW_HEIGHT, headerHeight = HEADER_HEIGHT,
+        height = HEADER_HEIGHT + ROW_HEIGHT * REQUIREMENT_ROWS, emptyText = "No requirements",
+        rows = requirementRows(),
         columns = {
             { key = "kind", label = "Type", width = 130 },
             { key = "what", label = "What", width = 120 },
@@ -332,13 +340,19 @@ local function addRequirements(form)
         },
     })
     local row = form:AddContainer({ direction = "row" })
-    Combo.Add(row, TYPES, pending.type, function(v) resetPending(v); redraw("pending") end, { width = 190 })
+    Combo.Add(row, TYPES, pending.type, function(v)
+        resetPending(v)
+        redraw("pending")
+    end, { width = 190 })
     parts.what = Combo.Add(row, whatItems(pending.type), pending.what, function(v) pending.what = v end,
         { width = 140, disabled = pending.type ~= "level" })
-    parts.value = Combo.Add(row, valueItems(pending.type), pending.value, function(v) pending.value = v end, { width = 130 })
+    parts.value = Combo.Add(row, valueItems(pending.type), pending.value, function(v)
+        pending.value = v
+    end, { width = 130 })
     parts.add = row:AddSimpleButton("Add", function() UiLog.Safely(PostView.AddRequirement, pendingRequirement()) end,
         { width = 50, disabled = #draft.requirements >= MAX_REQUIREMENTS })
-    form:AddCheckboxButton({ { text = "Accept anyone who meets all of them", value = "auto", selected = draft.autoAccept } }, {
+    local auto = { text = "Accept anyone who meets all of them", value = "auto", selected = draft.autoAccept }
+    form:AddCheckboxButton({ auto }, {
         onChange = function(_, values) PostView.Set("autoAccept", #values > 0) end,
     })
 end
@@ -379,15 +393,19 @@ local function addForm(form)
         parts.mode = Combo.Add(row, modeItems(), draft.mode, function(v) PostView.Set("mode", v) end, { width = 140 })
     end)
     line(form, "Purpose", function(row)
-        parts.purpose = Combo.Add(row, purposeItems(), draft.purpose, function(v) PostView.Set("purpose", v) end, { width = 200 })
+        parts.purpose = Combo.Add(row, purposeItems(), draft.purpose, function(v)
+            PostView.Set("purpose", v)
+        end, { width = 200 })
     end)
     parts.goal = Holder.Add(form, addGoal)
     line(form, "Group size", function(row)
-        parts.size = Combo.Add(row, sizeItems(), #draft.seats, function(v) PostView.Set("size", v) end, { width = 70 })
+        parts.size = Combo.Add(row, sizeItems(), #draft.seats, function(v)
+            PostView.Set("size", v)
+        end, { width = 70 })
         row:AddText({ text = "World", width = 50, maxLines = 1 })
         Combo.Add(row, worldItems(), draft.world or false, function(v) PostView.Set("world", v) end, { width = 270 })
     end)
-    parts.roles = Holder.Add(form, function(host) addRoles(host, boss()) end)
+    parts.roles = Holder.Add(form, function(parent) addRoles(parent, boss()) end)
     addStarts(form)
     line(form, "Loot", function(row)
         Combo.Add(row, itemsOf(Choices.LOOT), draft.loot, function(v) PostView.Set("loot", v) end, { width = 150 })
@@ -397,8 +415,11 @@ end
 
 local function addPreview(column)
     column:AddTitle("How it will look")
-    open.parts.preview = Holder.Add(column, function(host) Card.Add(host, draft, Session.Me(), Session.Now()) end)
-    column:AddText({ text = "Your notice comes down by itself when the group is full, or 15 minutes after you close Noticeboard.", colour = Theme.MUTED })
+    open.parts.preview = Holder.Add(column, function(parent) Card.Add(parent, draft, Session.Me(), Session.Now()) end)
+    column:AddText({
+        text = "Your notice comes down by itself when the group is full, or 15 minutes after you close Noticeboard.",
+        colour = Theme.MUTED,
+    })
 end
 
 local save
@@ -410,12 +431,15 @@ end
 
 -- Cancel and Pin sit under the form, right-aligned. They are not dialog actions: PrettyUI pins those to the
 -- bottom of the content and measures them by where they already sit, so a rebuild would push them down.
-local function addActions(host)
+local function addActions(parent)
     -- No listed world, no notice: nobody could find the group.
-    open.parts.pin = Parts.ButtonRow(host, {
+    open.parts.pin = Parts.ButtonRow(parent, {
         { text = "Cancel", onClick = function() UiLog.Safely(PostView.Close) end },
-        { text = open.editing and "Save changes" or "Pin it to the board", onClick = function() UiLog.Safely(save) end,
-          variant = "positive", disabled = not canPin() },
+        {
+            text = open.editing and "Save changes" or "Pin it to the board",
+            onClick = function() UiLog.Safely(save) end,
+            variant = "positive", disabled = not canPin(),
+        },
     })[2]
 end
 
@@ -502,25 +526,25 @@ end
 -- refusal leaves it as it was (the error popup says why). An answer for a form closed meanwhile does nothing.
 save = function()
     if open.saving then return end
-    local mine = open
-    mine.saving = true
+    local startState = open
+    startState.saving = true
     open.parts.pin:SetDisabled(true)
     local function onDone(ok)
-        if open ~= mine then return end
+        if open ~= startState then return end
         if ok then
             PostView.Close()
         else
-            mine.saving = false
-            mine.parts.pin:SetDisabled(not canPin())
+            startState.saving = false
+            startState.parts.pin:SetDisabled(not canPin())
         end
     end
     local sent, err = pcall(function()
-        if mine.editing then Session.Edit(draft, PostView.StartIn(), onDone)
+        if startState.editing then Session.Edit(draft, PostView.StartIn(), onDone)
         else Session.Pin(draft, PostView.StartIn(), onDone) end
     end)
     if not sent then
-        mine.saving = false
-        mine.parts.pin:SetDisabled(not canPin())
+        startState.saving = false
+        startState.parts.pin:SetDisabled(not canPin())
         error(err, 0)
     end
 end

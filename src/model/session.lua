@@ -31,7 +31,7 @@ local STEP_TEXT = {
 
 -- Listeners get what changed: "board" when only the board did, "online" when only the connection did, "reset" when
 -- the session started afresh (another character, or a delete), else nil.
-local function changed(what)
+local function notifyChange(what)
     for _, fn in ipairs(changeListeners) do fn(what) end
 end
 
@@ -52,7 +52,8 @@ local function fresh(me)
         cursor = "", boot = nil, syncSignature = nil,
         nextSyncSeconds = 0, nextBoardSeconds = FIRST_BOARD_SECONDS, syncTick = nil, boardTick = nil,
         party = nil, applicants = {}, applications = {}, ended = nil,
-        inFlight = {},   -- the actions waiting for an answer, by function and ID ("Apply n2"): each one's done, or true
+        -- the actions waiting for an answer, by function and ID ("Apply n2"): each one's done, or true
+        inFlight = {},
         news = nil,      -- the last sync as News compares it (nil before the first)
         followBusy = false,   -- a follow-up request is waiting for its answer
         tried = {},      -- applicant IDs auto-accept has already tried, whatever the answer
@@ -104,7 +105,7 @@ function Session.Reset()
         end,
     })
     tellNo(waiting)
-    changed("reset")
+    notifyChange("reset")
 end
 
 function Session.SameIdentity()
@@ -178,7 +179,7 @@ function Session.TakeBoard(answer)
     takeNow(answer.now)
     if type(answer.nextPollSeconds) == "number" then state.nextBoardSeconds = answer.nextPollSeconds end
     state.boardTick = currentTick
-    changed("board")
+    notifyChange("board")
 end
 
 function Session.BoardLoaded() return state.boardLoaded end
@@ -218,8 +219,8 @@ function Session.TakeSync(sync)
         applications[#applications + 1] = Wire.Application(a)
     end
     local ended = Wire.Ended(sync.ended)
-    local now = newsState(sync.boot, party, applicants, ended)
-    local news = News.Between(state.news, now)
+    local snapshot = newsState(sync.boot, party, applicants, ended)
+    local news = News.Between(state.news, snapshot)
     state.cursor = sync.cursor
     state.boot = sync.boot
     takeNow(sync.now)
@@ -231,15 +232,15 @@ function Session.TakeSync(sync)
     state.applications = applications
     state.ended = ended
     state.wantsSync = false
-    state.news = now
-    local mine = state
+    state.news = snapshot
+    local startState = state
     local sig = signature(sync)
     if sig == nil or sig ~= state.syncSignature then
         state.syncSignature = sig
-        changed()
+        notifyChange()
     end
     for _, item in ipairs(news) do
-        if state ~= mine then return end   -- a listener reset the session
+        if state ~= startState then return end   -- a listener reset the session
         alert(item.kind, item.data)
     end
 end
@@ -281,20 +282,21 @@ function Session.Ended() return state.ended end
 -- put right. It is added when /board lacks it, replaces /board's copy when it is newer (an edit), and a /board
 -- entry of mine (by host ID) that is not my notice now (taken down) is left out. Returns a new list.
 function Session.BoardNotices()
-    local mine, myId = Session.MyNotice(), state.myId
+    local myNotice, myId = Session.MyNotice(), state.myId
     local out, found = {}, false
     for _, n in ipairs(state.notices) do
-        if mine and n.id == mine.id then
+        if myNotice and n.id == myNotice.id then
             found = true
-            local newer = type(mine.version) == "number" and (type(n.version) ~= "number" or mine.version > n.version)
-            out[#out + 1] = newer and mine or n
+            local newer = type(myNotice.version) == "number"
+                and (type(n.version) ~= "number" or myNotice.version > n.version)
+            out[#out + 1] = newer and myNotice or n
         elseif myId and n.hostId == myId then
-            -- mine, but not the notice I host now: a cached /board still lists what I took down
+            -- An entry of mine that is not the notice I host now: a cached /board still lists what I took down
         else
             out[#out + 1] = n
         end
     end
-    if mine and not found then out[#out + 1] = mine end
+    if myNotice and not found then out[#out + 1] = myNotice end
     return out
 end
 
@@ -305,13 +307,13 @@ function Session.MyGroup()
 end
 
 function Session.InMyGroup(notice)
-    local mine = Session.MyGroup()
-    return mine ~= nil and notice ~= nil and notice.id == mine.id
+    local myGroup = Session.MyGroup()
+    return myGroup ~= nil and notice ~= nil and notice.id == myGroup.id
 end
 
 function Session.IsMine(notice)
-    local mine = Session.MyNotice()
-    return mine ~= nil and notice ~= nil and notice.id == mine.id
+    local myNotice = Session.MyNotice()
+    return myNotice ~= nil and notice ~= nil and notice.id == myNotice.id
 end
 
 function Session.Applicants() return state.applicants end
@@ -359,7 +361,7 @@ function Session.SetOnline(online)
     online = online and true or false
     if state.online == online then return end
     state.online = online
-    changed("online")
+    notifyChange("online")
 end
 
 -- The actions. Each sends one request; the sync in its answer is taken at once, and a refusal raises the error alert.
@@ -377,39 +379,40 @@ end
 local function send(key, request, on)
     on = on or {}
     if state.inFlight[key] then
-        if on.done then on.done(false) end   -- the same action is still waiting: a form waiting on this one must not hang
+        -- The same action is still waiting: a form waiting on this one must not hang.
+        if on.done then on.done(false) end
         return
     end
-    local mine = state
-    mine.inFlight[key] = on.done or true
+    local startState = state
+    startState.inFlight[key] = on.done or true
     local ok, err = pcall(request, function(result)
-        if state ~= mine then
+        if state ~= startState then
             -- A reset dropped the answer. It changes nothing; Reset has already told on.done unless the key is still
             -- here, and then it is told now, so nobody keeps waiting and nobody hears twice.
-            local waiting = mine.inFlight[key]
-            mine.inFlight[key] = nil
+            local waiting = startState.inFlight[key]
+            startState.inFlight[key] = nil
             if waiting and on.done then on.done(false) end
             return
         end
-        mine.inFlight[key] = nil
+        startState.inFlight[key] = nil
         local handled = true
         if result.ok then
             local body = type(result.body) == "table" and result.body or {}
             -- A malformed answer must not leave on.done unheard: a form waiting on it would hang.
             handled = UiLog.Safely(function()
                 if on.ok then on.ok(body) end
-                if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
+                if state == startState and type(body.sync) == "table" then Session.TakeSync(body.sync) end
             end)
             if not handled then Session.RaiseError({ error = "bad_answer" }) end
         else
             Session.RaiseError(result)
-            if STALE[result.error] then mine.wantsSync = true end
+            if STALE[result.error] then startState.wantsSync = true end
             if on.fail then on.fail(result) end
         end
         if on.done then on.done(result.ok == true and handled) end
     end)
     if not ok then
-        mine.inFlight[key] = nil   -- a request that could not be built does not leave the action stuck
+        startState.inFlight[key] = nil   -- a request that could not be built does not leave the action stuck
         error(err, 0)
     end
 end
@@ -430,7 +433,7 @@ local function dropNotice(id)
     end
     if not dropped then return end
     state.notices = kept
-    changed("board")
+    notifyChange("board")
 end
 
 -- A notice I cannot see gives nothing to build the values from, so nothing is sent.
@@ -472,12 +475,14 @@ function Session.Edit(draft, startIn, onDone)
         if onDone then onDone(false) end
         return
     end
-    local mine = Session.MyNotice()
-    if not mine then
+    local myNotice = Session.MyNotice()
+    if not myNotice then
         if onDone then onDone(false) end
         return
     end
-    send("Edit " .. mine.id, function(cb) Api.Edit(mine.id, Wire.NoticeInput(draft, startIn), cb) end, { done = onDone })
+    send("Edit " .. myNotice.id, function(cb)
+        Api.Edit(myNotice.id, Wire.NoticeInput(draft, startIn), cb)
+    end, { done = onDone })
 end
 
 local function close(noticeId)
@@ -486,8 +491,8 @@ end
 
 function Session.TakeDown()
     if not Session.CheckIdentity() then return end
-    local mine = Session.MyNotice()
-    if mine then close(mine.id) end
+    local myNotice = Session.MyNotice()
+    if myNotice then close(myNotice.id) end
 end
 
 -- A host leaving takes the notice down; a member gives up their seat.
@@ -514,15 +519,15 @@ end
 
 function Session.Remove(playerId)
     if not Session.CheckIdentity() then return end
-    local mine = Session.MyNotice()
-    if not mine then return end
-    send("Remove " .. tostring(playerId), function(cb) Api.Remove(mine.id, playerId, cb) end)
+    local myNotice = Session.MyNotice()
+    if not myNotice then return end
+    send("Remove " .. tostring(playerId), function(cb) Api.Remove(myNotice.id, playerId, cb) end)
 end
 
 function Session.Complete()
     if not Session.CheckIdentity() then return end
-    local mine = Session.MyNotice()
-    if mine then send("Complete " .. mine.id, function(cb) Api.Complete(mine.id, cb) end) end
+    local myNotice = Session.MyNotice()
+    if myNotice then send("Complete " .. myNotice.id, function(cb) Api.Complete(myNotice.id, cb) end) end
 end
 
 -- Nothing when I am in no open group, the preset is unknown, or it is the host's and I am a member.
@@ -543,21 +548,25 @@ function Session.ShowCard(applicantId, onCard)
         if a.id == applicantId then applicant = a end
     end
     if not applicant then return end
-    if not applicant.hasLoadout then onCard(applicant); return end
-    local mine = Session.MyNotice()
-    if not mine then return end
+    if not applicant.hasLoadout then
+        onCard(applicant)
+        return
+    end
+    local myNotice = Session.MyNotice()
+    if not myNotice then return end
     send("Card " .. applicantId, function(cb) Api.Card(applicantId, cb) end, {
         ok = function(answer)
-            local card = Wire.Applicant(answer, mine.boss, mine.mode)
+            local card = Wire.Applicant(answer, myNotice.boss, myNotice.mode)
             if card then onCard(card) end
         end,
     })
 end
 
--- Forgets the account and the plugin's log on this computer and starts afresh: at once when there is no character or
--- no key (nothing is on the server), else only once the server has deleted it, or says it knows no account for the key
--- (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also drops every
--- queued request. A delete dropped before it was answered raises the network error, so the player presses it again.
+-- Forgets the account and the plugin's log on this computer and starts afresh: at once when there is no character
+-- or no key (nothing is on the server), else only once the server has deleted it, or says it knows no account for
+-- the key (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also
+-- drops every queued request. A delete dropped before it was answered raises the network error, so the player
+-- presses it again.
 function Session.DeleteEverything(onDone)
     Session.CheckIdentity()   -- after a switch, the delete is for the character playing now
     local name, key = state.name, state.record.key
@@ -567,7 +576,10 @@ function Session.DeleteEverything(onDone)
         UiLog.Clear()   -- after the reset, whose listeners (an open board) write to the log
         if onDone then onDone() end
     end
-    if not name or type(key) ~= "string" or key == "" then forget(); return end
+    if not name or type(key) ~= "string" or key == "" then
+        forget()
+        return
+    end
     -- True once the server replied: a done(false) without a reply means the request was dropped.
     local answered = false
     send("Delete", function(cb)
@@ -593,17 +605,17 @@ end
 -- follow-up that fails raises no alert.
 -- Sends one request (request(onDone)) as the one follow-up in flight; takes the sync in its answer. done(ok) first.
 local function followRequest(request, done)
-    local mine = state
-    mine.followBusy = true
+    local startState = state
+    startState.followBusy = true
     local ok, err = pcall(request, function(result)
-        if state ~= mine then return end
-        mine.followBusy = false
+        if state ~= startState then return end
+        startState.followBusy = false
         if done then done(result.ok == true) end
         local body = result.ok and type(result.body) == "table" and result.body or {}
-        if state == mine and type(body.sync) == "table" then Session.TakeSync(body.sync) end
+        if state == startState and type(body.sync) == "table" then Session.TakeSync(body.sync) end
     end)
     if not ok then
-        mine.followBusy = false
+        startState.followBusy = false
         error(err, 0)
     end
 end

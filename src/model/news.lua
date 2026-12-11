@@ -69,7 +69,7 @@ function News.Between(before, after)
     end
 
     if sameGroup(before, after) then
-        local mine = mySeat(party)
+        local mySeatNow = mySeat(party)
         local present = {}
         for _, m in ipairs(party.members) do
             if m.id then present[m.id] = true end
@@ -81,9 +81,12 @@ function News.Between(before, after)
         local seen = maxSeq(before.party)
         local newest
         for _, m in ipairs(party.messages) do
-            local fromMe = mine ~= nil and m.fromId == mine.id
+            local fromMe = mySeatNow ~= nil and m.fromId == mySeatNow.id
             local numbered = type(m.seq) == "number"   -- a malformed message is skipped, not compared
-            if numbered and (seen == nil or m.seq > seen) and not fromMe and (newest == nil or m.seq > newest.seq) then newest = m end
+            local unseen = seen == nil or m.seq > seen
+            if numbered and unseen and not fromMe and (newest == nil or m.seq > newest.seq) then
+                newest = m
+            end
         end
         if newest then add("message", { from = newest.from, text = newest.text }) end
 

@@ -15,7 +15,7 @@ local function entriesFor(items, selectedValue)
 end
 
 -- items: { { label = string, value = any } }. onPick(value) runs when the player picks one.
-function Combo.Add(host, items, selectedValue, onPick, options)
+function Combo.Add(parent, items, selectedValue, onPick, options)
     local entries, selectedID = entriesFor(items, selectedValue)
     local opts = { entries = entries, selectedID = selectedID }
     for k, v in pairs(options or {}) do opts[k] = v end
@@ -24,7 +24,7 @@ function Combo.Add(host, items, selectedValue, onPick, options)
         local item = itemsOf[control] and itemsOf[control][entryID]
         if item then onPick(item.value) end
     end
-    control = host:AddComboBox(opts)
+    control = parent:AddComboBox(opts)
     itemsOf[control] = items
     return control
 end

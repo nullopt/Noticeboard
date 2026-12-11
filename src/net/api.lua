@@ -8,7 +8,12 @@ local Api = {}
 
 local HEADER = "X-Noticeboard-Key"
 
-local cfg = { allowed = function() return false end, name = function() return "" end, key = function() return nil end, saveKey = function() end }
+local cfg = {
+    allowed = function() return false end,
+    name = function() return "" end,
+    key = function() return nil end,
+    saveKey = function() end,
+}
 local registering = false   -- a POST /register is in flight
 local waiting = {}          -- functions(result) waiting for that registration
 local generation = 0        -- bumped by Use
@@ -33,13 +38,17 @@ end
 
 -- Runs resume(result) once a registration has answered; starts one unless one is in flight.
 local function register(resume)
-    if not cfg.allowed() then resume(consent()); return end   -- the name is sent only with consent
+    -- The name is sent only with consent.
+    if not cfg.allowed() then
+        resume(consent())
+        return
+    end
     waiting[#waiting + 1] = resume
     if registering then return end
     registering = true
-    local mine = generation
+    local run = generation
     Http.Send("POST", "/register", { name = cfg.name() }, nil, function(result)
-        if mine ~= generation then return end
+        if run ~= generation then return end
         registering = false
         if result.ok and not cfg.allowed() then
             result = consent()      -- consent was withdrawn meanwhile: keep no key
@@ -59,7 +68,10 @@ end
 
 local function keyed(method, path, body, onDone)
     local function send(retried)
-        if not cfg.allowed() then onDone(consent()); return end
+        if not cfg.allowed() then
+            onDone(consent())
+            return
+        end
         local key = currentKey()
         if registering or not key then
             register(function(result)
@@ -67,9 +79,12 @@ local function keyed(method, path, body, onDone)
             end)
             return
         end
-        local mine = generation
+        local run = generation
         Http.Send(method, path, body, { [HEADER] = key }, function(result)
-            if result.error ~= "no_key" or retried or mine ~= generation then onDone(result); return end
+            if result.error ~= "no_key" or retried or run ~= generation then
+                onDone(result)
+                return
+            end
             if not registering and currentKey() ~= key then
                 send(true)   -- another call has already replaced the key: repeat with the new one
             else
@@ -86,38 +101,62 @@ local function encode(text)
 end
 
 function Api.Board(onDone)
-    if not cfg.allowed() then onDone(consent()); return end
+    if not cfg.allowed() then
+        onDone(consent())
+        return
+    end
     Http.Send("GET", "/board", nil, nil, onDone)
 end
+
 -- world: the world the player is on, so the group sees who has hopped; left out when it cannot be read.
 function Api.Sync(cursor, world, onDone)
     local path = "/sync?cursor=" .. encode(cursor)
     if type(world) == "number" then path = path .. "&world=" .. string.format("%d", world) end
     keyed("GET", path, nil, onDone)
 end
+
 function Api.Post(input, onDone) keyed("POST", "/notices", input, onDone) end
-function Api.Edit(noticeId, input, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/edit", input, onDone) end
+
+function Api.Edit(noticeId, input, onDone)
+    keyed("POST", "/notices/" .. encode(noticeId) .. "/edit", input, onDone)
+end
+
 function Api.Close(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/close", nil, onDone) end
-function Api.Complete(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/complete", nil, onDone) end
+
+function Api.Complete(noticeId, onDone)
+    keyed("POST", "/notices/" .. encode(noticeId) .. "/complete", nil, onDone)
+end
+
 function Api.Apply(noticeId, role, values, onDone)
     keyed("POST", "/notices/" .. encode(noticeId) .. "/apply", { role = role, values = values }, onDone)
 end
+
 function Api.Message(noticeId, preset, number, onDone)
     keyed("POST", "/notices/" .. encode(noticeId) .. "/messages", { preset = preset, number = number }, onDone)
 end
+
 function Api.Leave(noticeId, onDone) keyed("POST", "/notices/" .. encode(noticeId) .. "/leave", nil, onDone) end
+
 function Api.Remove(noticeId, playerId, onDone)
     keyed("POST", "/notices/" .. encode(noticeId) .. "/remove", { playerId = playerId }, onDone)
 end
+
 function Api.Accept(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/accept", nil, onDone) end
+
 function Api.Decline(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/decline", nil, onDone) end
+
 function Api.Withdraw(appId, onDone) keyed("POST", "/applications/" .. encode(appId) .. "/withdraw", nil, onDone) end
+
 function Api.Card(appId, onDone) keyed("GET", "/applications/" .. encode(appId), nil, onDone) end
+
 -- Deletes what the server holds for my key, without asking for consent and never registering: with no key there is
 -- nothing to delete.
 function Api.Delete(onDone)
     local key = currentKey()
-    if not key then onDone({ ok = true, status = 0 }); return end
+    if not key then
+        onDone({ ok = true, status = 0 })
+        return
+    end
     Http.Send("POST", "/me/delete", nil, { [HEADER] = key }, onDone)
 end
 
