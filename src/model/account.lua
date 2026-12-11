@@ -6,7 +6,6 @@ local Account = {}
 -- the screen tells players about it, so players who accepted an older text are asked again.
 Account.SHARING_VERSION = 4
 
-
 -- "Olaf B" and "Olaf-B" share a storage key; Load tells them apart by the name kept inside the record.
 function Account.KeyFor(name)
     return "account_" .. string.gsub(name, "[^A-Za-z0-9]", "_")
