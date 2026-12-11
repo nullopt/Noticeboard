@@ -39,4 +39,12 @@ function Notice.NeedsText(notice)
     return table.concat(parts, ", ")
 end
 
+-- A deep copy of a value made of tables and plain values.
+function Notice.Copy(value)
+    if type(value) ~= "table" then return value end
+    local out = {}
+    for k, v in pairs(value) do out[k] = Notice.Copy(v) end
+    return out
+end
+
 return Notice

@@ -9,6 +9,12 @@ function T.needs_drops_a_filled_role()
     local m = { seats = { { role = "Base tank", member = "A" }, { role = "DPS", member = "B" }, { role = "DPS" } } }
     assert(Notice.NeedsText(m) == "DPS", Notice.NeedsText(m))
 end
+function T.copy_is_deep()
+    local original = { a = { b = 1 }, c = "x" }
+    local copy = Notice.Copy(original)
+    assert(copy ~= original and copy.a ~= original.a and copy.a.b == 1 and copy.c == "x")
+    assert(Notice.Copy(5) == 5)
+end
 function T.full() assert(Notice.NeedsText({ seats = { { role = "DPS", member = "A" } } }) == "Full") end
 function T.bosses() local B = require("data/bosses"); assert(B.Get("vorago").maxSize == 7); assert(B.Get("nope") == nil) end
 return T

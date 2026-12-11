@@ -39,17 +39,13 @@ local function alert(kind, data)
     for _, fn in ipairs(alertListeners) do fn(kind, data) end
 end
 
-local function plainSettings()
-    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
-end
-
 local function noStats() return { levels = {}, kills = {}, times = {} } end
 
 -- Everything the session holds, as it is before any answer. me: what Me.Read() returned, or nil.
 local function fresh(me)
     return {
         name = me and me.name,
-        record = me and Account.Load(me.name) or { consent = false, settings = plainSettings() },
+        record = me and Account.Load(me.name) or { consent = false, settings = Account.DefaultSettings() },
         me = me or noStats(),
         notices = {}, boardLoaded = false,
         serverNow = nil, nowTick = nil,

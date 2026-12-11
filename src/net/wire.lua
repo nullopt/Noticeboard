@@ -5,23 +5,15 @@ local Bosses = require("data/bosses")
 local Presets = require("data/presets")
 local Choices = require("data/choices")
 local Loadout = require("model/loadout")
+local Notice = require("model/notice")
 
 local Wire = {}
-
-local function copy(v)
-    if type(v) ~= "table" then return v end
-    local out = {}
-    for k, x in pairs(v) do out[k] = copy(x) end
-    return out
-end
 
 -- A name from the server: a string without < and >, at most 12 characters; nil for anything else.
 local function cleanName(name)
     if type(name) ~= "string" then return nil end
     return (name:gsub("[<>]", ""):sub(1, 12))
 end
-
-local STATUSES = { accepted = true, waiting = true, declined = true, closed = true }
 
 -- What a seat can say about itself: the statuses the presets set, and the one before any of them is chosen.
 local NOT_READY = "Not ready"
@@ -70,7 +62,7 @@ local function noticeFields(src)
         id = src.id, boss = src.boss, mode = src.mode, purpose = src.purpose, achievement = src.achievement,
         host = cleanName(host.name),
         hostId = host.id, world = src.world, startAt = src.startAt, postedAt = src.postedAt,
-        loot = src.loot, requirements = copy(src.requirements or {}), autoAccept = src.autoAccept,
+        loot = src.loot, requirements = Notice.Copy(src.requirements or {}), autoAccept = src.autoAccept,
         version = src.version,
     }, boss
 end
@@ -203,7 +195,7 @@ end
 function Wire.Application(a)
     if type(a) ~= "table" then return nil end
     local notice = type(a.notice) == "table" and Wire.Notice(a.notice)
-    if type(a.id) ~= "string" or not STATUSES[a.status] or not notice then return nil end
+    if type(a.id) ~= "string" or not Choices.APPLICATION_STATUS[a.status] or not notice then return nil end
     return { id = a.id, role = a.role, status = a.status, reason = a.reason, noticeId = notice.id, notice = notice }
 end
 
@@ -260,7 +252,7 @@ function Wire.Values(notice, me, loadout, settings)
     if loadout then
         local pack = {}
         for i = 1, Loadout.PACK_SLOTS do pack[i] = loadout.pack[i] or Json.null end
-        out.loadout = { at = loadout.at, pack = Json.Array(pack), worn = copy(loadout.worn) }
+        out.loadout = { at = loadout.at, pack = Json.Array(pack), worn = Notice.Copy(loadout.worn) }
     end
     return out
 end

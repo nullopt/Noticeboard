@@ -161,7 +161,7 @@ function Card.Add(host, notice, values, now, onOpen, layout, mine)
     local header = row(body)
     icon(header, boss, mine)
     -- A long name scrolls in its own box; the age keeps its own width, so it always fits.
-    Marquee.Add(header, boss and boss.name or tostring(notice.boss), { colour = colour(palette.name), font = bold(),
+    Marquee.Add(header, Bosses.Name(notice.boss), { colour = colour(palette.name), font = bold(),
                                                                       shadowed = palette.shadowed })
     local age = header:AddText({ text = Format.Age(notice.postedAt, now), colour = palette.muted, maxLines = 1,
                                  width = widestAge(), alignHorizontal = ui.AlignMode.BOTTOMRIGHT, shadowed = palette.shadowed })

@@ -14,6 +14,7 @@ local Combo = require("view/combo")
 local Card = require("view/card")
 local UiLog = require("view/uilog")
 local Holder = require("view/holder")
+local Parts = require("view/parts")
 
 local PostView = {}
 
@@ -33,13 +34,6 @@ local TYPES = {
     { label = "Best time", value = "time" },
     { label = "Achievement points", value = "points" },
 }
-
-local function copy(value)
-    if type(value) ~= "table" then return value end
-    local out = {}
-    for k, v in pairs(value) do out[k] = copy(v) end
-    return out
-end
 
 local function range(first, last, step, label)
     local out = {}
@@ -313,8 +307,8 @@ local function requirementRows()
 end
 
 local function renderRemove(cell, row, width, height)
-    return prettyui.SimpleButton.new(cell, "remove", function() UiLog.Safely(PostView.RemoveRequirement, row.index) end,
-        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
+    return Parts.CellButton(cell, "remove", function() UiLog.Safely(PostView.RemoveRequirement, row.index) end,
+        width, height)
 end
 
 local function pendingRequirement()
@@ -417,12 +411,12 @@ end
 -- Cancel and Pin sit under the form, right-aligned. They are not dialog actions: PrettyUI pins those to the
 -- bottom of the content and measures them by where they already sit, so a rebuild would push them down.
 local function addActions(host)
-    local row = host:AddContainer({ direction = "row" })
-    row:AddContainer({ grow = 1 })
-    row:AddFancyButton("Cancel", function() UiLog.Safely(PostView.Close) end)
     -- No listed world, no notice: nobody could find the group.
-    open.parts.pin = row:AddFancyButton(open.editing and "Save changes" or "Pin it to the board",
-        function() UiLog.Safely(save) end, { variant = "positive", disabled = not canPin() })
+    open.parts.pin = Parts.ButtonRow(host, {
+        { text = "Cancel", onClick = function() UiLog.Safely(PostView.Close) end },
+        { text = open.editing and "Save changes" or "Pin it to the board", onClick = function() UiLog.Safely(save) end,
+          variant = "positive", disabled = not canPin() },
+    })[2]
 end
 
 -- Built once per Open. Picks then redraw only the parts they change (see refresh): every combo box builds
@@ -534,7 +528,7 @@ end
 -- notice: my notice to edit, or nil to post a new one.
 function PostView.Open(parent, notice)
     PostView.Close()
-    draft = notice and copy(notice) or defaultDraft()
+    draft = notice and Notice.Copy(notice) or defaultDraft()
     fitGoal()
     local here = MyWorld.Read()   -- the world you are on, if the server lists it; you can still pick another
     if here and Worlds.Get(here) then draft.world = here end

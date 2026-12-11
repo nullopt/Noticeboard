@@ -78,14 +78,11 @@ local function addSharing(page)
     end
     page:AddSimpleButton("Delete everything stored about me", function()
         if confirm then confirm:Destroy() end
-        confirm = prettyui.Confirm.new(layer, {
-            categoryID = "auto",
-            height = Confirm.HEIGHT,
+        confirm = Confirm.Ask({
+            parent = layer,
             title = "Delete everything?",
             body = "This removes your notice, your applications and your group from the server, and your key and settings from this computer.",
-            cancelLabel = "Cancel",
-            confirmLabel = "Delete",
-            confirmVariant = "negative",
+            label = "Delete",
             onConfirm = function() Session.DeleteEverything() end,   -- its reset redraws the view
         })
     end)

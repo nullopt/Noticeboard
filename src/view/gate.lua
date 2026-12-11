@@ -2,6 +2,7 @@
 local Session = require("model/session")
 local Sharing = require("view/sharing")
 local Theme = require("view/theme")
+local Parts = require("view/parts")
 
 local GateView = {}
 
@@ -21,20 +22,6 @@ local function closing(fn)
     end
 end
 
--- The buttons sit under the text, right-aligned, as post.lua's do. They are not dialog actions: PrettyUI pins
--- those over the bottom of the content, where they covered its last line.
-local function addButtons(window, buttons)
-    local row = window:AddContainer({ direction = "row" })
-    row:AddContainer({ grow = 1 })
-    for _, b in ipairs(buttons) do
-        row:AddFancyButton(b.label, b.onClick, b.variant and { variant = b.variant } or nil)
-    end
-end
-
-local function heading(host, text)
-    host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
-end
-
 -- An indented line is a fill-width text straight on the dialog, moved in by INDENT. In a row the text kept its
 -- one-line width and the client cut long lines off at the dialog's edge; on the page it wraps.
 local PAGE_PADDING, INDENT = 14, 12   -- PrettyUI's default page padding either side; the indent within it
@@ -48,13 +35,13 @@ local function addBody(window, ticks)
     -- The plugin cannot open a browser, so the address is text to type: gold, not link blue, so it promises no click.
     window:AddText("Full privacy notice, to type into a browser:")
     window:AddText({ text = "noticeboard.nullopt.com/privacy", colour = Theme.GOLD, x = PAGE_PADDING + INDENT, maxLines = 1 })
-    heading(window, "It reads from your game")
+    Parts.Heading(window, "It reads from your game")
     bullet(window, "Your display name and your skill levels.")
     bullet(window, "Your kill count and best kill time at each boss, and your combat achievement points.")
     bullet(window, "What you are wearing and carrying, at the moment you apply to a group.")
     bullet(window, "The world you are on, to fill in the form when you post a notice and to show your group.")
     window:AddText("It never reads anything about another player from the game.")
-    heading(window, "It sends to the server")
+    Parts.Heading(window, "It sends to the server")
     bullet(window, "Your display name, so hosts and group members can see who you are.")
     bullet(window, "A notice you post is public: anyone, with or without the plugin, "
         .. "can see it with your name and world.")
@@ -64,7 +51,7 @@ local function addBody(window, ticks)
     ticks(window)
     window:AddText("Your levels are also checked against the public hiscores. A host you apply to sees what you sent.")
     window:AddText("The server keeps an ended notice, application or group for 15 minutes, then removes it.")
-    heading(window, "It keeps on this computer")
+    Parts.Heading(window, "It keeps on this computer")
     bullet(window, "The key the server gave you, and your settings.")
     window:AddText("You can change what is shared, or delete everything, in the plugin's settings.")
 end
@@ -84,7 +71,7 @@ function GateView.Open(parent, onReady)
             onDismiss = forget,
             content = function(window)
                 window:AddText("Log in to a world to use Noticeboard.")
-                addButtons(window, { { label = "Close", onClick = closing() } })
+                Parts.ButtonRow(window, { { text = "Close", onClick = closing() } })
             end,
         })
         return open
@@ -102,22 +89,23 @@ function GateView.Open(parent, onReady)
         window:AddCheckboxButton(Sharing.Choices(), { maxLines = 0, onChange = function(_, ticked) values = ticked end })
     end
     if ready == "ok" then
-        buttons = { { label = "Close", onClick = closing() } }
+        buttons = { { text = "Close", onClick = closing() } }
     else
         buttons = {
-            { label = "Not now", onClick = closing() },
-            { label = onReady and "Accept and open the board" or "Accept", variant = "positive", onClick = closing(function()
-                Sharing.Apply(values)
-                Session.SaveSettings()
-                Session.AcceptSharing()
-                if onReady then onReady() end
-            end) },
+            { text = "Not now", onClick = closing() },
+            { text = onReady and "Accept and open the board" or "Accept", variant = "positive",
+              onClick = closing(function()
+                  Sharing.Apply(values)
+                  Session.SaveSettings()
+                  Session.AcceptSharing()
+                  if onReady then onReady() end
+              end) },
         }
     end
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto", title = TITLE, width = 600, height = 620, modal = true,
         onDismiss = forget,
-        content = function(window) addBody(window, ticks); addButtons(window, buttons) end,
+        content = function(window) addBody(window, ticks); Parts.ButtonRow(window, buttons) end,
     })
     return open
 end

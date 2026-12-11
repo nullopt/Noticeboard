@@ -12,10 +12,12 @@ function Confirm.Close()
     open = nil
 end
 
--- options: title, body, label (the red button), onConfirm. Returns the dialog.
+-- options: title, body, label (the red button), onConfirm, and parent (the component it opens in; the game area
+-- when absent). Returns the dialog.
 function Confirm.Ask(options)
     Confirm.Close()
-    open = prettyui.Confirm.new(ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA), {
+    -- Required here: Window requires this file, so it cannot be required above.
+    open = prettyui.Confirm.new(options.parent or require("view/window").Parent(), {
         categoryID = "auto",
         height = Confirm.HEIGHT,
         title = options.title,

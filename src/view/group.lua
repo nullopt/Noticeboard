@@ -10,6 +10,7 @@ local Presets = require("data/presets")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
 local Confirm = require("view/confirm")
+local Parts = require("view/parts")
 local Holder = require("view/holder")
 local Alerts = require("view/alerts")
 
@@ -32,24 +33,14 @@ local FRAME = 0x716B61FF -- the thin line around the messages
 -- brings new tables) and where it was scrolled to.
 local chat = { last = nil, scrollY = 0 }
 
-local function bossName(notice)
-    local boss = Bosses.Get(notice.boss)
-    return boss and boss.name or tostring(notice.boss)
-end
-
 local function heading(notice, withLoot)
-    local parts = { bossName(notice), Choices.PurposeName(notice.purpose), "World " .. tostring(notice.world) }
+    local parts = { Bosses.Name(notice.boss), Choices.PurposeName(notice.purpose), "World " .. tostring(notice.world) }
     if withLoot then parts[#parts + 1] = Choices.LootName(notice.loot) end
     return table.concat(parts, Theme.SEP)
 end
 
 local function act(fn, ...)
     return UiLog.Safely(fn, ...)
-end
-
--- A section heading: gold, in the bold body font.
-local function title(host, text)
-    host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
 end
 
 local function rect(box, rgba)
@@ -84,21 +75,12 @@ local function buttonRows(host, buttons, perRow)
     end
 end
 
--- Buttons at the right of their row; a positive one is drawn as PrettyUI's positive button.
-local function rightButtons(host, buttons)
-    local row = host:AddContainer({ direction = "row" })
-    row:AddContainer({ grow = 1, height = 1 })
-    for _, b in ipairs(buttons) do
-        if b.positive then row:AddFancyButton(b.text, b.action, { variant = "positive" }) else row:AddSimpleButton(b.text, b.action) end
-    end
-end
-
 -- A heading that carries a count ("Party - 3 / 5"), in a holder so a poll redraws it alone when its text changes.
 local function countHeading(host, textOf)
     local h = { textOf = textOf }
     h.section = Holder.Add(host, function(inner)
         h.text = textOf()
-        title(inner, h.text)
+        Parts.Heading(inner, h.text)
     end)
     return h
 end
@@ -226,11 +208,10 @@ local function partyHeight(rows) return math.min(fitHeight(rows), HEADER_HEIGHT 
 local function renderRemove(cell, row, width, height)
     if not row.id or row.me then return nil end
     local name = row.player
-    return prettyui.SimpleButton.new(cell, "Remove", function()
+    return Parts.CellButton(cell, "Remove", function()
         Confirm.Ask({ title = "Remove " .. name .. "?", body = name .. " loses their seat in your group.", label = "Remove",
                       onConfirm = function() act(Session.Remove, row.id) end })
-    end,
-        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
+    end, width, height)
 end
 
 -- Role, Player, World, Status, and for the host a last column with Remove. A finished group has no World: worlds
@@ -293,7 +274,7 @@ end
 
 -- Messages as a framed list: no header, the time dimmed, the sender in gold.
 local function addMessages(column, party)
-    title(column, "Messages")
+    Parts.Heading(column, "Messages")
     local height = ROW_HEIGHT * MESSAGE_ROWS
     local box = column:AddContainer({ height = height })
     local rows = messageRows(party)
@@ -313,16 +294,16 @@ end
 -- member), a line, then the buttons for leaving.
 local function addTalk(column, party, isHost, bottomButtons)
     addMessages(column, party)
-    title(column, "Say something")
+    Parts.Heading(column, "Say something")
     presetButtons(column, false, true, nil, SAY_PER_ROW)
     column:AddText({ text = "Host only", colour = Theme.MUTED, maxLines = 1 })
     presetButtons(column, true, isHost, party.notice.world, HOST_PER_ROW)
     divider(column)
-    rightButtons(column, bottomButtons)
+    Parts.ButtonRow(column, bottomButtons)
 end
 
 local function addSteps(column)
-    title(column, "What to do now")
+    Parts.Heading(column, "What to do now")
     local noticeId = Session.Party().notice.id
     if noticeId ~= tickedIn then ticked, tickedIn = {}, noticeId end
     local steps = Session.Steps()
@@ -350,12 +331,12 @@ local function addAfterwards(root)
     local ended = Session.Ended()
     if ended then
         local endedTitle, sentence = Alerts.Text("ended", ended)
-        title(root, endedTitle)
+        Parts.Heading(root, endedTitle)
         root:AddText(sentence)
     end
     local finished = Session.Finished()
     if finished then
-        title(root, "Your " .. bossName(finished.notice) .. " group is complete.")
+        Parts.Heading(root, "Your " .. Bosses.Name(finished.notice.boss) .. " group is complete.")
         built.party = addPartyTable(root:AddContainer({ width = 320 }), finished, false, false)
     end
 end
@@ -379,7 +360,7 @@ local function buildMember(root, party)
     addParty(left, party, false)
     addSteps(left)
     addClosingNote(left, false)
-    addTalk(right, party, false, { { text = "Leave group", action = function()
+    addTalk(right, party, false, { { text = "Leave group", onClick = function()
         Confirm.Ask({ title = "Leave the group?", body = "You give up your seat. To come back, you would have to apply again.",
                       label = "Leave", onConfirm = function() act(Session.Leave) end })
     end } })
@@ -412,8 +393,7 @@ local function openGear(applicant)
 end
 
 local function renderShow(cell, row, width, height)
-    return prettyui.SimpleButton.new(cell, "Show", function() act(Session.ShowCard, row.id, openGear) end,
-        { categoryID = "auto", x = 4, y = 2, width = width - 8, height = height - 4 })
+    return Parts.CellButton(cell, "Show", function() act(Session.ShowCard, row.id, openGear) end, width, height)
 end
 
 -- The member's layout, with the applicants where a member has "What to do now", and the host's own buttons
@@ -435,12 +415,13 @@ local function buildHost(root, notice, party)
     addClosingNote(left, true)
     local buttons = {}
     if party.notice.allReady then
-        buttons[#buttons + 1] = { text = "Complete group", positive = true, action = function() act(Session.Complete) end }
+        buttons[#buttons + 1] = { text = "Complete group", variant = "positive",
+                                  onClick = function() act(Session.Complete) end }
     end
-    buttons[#buttons + 1] = { text = "Edit notice", action = function()
+    buttons[#buttons + 1] = { text = "Edit notice", onClick = function()
         if built.actions.edit then act(built.actions.edit, Session.MyNotice()) end
     end }
-    buttons[#buttons + 1] = { text = "Take it down", action = function()
+    buttons[#buttons + 1] = { text = "Take it down", onClick = function()
         Confirm.Ask({ title = "Take your notice down?", body = "It comes off the board, and everyone in your group loses their seat.",
                       label = "Take it down", onConfirm = function() act(Session.TakeDown) end })
     end }

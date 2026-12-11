@@ -27,6 +27,16 @@ function T.delete_everything_asks_first()
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })
     assert(Session.Role() == "none")
 end
+function T.delete_asks_with_the_same_words()
+    local view = mount(); Fixtures.host(); Fake.click(view, "Delete everything stored about me")
+    local options = Fake.roots[#Fake.roots].options
+    assert(options.title == "Delete everything?")
+    assert(options.body == "This removes your notice, your applications and your group from the server, "
+        .. "and your key and settings from this computer.")
+    assert(options.confirmLabel == "Delete" and options.confirmVariant == "negative")
+    assert(options.cancelLabel == "Cancel")
+    assert(options.height == Confirm.HEIGHT)
+end
 function T.destroy_takes_an_open_confirm_with_it()
     local view = mount(); Fake.click(view, "Delete everything stored about me"); local confirm = Fake.roots[#Fake.roots]
     View.Destroy(); assert(view.destroyed and confirm.destroyed)

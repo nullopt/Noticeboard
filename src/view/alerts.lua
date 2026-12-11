@@ -7,11 +7,6 @@ local Alerts = {}
 
 local shown = {}   -- popups that may still be on screen, destroyed at shutdown
 
-local function bossName(notice)   -- anything with a .boss
-    local boss = Bosses.Get(notice.boss)
-    return boss and boss.name or tostring(notice.boss)
-end
-
 local ENDED_TEXT = {
     closed = "The host took the notice down.",
     host_gone = "The host was away for too long.",
@@ -23,7 +18,7 @@ local ENDED_TEXT = {
 
 local TEXTS = {
     accepted = function(d)
-        return "You're in: " .. bossName(d.notice) .. " with " .. tostring(d.notice.host),
+        return "You're in: " .. Bosses.Name(d.notice.boss) .. " with " .. tostring(d.notice.host),
             Worlds.CardLabel(d.notice.world) .. ". You are " .. d.role .. ". Open the party to see what to do next."
     end,
     message = function(d) return d.from, d.text end,
@@ -33,7 +28,7 @@ local TEXTS = {
     end,
     allReady = function() return "Everyone is ready", "Complete the group to take it off the board." end,
     ended = function(d)
-        return bossName(d) .. " group ended", ENDED_TEXT[d.reason] or "The group has ended."
+        return Bosses.Name(d.boss) .. " group ended", ENDED_TEXT[d.reason] or "The group has ended."
     end,
     left = function(d) return d.name .. " left the group", "Their " .. d.role .. " seat is back on the board." end,
     error = function(d) return "Noticeboard", d.text end,

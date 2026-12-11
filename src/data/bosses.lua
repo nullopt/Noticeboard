@@ -73,6 +73,12 @@ function Bosses.Get(id)
     return byId[id]
 end
 
+-- The boss's name; an ID the table does not know is returned as it is.
+function Bosses.Name(id)
+    local boss = byId[id]
+    return boss and boss.name or tostring(id)
+end
+
 -- The most seats a group for this purpose may have.
 function Bosses.SizeLimit(boss, purpose)
     if purpose == "mass" then return boss.massSize end

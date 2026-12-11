@@ -17,11 +17,6 @@ local open   -- the dialog on screen, if any
 
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 
-local function bossName(notice)
-    local boss = Bosses.Get(notice.boss)
-    return boss and boss.name or tostring(notice.boss)
-end
-
 local function verdictLine(summary)
     if summary.total == 0 then return "This group has no requirements." end
     if summary.missed > 0 then
@@ -144,7 +139,7 @@ function NoticeView.Open(parent, notice, openGroup)
 
     open = prettyui.Dialog.new(parent, {
         categoryID = "auto",
-        title = bossName(notice) .. Theme.SEP .. Choices.PurposeName(notice.purpose),
+        title = Bosses.Name(notice.boss) .. Theme.SEP .. Choices.PurposeName(notice.purpose),
         width = 780,
         height = 420,
         modal = true,

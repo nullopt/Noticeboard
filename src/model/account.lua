@@ -6,11 +6,15 @@ local Account = {}
 -- the screen tells players about it, so players who accepted an older text are asked again.
 Account.SHARING_VERSION = 4
 
-local DEFAULTS = { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 
 -- "Olaf B" and "Olaf-B" share a storage key; Load tells them apart by the name kept inside the record.
 function Account.KeyFor(name)
     return "account_" .. string.gsub(name, "[^A-Za-z0-9]", "_")
+end
+
+-- A new table of the settings a character has before they change any.
+function Account.DefaultSettings()
+    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 end
 
 local function fresh() return { consent = false, settings = {} } end
@@ -20,7 +24,7 @@ function Account.Load(name)
     if type(record) ~= "table" or (record.name ~= nil and record.name ~= name) then record = fresh() end
     if type(record.settings) ~= "table" then record.settings = {} end
     if record.consent == nil then record.consent = false end
-    for key, value in pairs(DEFAULTS) do
+    for key, value in pairs(Account.DefaultSettings()) do
         if record.settings[key] == nil then record.settings[key] = value end
     end
     return record

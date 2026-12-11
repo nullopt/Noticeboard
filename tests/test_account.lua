@@ -5,6 +5,12 @@ function T.a_new_record_has_the_defaults()
     Mock.install(); local r = Account.Load("Zezima")
     assert(r.consent == false and r.key == nil and r.settings.shareGear and r.settings.alerts and r.settings.alertBeforeStart == nil)
 end
+function T.default_settings_are_fresh_each_time()
+    local a, b = Account.DefaultSettings(), Account.DefaultSettings()
+    assert(a ~= b and a.shareKills and a.sharePoints and a.shareGear and a.alerts and a.alertSound)
+    a.shareKills = false
+    assert(Account.DefaultSettings().shareKills == true)
+end
 function T.records_are_kept_per_name()
     Mock.install(); local r = Account.Load("Olaf B"); r.consent, r.key, r.settings.shareGear = true, "k1", false; Account.Save("Olaf B", r)
     assert(Mock.db.account_Olaf_B ~= nil and Account.Load("Olaf B").key == "k1" and Account.Load("Olaf B").settings.shareGear == false)

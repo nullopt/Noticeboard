@@ -1,4 +1,4 @@
--- Fixed lists the player picks from: purposes, loot rules and skills.
+-- Fixed lists: purposes, loot rules, skills and application statuses.
 local Choices = {}
 
 Choices.PURPOSES = {
@@ -20,6 +20,11 @@ Choices.SKILLS = {
     "Constitution", "Agility", "Herblore", "Thieving", "Crafting", "Fletching", "Slayer", "Hunter",
     "Mining", "Smithing", "Fishing", "Cooking", "Firemaking", "Woodcutting", "Farming", "Summoning",
     "Dungeoneering", "Divination", "Invention", "Archaeology", "Necromancy",
+}
+
+-- The statuses an application can have, with the words a player reads for each.
+Choices.APPLICATION_STATUS = {
+    accepted = "Accepted", waiting = "Waiting for the host", declined = "Not this time", closed = "Closed",
 }
 
 local function nameOf(list, id)
