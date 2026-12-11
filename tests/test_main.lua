@@ -7,7 +7,10 @@ Fixtures.answers()
 local Window = require("view/window")
 local T = {}
 local steps = {}
-function steps.a_no_request_before_the_window_opens() Mock.fire("Logic", { logicTick = 10 }); assert(#Mock.requests == 0) end
+function steps.no_request_before_the_window_opens()
+    Mock.fire("Logic", { logicTick = 10 })
+    assert(#Mock.requests == 0)
+end
 -- The promise to Jagex: a window nobody can see sends nothing, through the real wiring (PrettyUI hides
 -- every window while the world map has focus, without closing it). Ticks the poll loop and answers each request it
 -- sends; returns the last tick.
@@ -27,7 +30,6 @@ local function ticks(from, n)
     return tick
 end
 function steps.hidden_window_sends_nothing()
-    require("model/poll").Stop()   -- a loop an earlier test file left running starts afresh
     Window.Open(); local tick = ticks(20000, 100); assert(#Mock.requests >= 2)
     local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
     w.root.hidden = true; local before = #Mock.requests
@@ -78,13 +80,24 @@ function steps.open_twice_makes_one_window()
     local windows = 0; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then windows = windows + 1 end end
     assert(windows == 1)
 end
-function steps.window_has_three_tabs() local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" then w = r end end; assert(#Fake.find(w, "Tabs")[1].args[1] == 3) end
+function steps.window_has_three_tabs()
+    local w
+    for _, r in ipairs(Fake.roots) do
+        if r.kind == "Window" then w = r end
+    end
+    assert(#Fake.find(w, "Tabs")[1].args[1] == 3)
+end
 function steps.open_applications_tab()
     Window.Open(); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
     local page = Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.APPLICATIONS); assert(#Fake.find(page, "Table") == 1)
 end
 function steps.open_group_tab()
-    Window.Open(); Window.SelectTab(Window.TAB.GROUP); local w; for _, r in ipairs(Fake.roots) do if r.kind == "Window" and not r.destroyed then w = r end end
+    Window.Open()
+    Window.SelectTab(Window.TAB.GROUP)
+    local w
+    for _, r in ipairs(Fake.roots) do
+        if r.kind == "Window" and not r.destroyed then w = r end
+    end
     assert(Fake.has(Fake.find(w, "Tabs")[1]:GetPage(Window.TAB.GROUP), "You are not in a group."))
 end
 function steps.open_post_dialog()
@@ -120,7 +133,7 @@ function steps.shutdown_destroys_everything()
 end
 -- One test: the steps share one running plugin and depend on the order they run in.
 local ORDER = {
-    "a_no_request_before_the_window_opens",
+    "no_request_before_the_window_opens",
     "hidden_window_sends_nothing",
     "open_starts_polling_and_close_stops_it",
     "message_alerts_are_silent_on_the_group_tab",
