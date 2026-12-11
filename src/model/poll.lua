@@ -44,7 +44,7 @@ local holds = { sync = { failures = 0 }, board = { failures = 0 } }
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
--- A group is a party with at least two members seated; a host on their own is not in one. Only the sync pace asks.
+-- A group is a party with at least two members seated; for the sync pace a host on their own is not in one.
 local function inGroup()
     local party = Session.Party()
     return party ~= nil and Notice.Filled(party.notice) >= 2
@@ -125,8 +125,8 @@ end
 
 local function sendSync()
     local run = generation
-    -- The world goes only while I am in a group, as the sharing screen says; 0 when the friends list cannot be read,
-    -- so the group sees it as unknown rather than the last world I sent.
+    -- The world goes while I host a notice or sit in a party (Session.Party); 0 when the friends list cannot be
+    -- read, so the group sees it as unknown rather than the last world I sent.
     local world = Session.Party() and (MyWorld.Read() or 0) or nil
     Api.Sync(Session.Cursor(), world, function(result)
         if result.ok and result.status == 200 and type(result.body) == "table" then

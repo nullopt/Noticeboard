@@ -108,7 +108,8 @@ function Api.Board(onDone)
     Http.Send("GET", "/board", nil, nil, onDone)
 end
 
--- world: the world the player is on, so the group sees who has hopped; left out when it cannot be read.
+-- world: the world the player is on, so the group sees who has hopped. The caller sends 0 when it cannot be read;
+-- nil leaves it out.
 function Api.Sync(cursor, world, onDone)
     local path = "/sync?cursor=" .. encode(cursor)
     if type(world) == "number" then path = path .. "&world=" .. string.format("%d", world) end

@@ -1,6 +1,6 @@
 -- The player's own values that requirements are checked against, read from the game: skill levels, kill
 -- counts, best kill times and combat achievement points. The last three come from the game's player
--- variables; a probe on Beta on 2026-12-09 showed the client receives them, with no permission needed.
+-- variables; checked on Beta, 2026-12-09: the client gives a plugin these without any permission.
 -- Kill counts and times go under Bosses.StatKey names. A value the game does not give is left out, so its
 -- requirement shows as not checked.
 local Bosses = require("data/bosses")

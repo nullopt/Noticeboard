@@ -24,6 +24,7 @@ function Format.Age(postedAt, now)
     return math.floor(age / DAY) .. "d"
 end
 
+-- Whole seconds as minutes:seconds, "3:07".
 function Format.Duration(seconds)
     return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end

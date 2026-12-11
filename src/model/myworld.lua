@@ -2,7 +2,7 @@
 -- for it, so the title is read from the interface. Checked on Beta, 2026-12-09: the published name for
 -- static ID 3 of FRIENDS2 is FRIENDS2__FRIEND_SCROLLING_LAYER, and the published names do not line up
 -- with the static IDs, so no id.Component entry names the title and its number is used directly.
--- Only a label whose whole text is "World <number>" is read, so nothing else is read.
+-- Only the number is used, and only from a label whose whole text is "World <number>".
 -- The world-hop panel label (WHOP__CURRENT_WORLD) is not used: it can show a different world from the
 -- one the player is on.
 local MyWorld = {}

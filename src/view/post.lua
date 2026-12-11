@@ -1,5 +1,5 @@
--- The Post a notice dialog: posting or editing a notice. Every value is picked;
--- the preview card redraws on each change.
+-- The Post a notice dialog: posting or editing a notice. Every value is picked; the preview card
+-- redraws on each change.
 local Session = require("model/session")
 local Check = require("model/check")
 local Format = require("model/format")
@@ -194,8 +194,8 @@ local SETTERS = {
 -- The part of the form a field's change makes stale, besides the preview (which every change redraws).
 local STALE = { boss = "boss", size = "roles", purpose = "purpose" }
 
--- Fields: boss, mode, purpose, achievement (a task ID), size, world, start ("now", "15" or "30"), loot, autoAccept,
--- role (with a seat index).
+-- Fields: boss, mode, purpose, achievement (a task ID), size, world, start ("keep", "now", "15" or "30"),
+-- loot, autoAccept, role (with a seat index).
 function PostView.Set(field, value, index)
     local setter = SETTERS[field]
     if not setter then return end
@@ -357,7 +357,7 @@ local function addRequirements(form)
     })
 end
 
--- Every world, starting on the one you are on (see Open); with no world yet, "Pick a world" goes first.
+-- Every world, with the one you are on preselected (see Open); with no world yet, "Pick a world" goes first.
 local function worldItems()
     local items = {}
     if not draft.world then items[1] = { label = "Pick a world", value = false } end

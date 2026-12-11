@@ -1,7 +1,7 @@
 -- JSON encode/decode. The game ships no JSON library. Runs under Lua 5.1 and 5.4.
 local Json = {}
 
-local ARRAY = {}                       -- metatable that marks a table as an array
+local ARRAY = {}                       -- the marker; ARRAY_MT is the metatable that carries it
 local ARRAY_MT = { __jsonarray = ARRAY }
 Json.null = setmetatable({}, { __tostring = function() return "null" end })
 

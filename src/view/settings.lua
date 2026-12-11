@@ -1,5 +1,4 @@
--- The settings page: sharing and alerts, in the client's settings layer.
--- Changes are saved as they are made.
+-- The settings page: sharing and alerts, in the client's settings layer. Changes are saved as they are made.
 local Session = require("model/session")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")

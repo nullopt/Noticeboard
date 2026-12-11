@@ -1,5 +1,5 @@
--- "Are you sure?" for an action that cannot be undone: PrettyUI's confirm dialog, as Settings uses for Delete
--- everything, with Cancel and a red button named for the action. One question at a time.
+-- "Are you sure?" for an action that cannot be undone: PrettyUI's confirm dialog, with Cancel and a red button
+-- named for the action. One question at a time.
 local Confirm = {}
 
 -- Tall enough for a body of five wrapped lines at the dialog's default width.

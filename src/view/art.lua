@@ -23,7 +23,7 @@ end
 
 -- A raw sprite filling the parent, behind the parent's content. Made with NewComponent it gets a nonzero category,
 -- which the client draws over category-zero content whatever the construction order, so it is moved to the
--- back (as PrettyUI does for its own backgrounds: list.lua, panel_surface.lua).
+-- back.
 -- Clicks pass through it to the buttons on top. options: tiling (repeat the image instead of stretching
 -- it). (The client ignores visualMargins on a sprite, so a picture cannot be drawn as a 3 x 3 slice.)
 function Art.Backdrop(parent, image, options)

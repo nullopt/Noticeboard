@@ -83,9 +83,6 @@ local function addGear(window, loadout)
     addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout)
 end
 
--- Where the values came from, as one muted line: a level from the hiscores or checked by their plugin (a level
--- without a source is the plugin's), and kill counts, times and points, which only their plugin reads. "" when
--- there is nothing to say.
 local KEPT_BY_PLUGIN = "Kill count, best time and points were checked by their plugin."
 
 local function levelsLine(values)
@@ -111,6 +108,9 @@ end
 
 local function hasAny(t) return type(t) == "table" and next(t) ~= nil end
 
+-- Where the values came from, as one muted line: a level from the hiscores or checked by their plugin (a level
+-- without a source is the plugin's), and kill counts, times and points, which only their plugin reads. "" when
+-- there is nothing to say.
 function GearView.SourcesLine(values)
     local parts = {}
     parts[#parts + 1] = levelsLine(values)

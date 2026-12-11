@@ -1,4 +1,4 @@
--- Seats on a notice: how many are filled and which roles are still open.
+-- Seats on a notice: how many are filled and which roles are still open, and a deep copy of a notice.
 local Notice = {}
 
 function Notice.Filled(notice)

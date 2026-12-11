@@ -17,8 +17,7 @@ Loadout.WORN_LAYOUT = {
 -- The WORN inventory's 1-based slot for each worn key: the game's wear positions plus one. Checked on Beta
 -- (2026-12-08) with a full set worn: every item landed in its slot.
 Loadout.WORN_INDEX = { head = 1, cape = 2, neck = 3, weapon = 4, body = 5, offhand = 6, legs = 8, hands = 10,
-                       feet = 11,
-                       ring = 13, ammo = 14, pocket = 18 }
+                       feet = 11, ring = 13, ammo = 14, pocket = 18 }
 
 local function readable(inv)
     return inv ~= nil and inv.isValid ~= false

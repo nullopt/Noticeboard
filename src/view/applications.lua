@@ -6,9 +6,9 @@ local Bosses = require("data/bosses")
 local Choices = require("data/choices")
 local Theme = require("view/theme")
 local UiLog = require("view/uilog")
-
 local Confirm = require("view/confirm")
 local Parts = require("view/parts")
+
 local ApplicationsView = {}
 
 local built   -- { table, actions }

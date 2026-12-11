@@ -1,4 +1,4 @@
--- The sharing screen: what Noticeboard reads, sends and keeps. Nothing of the plugin opens until it is accepted.
+-- The sharing screen: what Noticeboard reads, sends and keeps. The board does not open until it is accepted.
 local Session = require("model/session")
 local Sharing = require("view/sharing")
 local Theme = require("view/theme")
@@ -22,8 +22,8 @@ local function closing(fn)
     end
 end
 
--- An indented line is a fill-width text straight on the dialog, moved in by INDENT. In a row the text kept its
--- one-line width and the client cut long lines off at the dialog's edge; on the page it wraps.
+-- An indented line is a fill-width text straight on the dialog, moved in by INDENT. It is not put in a row: a text
+-- in a row keeps its one-line width and the client cuts long lines off at the dialog's edge.
 local PAGE_PADDING, INDENT = 14, 12   -- PrettyUI's default page padding either side; the indent within it
 local function bullet(parent, text)
     parent:AddText({

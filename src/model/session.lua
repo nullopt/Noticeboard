@@ -601,8 +601,6 @@ function Session.DeleteEverything(onDone)
     })
 end
 
--- The requests the plugin makes by itself: auto-accept. Only the poll loop calls this, once after each sync answer. A
--- follow-up that fails raises no alert.
 -- Sends one request (request(onDone)) as the one follow-up in flight; takes the sync in its answer. done(ok) first.
 local function followRequest(request, done)
     local startState = state
@@ -631,6 +629,8 @@ local function autoAccept()
     end
 end
 
+-- The requests the plugin makes by itself: auto-accept. Only the poll loop calls this, once after each sync answer.
+-- A follow-up that fails raises no alert.
 function Session.FollowUp()
     if not Session.CheckIdentity() then return end
     if state.followBusy then return end
