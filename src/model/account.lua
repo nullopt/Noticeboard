@@ -4,7 +4,7 @@ local Account = {}
 
 -- The version of the sharing screen's text. It goes up whenever what the plugin reads or sends changes, or what
 -- the screen tells players about it, so players who accepted an older text are asked again.
-Account.SHARING_VERSION = 4
+Account.SHARING_VERSION = 5
 
 -- "Olaf B" and "Olaf-B" share a storage key; Load tells them apart by the name kept inside the record.
 function Account.KeyFor(name)

@@ -4,7 +4,7 @@ local Session = require("model/session")
 local T = {}
 function T.ready_follows_login_and_consent()
     Fixtures.start({ consent = false }); assert(Session.Ready() == "consent")
-    Session.AcceptSharing(); assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 4)
+    Session.AcceptSharing(); assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 5)
     Mock.player = nil; Session.Reset(); assert(Session.Ready() == "logged_out" and Session.Me().name == nil)
 end
 function T.a_newer_sharing_text_asks_again()

@@ -57,7 +57,7 @@ anything about another player from the game.
 
 - Your display name, so hosts and group members can see who you are.
 - A notice you post is public: anyone, with or without the plugin, can see it with your name and world.
-- The world you are on, while you are in a group, so the group can see who has hopped.
+- The world you are on, while you host a notice or are in a group, so the group can see who has hopped.
 - The notices you post and the preset messages you send.
 - When you apply to a group: the levels that notice asks for, and what you leave ticked on the sharing
   screen. A kill count, a best time or your points go only when that notice asks for them.
@@ -65,9 +65,9 @@ anything about another player from the game.
 Your levels are also checked against the public hiscores. A host you apply to sees what you sent. The server
 keeps an ended notice, application or group for 15 minutes, then removes it.
 
-**Kept on your computer:** the key the server gave you, your settings, which version of the sharing screen you
-accepted, and your display name, which tells your characters' records apart. The plugin also keeps a log of its own
-errors (at most 200 lines) in the client's plugin database. The log is never sent anywhere.
+**Kept on your computer:** the key and player ID the server gave you, your settings, which version of the sharing
+screen you accepted, and your display name, which tells your characters' records apart. The plugin also keeps a log
+of its own errors (at most 200 lines) in the client's plugin database. The log is never sent anywhere.
 
 **Control:** you can change what is shared in the plugin's settings. "Delete everything stored about me" there
 removes your notice, applications and group from the server and everything listed above from your computer.

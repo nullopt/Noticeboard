@@ -565,8 +565,7 @@ end
 -- Forgets the account and the plugin's log on this computer and starts afresh: at once when there is no character
 -- or no key (nothing is on the server), else only once the server has deleted it, or says it knows no account for
 -- the key (no_key: nothing is left there to delete). The key is enough: consent does not matter. The reset also
--- drops every queued request. A delete dropped before it was answered raises the network error, so the player
--- presses it again.
+-- drops every queued request. A delete dropped before it was answered says so, so the player presses it again.
 function Session.DeleteEverything(onDone)
     Session.CheckIdentity()   -- after a switch, the delete is for the character playing now
     local name, key = state.name, state.record.key
@@ -596,7 +595,7 @@ function Session.DeleteEverything(onDone)
         done = function(ok)
             -- A press while the first delete is still waiting is refused with done(false) and says nothing.
             local refused = state.inFlight["Delete"] ~= nil
-            if not ok and not answered and not refused then Session.RaiseError({ error = "network" }) end
+            if not ok and not answered and not refused then Session.RaiseError({ error = "delete_dropped" }) end
         end,
     })
 end

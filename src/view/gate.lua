@@ -49,7 +49,8 @@ local function addBody(window, tickBoxes)
     bullet(window, "Your display name, so hosts and group members can see who you are.")
     bullet(window, "A notice you post is public: anyone, with or without the plugin, "
         .. "can see it with your name and world.")
-    bullet(window, "The world you are on, while you are in a group, so the group can see who has hopped.")
+    bullet(window, "The world you are on, while you host a notice or are in a group, "
+        .. "so the group can see who has hopped.")
     bullet(window, "The notices you post and the preset messages you send.")
     bullet(window, "When you apply to a group: the levels that notice asks for, and what you leave ticked below. "
         .. "A kill count, a best time or your points go only when that notice asks for them.")

@@ -177,13 +177,14 @@ function T.delete_everything_while_logged_out_deletes_on_the_server()
     assert(done and Mock.db.account_You == nil)
     Mock.player = player
 end
-function T.a_delete_dropped_before_its_answer_raises_an_error()
+function T.a_delete_dropped_before_its_answer_says_it_was_not_sent()
     start("host")
     local done = false
     Session.DeleteEverything(function() done = true end)
     assert(#alerts == 0)
     Session.DropRequests()
     assert(#alerts == 1 and alerts[1].kind == "error" and not done and Mock.db.account_You ~= nil)
+    assert(alerts[1].data.text == "Delete everything was not sent. Press it again in Settings.")
 end
 function T.pressing_delete_again_while_it_is_sending_says_nothing()
     start("host")

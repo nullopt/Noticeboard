@@ -5,6 +5,7 @@ local NOT_ANSWERING = "Noticeboard is not answering properly. Try again later."
 
 local TEXT = {
     network = "Could not reach Noticeboard. Check your connection.",
+    delete_dropped = "Delete everything was not sent. Press it again in Settings.",
     bad_answer = NOT_ANSWERING,
     bad_request = NOT_ANSWERING,
     too_large = NOT_ANSWERING,

@@ -19,7 +19,7 @@ end
 -- The world goes to the group now, so the screen says so, and an acceptance of the screen before it asks again.
 function T.the_screen_says_the_world_is_sent()
     fresh({ consent = false }); Window.Open()
-    assert(Fake.has(dialogs()[1], "The world you are on, while you are in a group, so the group can see who has hopped."))
+    assert(Fake.has(dialogs()[1], "The world you are on, while you host a notice or are in a group, so the group can see who has hopped."))
 end
 function T.a_consent_from_version_1_asks_again()
     fresh(); Mock.db.account_You.consent = 1; Session.Reset(); assert(Session.Ready() == "consent")
@@ -64,7 +64,7 @@ function T.not_now_stores_nothing_and_sends_nothing()
 end
 function T.accepting_stores_consent_and_opens_the_board()
     fresh({ consent = false }); Window.Open(); Fake.click(dialogs()[1], "Accept and open the board")
-    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 4 and windows() == 1 and #dialogs() == 0)
+    assert(Session.Ready() == "ok" and Mock.db.account_You.consent == 5 and windows() == 1 and #dialogs() == 0)
 end
 -- Another character logs in while the sharing screen shows: the accept is theirs.
 function T.accepting_after_a_switch_accepts_for_the_character_playing()
@@ -74,7 +74,7 @@ function T.accepting_after_a_switch_accepts_for_the_character_playing()
     Mock.player.name = "Other"
     Fake.click(dialogs()[1], "Accept and open the board")
     assert(Session.Name() == "Other" and Session.Ready() == "ok")
-    assert(Mock.db.account_Other.consent == 4 and Mock.db.account_You == nil and windows() == 1)
+    assert(Mock.db.account_Other.consent == 5 and Mock.db.account_You == nil and windows() == 1)
 end
 function T.a_box_unticked_on_the_sharing_screen_is_saved()
     fresh({ consent = false }); Window.Open(); local boxes = Fake.find(dialogs()[1], "CheckboxButton")[1]
