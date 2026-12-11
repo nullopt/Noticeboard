@@ -524,7 +524,6 @@ function GroupView.Refresh()
         update()
         return
     end
-    built.shape = now
     keepScroll()
     built.messages, built.party, built.applicants, built.partyHeading, built.applicantsHeading = nil, nil, nil, nil, nil
     built.sigs = {}
@@ -538,6 +537,7 @@ function GroupView.Refresh()
     else
         buildNone(built.root)
     end
+    built.shape = now
 end
 
 return GroupView

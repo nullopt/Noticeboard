@@ -240,7 +240,6 @@ function BoardView.Refresh()
         for _, times in ipairs(built.times) do Card.SetNow(times, now) end
         return
     end
-    built.signature = signature
     clearGrid()
     if #notices == 0 then
         -- In a container: destroying added text directly would leave its space in the layout. No ink colour
@@ -274,6 +273,7 @@ function BoardView.Refresh()
     castShadows(#notices)
     built.grid:RefreshLayout()
     logLayout(#notices)
+    built.signature = signature
 end
 
 return BoardView

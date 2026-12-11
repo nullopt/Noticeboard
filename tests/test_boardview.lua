@@ -352,4 +352,12 @@ function T.my_notice_counts_in_the_cap()
     local page = build(); take(bigBoard(24)); Fixtures.host(); BoardView.Refresh()
     assert(#cards(page) == 24 and Fake.has(page, "Showing 24 of 25"))
 end
+-- A draw that raises leaves the board unrecorded, so the next refresh draws every card.
+function T.a_draw_that_fails_is_tried_again()
+    local page = build(); local Card = require("view/card"); local add = Card.Add
+    local board = Fixtures.board(); board.notices[4].seats[3].taken = true
+    Card.Add = function() Card.Add = add; error("draw failed") end
+    Session.TakeBoard(board); assert(not pcall(BoardView.Refresh))
+    BoardView.Refresh(); assert(#cards(page) == 8)
+end
 return T
