@@ -72,7 +72,7 @@ removes your notice, applications and group from the server and your key and set
 It deletes on the server whenever the plugin has your key.
 
 **When data leaves:** only while the main window is open, apart from that delete, which can be sent from
-Settings when the window is closed. A request already on its way when you close the window may finish.
+Settings when the window is closed. Closing the window cancels any request still waiting, and its answer is ignored.
 
 ## Development
 
