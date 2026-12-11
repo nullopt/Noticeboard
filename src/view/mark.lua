@@ -1,12 +1,11 @@
--- A requirement's result drawn in a table cell, as in the mockup: a tick when met, a cross when missed, and
--- the text red when missed (dimmed when it could not be checked). The game font has no check glyphs (in
--- dance-dance-rotation ✔ ✘ drew "?" on Beta, 2026-12-04), so the marks are the game sprites that plugin
--- uses: the tick UnifiedLogs uses (MAD_MAY_16_ICON_CASE_COMPLETE) and a cross (TRH190_ICON_CROSS).
+-- A requirement's result drawn in a table cell: a tick when met, a cross when missed, and the text red when
+-- missed (dimmed when it could not be checked). The game font has no tick or cross glyph, so the marks are
+-- game sprites.
 local Theme = require("view/theme")
 
 local Mark = {}
 
-local SPRITE = { met = 26606, missed = 25889 }
+local SPRITE = { met = id.Sprite.MAD_MAY_16_ICON_CASE_COMPLETE, missed = id.Sprite.TRH190_ICON_CROSS }
 local SIZE = 16
 local PAD = 8   -- PrettyUI's table cell padding, so drawn cells line up with plain ones
 local GAP = 6   -- between a mark and the text after it

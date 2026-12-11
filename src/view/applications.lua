@@ -1,4 +1,4 @@
--- Screen 6: my applications. One row per application, with the button that fits its status.
+-- The My applications tab. One row per application, with the button that fits its status.
 local Session = require("model/session")
 local Format = require("model/format")
 local Notice = require("model/notice")

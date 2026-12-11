@@ -1,4 +1,4 @@
--- Screen 2: reading a notice. A dialog with the notice's facts, the requirement check and Apply.
+-- The notice dialog: reading a notice. A dialog with the notice's facts, the requirement check and Apply.
 local Session = require("model/session")
 local Check = require("model/check")
 local Format = require("model/format")
@@ -149,7 +149,7 @@ function NoticeView.Open(parent, notice, openGroup)
         height = 420,
         modal = true,
         actions = actions,
-        -- Landscape, like the mockup: the group and "Apply as" on the left, requirements on the right.
+        -- Landscape: the group and "Apply as" on the left, requirements on the right.
         content = function(window)
             window:AddText({ text = "Posted " .. Format.Age(notice.postedAt, Session.Now()) .. " ago by " .. tostring(notice.host),
                              colour = Theme.MUTED })

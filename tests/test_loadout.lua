@@ -22,8 +22,8 @@ function T.pack_objects_keep_slot_and_count()
     local o = L.PackObjects({ pack = { { id = 385, count = 1 }, false, { id = 565, count = 219 } }, worn = {} })
     assert(o[1].object.id == 385 and o[1].quantity == 1 and o[2] == nil and o[3].object.id == 565 and o[3].quantity == 219)
 end
--- The demo loadout is the owner's preset, as logged on Beta: a two-handed bow, so the off-hand is empty.
-function T.demo_applicants_wear_the_owners_preset()
+-- The demo loadout is a preset, as logged on Beta: a two-handed bow, so the off-hand is empty.
+function T.demo_applicants_wear_the_logged_preset()
     local worn = require("fixtures").loadout().worn
     local want = { head = 56130, cape = 52504, neck = 51073, weapon = 53426, body = 56118, legs = 56136,
                    hands = 52034, feet = 56122, ring = 51468, ammo = 52586, pocket = 52494 }

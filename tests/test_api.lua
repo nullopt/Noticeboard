@@ -105,7 +105,7 @@ function T.every_endpoint_has_its_path_and_body()
         assert(r.method == c[2] and r.path == c[3] and r.body == c[4] and r.headers["X-Noticeboard-Key"] == "k", c[3]); ok(i)
     end
 end
--- Controller ruling F12: Http.Reset calls nobody back, so Api.Use must forget a registration in flight.
+-- Http.Reset calls nobody back, so Api.Use must forget a registration in flight.
 function T.use_forgets_a_registration_in_flight()
     fresh(nil); local stale = false
     Api.Sync("", nil, function() stale = true end)

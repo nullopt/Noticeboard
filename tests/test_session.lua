@@ -140,7 +140,7 @@ end
 function T.settings_are_saved_with_the_account()
     Fixtures.start(); Session.Settings().shareGear = false; Session.SaveSettings(); assert(Mock.db.account_You.settings.shareGear == false)
 end
--- Final review 1: settings belong to whoever is playing now, even when nothing else has asked since they logged in.
+-- Settings belong to whoever is playing now, even when nothing else has asked since they logged in.
 function T.settings_follow_the_character_playing()
     Fixtures.start(); Fixtures.host(); Mock.player.name = "Other"
     Session.Settings().shareGear = false; Session.SaveSettings()
@@ -153,7 +153,7 @@ function T.saving_settings_for_a_character_who_left_saves_nothing()
     Fixtures.start(); Session.Settings().shareGear = false; Mock.player.name = "Other"; Session.SaveSettings()
     assert(Mock.db.account_You.settings.shareGear == nil and Mock.db.account_Other == nil and Session.Settings().shareGear == true)
 end
--- Final review 9: malformed server data on the poll path is taken without an error.
+-- Malformed server data on the poll path is taken without an error.
 function T.a_message_number_that_is_not_a_number_is_skipped()
     Fixtures.start(); Fixtures.member(); local alerts = {}; Session.OnAlert(function(kind) alerts[#alerts + 1] = kind end)
     local s = Fixtures.memberSync(); s.cursor = "b.9"
@@ -228,7 +228,7 @@ function T.an_applicant_with_an_unknown_role_is_left_out_of_the_sync()
     assert(pcall(Session.TakeSync, s))
     assert(#Session.Applicants() == 2)
 end
--- Carried from Task 7: reading my stats again under another character starts that character afresh, so the last
+-- Reading my stats again under another character starts that character afresh, so the last
 -- character's group never sits beside the newcomer's stats.
 function T.refreshing_me_as_another_character_resets()
     Fixtures.start(); Fixtures.host(); assert(Session.Role() == "host")

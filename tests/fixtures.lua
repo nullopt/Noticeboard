@@ -165,7 +165,7 @@ function Fixtures.start(opts)
     opts = opts or {}
     local Mock = require("mock_api").install()
     local Me, Account, Session = require("model/me"), require("model/account"), require("model/session")
-    Mock.player.name = "You"   -- the demo player's levels stay (controller ruling B1)
+    Mock.player.name = "You"   -- the demo player's levels stay (the demo has no real levels)
     realRead = realRead or Me.Read
     Me.Read = function()
         if Me.Name() == "You" then return Fixtures.me() end
@@ -253,7 +253,7 @@ function Fixtures.answer(sync, extra)
     return { status = 200, data = require("net/json").Encode(body) }
 end
 
--- The demo's gear snapshot: the owner's melee/range Amascut preset, as logged on Beta (2026-12-09).
+-- The demo's gear snapshot: a melee/range Amascut preset, as logged on Beta (2026-12-09).
 function Fixtures.loadout()
     local function item(id, count) return { id = id, count = count or 1 } end
     local pack = { item(58328), item(52057), item(49052), item(49079), item(51067), item(51071), item(51065),

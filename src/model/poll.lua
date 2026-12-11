@@ -38,7 +38,7 @@ local absentSince            -- the first check at which the game reported no pl
 local tab = 1
 local syncForced, boardForced, refreshAsked = false, false, false
 local boardInFlight = false
-local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until: the tick before which that poll waits
+local holds = { sync = { failures = 0 }, board = { failures = 0 } }   -- until_: the tick before which that poll waits
 local onLost, visibleWhen, onCountdown
 local told                   -- the countdown value last given to onCountdown
 
@@ -181,7 +181,7 @@ local function boardDue(t)
     local last = Session.BoardTick()
     if boardForced or last == nil then return true end
     local seconds = boardSeconds()
-    return seconds > 0 and t >= last + TICKS_PER_SECOND * seconds   -- 0 schedules nothing (ruling G1)
+    return seconds > 0 and t >= last + TICKS_PER_SECOND * seconds   -- 0 from the server means no schedule
 end
 
 local function lose()

@@ -199,7 +199,7 @@ function T.board_builds_without_cork()
     Plugin.resources.cork = saved; assert(ok, err)
 end
 -- The cork has no edge shading: on Beta the strips drew pale and dark bands with a line at their inner edge
--- (2026-12-10), and the owner preferred the plain cork. Only the cork, the shadows and the frame are drawn.
+-- (2026-12-10), so the cork is plain. Only the cork, the shadows and the frame are drawn.
 function T.the_cork_has_no_edge_shading()
     -- Even a client that still has the old shading pictures draws none.
     Fixtures.start()
@@ -213,8 +213,8 @@ function T.the_cork_has_no_edge_shading()
         end
     end
 end
--- The mockup's padding inside its 8-unit frame: 12 at the sides and bottom, 16 at the top.
-function T.cork_padding_matches_the_mockup()
+-- The padding inside the 8-unit frame: 12 at the sides and bottom, 16 at the top.
+function T.cork_padding_inside_the_frame()
     local cork = spriteOfPage(build(), Plugin.resources.cork).parent
     local row, last
     for _, c in ipairs(cork.children) do
@@ -224,7 +224,7 @@ function T.cork_padding_matches_the_mockup()
     assert(row.options.marginTop == 24 and row.children[1].options.width == 20 and row.children[3].options.width == 20)
     assert(last.options.height == 20)
 end
--- Each card casts the mockup's drop shadow (0 6px 12px) onto the cork, into the gaps around it. The cork lays
+-- Each card casts a drop shadow (offset 6, blur 12) onto the cork, into the gaps around it. The cork lays
 -- the shadows out itself (a card clips what it holds): a picture 12 units bigger than the card on every side,
 -- 6 lower, anchored to quarters of the cork's width so it follows the cards when the window is resized.
 local function shadows(page)
@@ -283,7 +283,7 @@ function T.unchanged_board_is_not_redrawn()
     take(board)
     assert(cardOf(page, "Zamorak") ~= zamorak and #cards(page) == 8)
 end
--- Final review 8: the clock moving redraws no card; each card's age and start are set in place.
+-- The clock moving redraws no card; each card's age and start are set in place.
 function T.ages_and_starts_move_in_place()
     local page = build(); local before = cards(page); local croesus, solak = cardOf(page, "Croesus"), cardOf(page, "Solak")
     assert(Fake.has(croesus, "20m") and not Fake.has(solak, "Now"))   -- Solak starts four minutes from now
@@ -292,7 +292,7 @@ function T.ages_and_starts_move_in_place()
     assert(Fake.has(croesus, "25m") and not Fake.has(croesus, "20m") and Fake.has(solak, "Now"))
     board = Fixtures.board(); board.now = board.now + 60; take(board); assert(Fake.has(croesus, "1h") and cards(page)[1] == before[1])
 end
--- Final review 2: only what the cards show redraws them. A notice beyond the 24 shown, or hidden by the filters,
+-- Only what the cards show redraws them. A notice beyond the 24 shown, or hidden by the filters,
 -- comes and goes without a card being made; the count line redraws on its own.
 local function same(a, b)
     if #a ~= #b then return false end

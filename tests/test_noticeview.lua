@@ -22,16 +22,16 @@ local function drawCell(column, row)
     return host
 end
 local function rowIn(rows, state) for _, r in ipairs(rows) do if r.state == state then return r end end end
--- As in the mockup: an unlabelled last column with a tick for a met requirement and a cross for a missed one.
+-- An unlabelled last column with a tick for a met requirement and a cross for a missed one.
 -- The game font has no check glyphs, so they are game sprites (the ones dance-dance-rotation uses).
 function T.requirements_are_ticked_or_crossed()
     local tbl = Fake.find(open("n5"), "Table")[1]; local cols, rows = tbl.options.columns, tbl.options.rows
     local last = cols[#cols]; assert(last.label == "" and last.render, "an unlabelled column of marks")
     local tick = Fake.find(drawCell(last, rowIn(rows, "met")), "Sprite")
     local cross = Fake.find(drawCell(last, rowIn(rows, "missed")), "Sprite")
-    assert(#tick == 1 and tick[1].spriteID == 26606 and #cross == 1 and cross[1].spriteID == 25889)
+    assert(#tick == 1 and tick[1].spriteID == "MAD_MAY_16_ICON_CASE_COMPLETE" and #cross == 1 and cross[1].spriteID == "TRH190_ICON_CROSS")
 end
--- A missed requirement and the player's value are red, as in the mockup; a met one is plain text.
+-- A missed requirement and the player's value are red; a met one is plain text.
 function T.a_missed_requirement_is_red()
     local tbl = Fake.find(open("n5"), "Table")[1]; local cols, rows = tbl.options.columns, tbl.options.rows
     for i = 1, 2 do
@@ -80,7 +80,7 @@ function T.my_party_goes_to_my_group()
     assert(d.actions[2].onClick() == true and went())
     d = openWithGroup("n2"); assert(labels(d) == "Back to board" and Fake.has(d, "You are already in a group."))
 end
--- Landscape, like the mockup: the group and "Apply as" on the left, requirements and the share note on the right.
+-- Landscape: the group and "Apply as" on the left, requirements and the share note on the right.
 function T.dialog_is_two_columns()
     local d = open("n3"); local left, right
     for _, c in ipairs(Fake.find(d, "Container")) do

@@ -179,7 +179,7 @@ function T.a_change_while_closed_refreshes_the_shown_tab_when_it_opens()
     assert(count == 1, count)
     Window.Shutdown()
 end
--- Carried from Task 7: a character switch noticed by the poll resets the session before the window closes, so no
+-- A character switch noticed by the poll resets the session before the window closes, so no
 -- tab shows the last character's group to the newcomer.
 function T.a_character_switch_closes_the_window_and_forgets_the_group()
     local Mock, Poll = require("mock_api"), require("model/poll"); Fixtures.start(); Window.Open(); Fixtures.member()

@@ -1,6 +1,6 @@
--- Draws one notice. The only module that knows how a notice looks (spec 6.2), laid out like the mockup:
--- a parchment sheet pinned to the board, with the boss and the age at the right, the purpose, label/value
--- rows, then the verdict. Without the parchment picture it is a panel in the window's own colours.
+-- Draws one notice. The only module that knows how a notice looks: a parchment sheet pinned to the board,
+-- with the boss and the age at the right, the purpose, label/value rows, then the verdict. Without the
+-- parchment picture it is a panel in the window's own colours.
 local Theme = require("view/theme")
 local Check = require("model/check")
 local Format = require("model/format")
@@ -15,7 +15,7 @@ local Art = require("view/art")
 local Card = {}
 
 local LABEL_WIDTH = 64
--- Must match tools/make-board-art.py: the pin's size. (The parchment picture is about a card's size; the board
+-- The pin's size, as drawn in the parchment picture. (The parchment picture is about a card's size; the board
 -- casts the card's shadow.)
 local PIN_SIZE = 16
 -- The card's rows sit this far in from the parchment's sides and top, as a panel's padding would put them.
@@ -34,7 +34,7 @@ local function endRow(r)
     r:AddContainer({ width = 1 })
 end
 
--- A thin line across the card, as in the mockup. PrettyUI's Divider is a 60-unit sprite, so this is a
+-- A thin line across the card. PrettyUI's Divider is a 60-unit sprite, so this is a
 -- 1-unit native rectangle (made through NewComponent, like PrettyUI's own list borders) in its own container.
 -- edgeToEdge: the line's container starts at x = 0 and spans the panel's whole inner width, past the flow
 -- padding. A native rectangle is clipped by its parent, so the container itself must be that wide.
@@ -111,8 +111,8 @@ local function pin(card, palette, purpose, muted)
 end
 
 -- The green border round the group I am in, so it stands out from the cards I could apply to. Four filled
--- bars along the card's inner edges, sized against the card like the rule above: an unfilled rectangle drew
--- nothing on a card on Beta. Inside the edge, since the card clips anything past it.
+-- bars along the card's inner edges, sized against the card like the rule above, because an unfilled rectangle
+-- draws nothing on a card. Inside the edge, since the card clips anything past it.
 local BORDER = 4
 local function bar(card, x, y, xAnchor, yAnchor, w, h, wAnchor, hAnchor)
     local edge = prettyui.NewComponent(ui.Rectangle, card.content)

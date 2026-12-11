@@ -1,4 +1,5 @@
--- Screen 3: posting or editing a notice. Every value is picked; the preview card redraws on each change.
+-- The Post a notice dialog: posting or editing a notice. Every value is picked;
+-- the preview card redraws on each change.
 local Session = require("model/session")
 local Check = require("model/check")
 local Format = require("model/format")
@@ -24,7 +25,7 @@ local draft
 local start     -- "keep" (an edit, start untouched), "now", "15" or "30"
 local pending   -- the requirement being built: { type, what, value }
 
-local MAX_POINTS = 2208   -- the highest combat score in the game, from the owner on 2026-12-09
+local MAX_POINTS = 2208   -- the highest combat score in the game (checked 2026-12-09)
 
 local TYPES = {
     { label = "Level", value = "level" },
@@ -218,7 +219,7 @@ function PostView.RemoveRequirement(index)
     if redraw then redraw("requirements") end
 end
 
--- Layout, after the mockup: a label column on the left with related controls side by side, the preview on
+-- Layout: a label column on the left with related controls side by side, the preview on
 -- the right, all on one screen. Combo widths leave room for their longest starting label.
 PostView.FORM_WIDTH = 540
 local LABEL_WIDTH = 100
@@ -267,8 +268,7 @@ local function addRoles(form, b)
     local shown = #draft.seats
     if draft.purpose == "mass" then shown = math.min(shown, Bosses.MASS_KEY_SEATS) end
     -- A mass counts its other seats in the label's place on the last row of boxes ("+34 more"; the preview says
-    -- what they are). A row of its own made the form outgrow the dialog and scroll, and after the boxes the
-    -- count was cut off at the form's edge.
+    -- what they are). The count stays on that row because a row of its own makes the form taller than the dialog.
     local extra = #draft.seats - shown
     local lastRowStart = shown - (shown - 1) % ROLES_PER_ROW
     local row
@@ -414,8 +414,7 @@ local function canPin()
 end
 
 -- Cancel and Pin sit under the form, right-aligned. They are not dialog actions: PrettyUI pins those to the
--- bottom of the content, and its relayout measures them by where they already sit, so each rebuild of the
--- form pushed them further down.
+-- bottom of the content and measures them by where they already sit, so a rebuild would push them down.
 local function addActions(host)
     local row = host:AddContainer({ direction = "row" })
     row:AddContainer({ grow = 1 })
@@ -426,7 +425,7 @@ local function addActions(host)
 end
 
 -- Built once per Open. Picks then redraw only the parts they change (see refresh): every combo box builds
--- its whole dropdown up front, so rebuilding the form on each pick stalled the game for a moment.
+-- its whole dropdown up front, so rebuilding the form on each pick would stall the game.
 local function build()
     open.parts = {}
     open.form = open.window:AddContainer({})

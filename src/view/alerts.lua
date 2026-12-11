@@ -1,4 +1,4 @@
--- Screen 7: alerts over the game, shown with PrettyUI's achievement popup.
+-- Alerts over the game, shown with PrettyUI's achievement popup.
 local Session = require("model/session")
 local Worlds = require("model/worlds")
 local Bosses = require("data/bosses")

@@ -33,7 +33,7 @@ local function tableOf(page, key)
 end
 local T = {}
 function T.not_in_a_group() local page, seen = build(); assert(Fake.has(page, "You are not in a group.")); Fake.click(page, "Post a notice"); assert(seen.post) end
--- Like the mockup: Role, Player, Status; Ready in green, a few minutes in amber, Not ready dimmed, and an
+-- Role, Player, Status; Ready in green, a few minutes in amber, Not ready dimmed, and an
 -- open seat dimmed as "open on the board".
 function T.party_table()
     local page = join(build()); local t = tableOf(page, "role"); local rows = t.options.rows
@@ -42,7 +42,7 @@ function T.party_table()
     assert(rows[5].player == "open on the board" and rows[5].status == "" and rows[5].muted == true)
 end
 function T.checklist() local page = join(build()); local c = Fake.find(page, "CheckboxButton")[1].args[1]; assert(#c == 3 and c[1].text == "Hop to world 84") end
--- Messages are a list in a thin frame, as in the mockup: no header, the time dimmed and the sender in gold.
+-- Messages are a list in a thin frame, no header, the time dimmed and the sender in gold.
 function T.messages()
     local page = join(build()); local t = tableOf(page, "time"); local rows = t.options.rows
     assert(#rows == 5 and rows[1].time == "20:24" and rows[1].from == "Harrow" and rows[1].message == "Hop to world 84")
@@ -82,15 +82,15 @@ function T.ready_updates_status_and_log()
     row = tableOf(page, "role").options.rows[4]
     assert(row.status == "Ready" and row.statusColour == Theme.STATUS.ready and #tableOf(page, "time").options.rows == 6)
 end
--- Gold headings in the body font, as in the mockup, not PrettyUI's Cinzel titles.
+-- Gold headings in the body font, not PrettyUI's Cinzel titles.
 function T.headings_are_gold_text()
     local page = join(build()); assert(#Fake.find(page, "Title") == 0)
     for _, t in ipairs(Fake.find(page, "Text")) do
         if t.content == "Party - 4 / 5" or t.content == "Messages" or t.content == "Say something" then assert(t.options.colour == Theme.GOLD, t.content) end
     end
 end
--- The buttons in rows as in the mockup: four, then two; the host's three, then two.
-function T.button_rows_like_the_mockup()
+-- The buttons in rows: four, then two; the host's three, then two.
+function T.button_rows_four_then_two()
     local page = join(build()); local counts = {}
     for _, c in ipairs(Fake.find(page, "Container")) do
         local n = #Fake.find(c, "SimpleButton")
@@ -176,7 +176,7 @@ function T.host_sees_the_messages_they_send()
     answered(function(sync) sync.notice.messages = { Fixtures.myMessage(1, "starting") } end)
     log = tableOf(page, "time"); assert(#log.options.rows == 1 and log.options.rows[1].message == "Starting now")
 end
--- Landscape, like the mockups: two columns side by side.
+-- Landscape: two columns side by side.
 local function columns(page)
     for _, c in ipairs(Fake.find(page, "Container")) do
         if c.options.direction == "row" and #c.children == 2 and c.children[1].kind == "Container" and c.children[2].kind == "Container" then
@@ -402,7 +402,7 @@ function T.the_applicants_table_grows_with_a_new_applicant()
     asHost(page, function(_, apps) apps[3] = Fixtures.applicant("a_3", "Sedge", "Any role") end)
     assert(t.size and t.size[2] == 30 + 3 * 24)
 end
--- Final review 3: a sync redraws only the tables whose rows changed (each SetRows makes every cell, and the party's
+-- A sync redraws only the tables whose rows changed (each SetRows makes every cell, and the party's
 -- and applicants' buttons, again).
 local function countSetRows(page)
     local calls = {}

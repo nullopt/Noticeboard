@@ -110,7 +110,7 @@ function T.a_cancel_that_raises_still_gives_up_and_the_queue_moves_on()
     assert(g.r.error == "network" and #Mock.requests == 2 and Mock.requests[2].path == "/b")
     Http.Reset(); assert(not Http.Busy())
 end
--- Carried from Task 3: a 429 from something in front of the server (a page, not JSON) keeps its Retry-After.
+-- A 429 from something in front of the server (a page, not JSON) keeps its Retry-After.
 function T.retry_after_is_read_whatever_the_body()
     fresh(); local g = send("GET", "/sync"); Mock.answer(Mock.requests[1], { status = 429, data = "<html>Too many</html>", header = "Retry-After: 30\r\n" })
     assert(g.r.ok == false and g.r.retryAfter == 30)

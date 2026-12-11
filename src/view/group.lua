@@ -1,4 +1,4 @@
--- Screens 4 and 5: the My group tab. What it shows depends on my role: none, member or host.
+-- The My group tab. What it shows depends on my role: none, member or host.
 local Session = require("model/session")
 local Format = require("model/format")
 local Notice = require("model/notice")
@@ -20,7 +20,7 @@ local GroupView = {}
 local built
 local ticked = {}    -- step id -> true, kept across refreshes while I stay in the group they were made in
 local tickedIn       -- the notice id of that group
--- Sizes from the mockup (screen 5): table rows 24 high under a 30-unit header, messages five rows deep, the
+-- Sizes: table rows 24 high under a 30-unit header, messages five rows deep, the
 -- say buttons four to a row and the host's three.
 local ROW_HEIGHT, HEADER_HEIGHT = 24, 30
 local MESSAGE_ROWS = 5
@@ -47,7 +47,7 @@ local function act(fn, ...)
     return UiLog.Safely(fn, ...)
 end
 
--- A section heading as in the mockup: gold, in the bold body font.
+-- A section heading: gold, in the bold body font.
 local function title(host, text)
     host:AddText({ text = text, colour = Theme.GOLD, font = id.Font.MUSEO_SANS_15PT_BOLD, maxLines = 1 })
 end
@@ -68,7 +68,7 @@ local function frame(box)
     local right = rect(box, FRAME); right:SetPos(-1, 0, 1.0, 0); right:SetSize(1, 0, 0, 1.0)
 end
 
--- The line above the bottom buttons: light over dark, as in the mockup.
+-- The line above the bottom buttons: light over dark.
 local function divider(host)
     local box = host:AddContainer({ height = 2 })
     rect(box, 0x665A3AFF):SetSize(0, 1, 1.0, 0)
@@ -291,7 +291,7 @@ local function keepScroll()
     if view then chat.scrollY = view.scrollY or 0 end
 end
 
--- Messages as the mockup's framed list: no header, the time dimmed, the sender in gold.
+-- Messages as a framed list: no header, the time dimmed, the sender in gold.
 local function addMessages(column, party)
     title(column, "Messages")
     local height = ROW_HEIGHT * MESSAGE_ROWS
@@ -367,8 +367,8 @@ local function buildNone(root)
     root:AddSimpleButton("Post a notice", function() built.actions.post() end)
 end
 
--- Two columns, like the mockup (screen 5): the party on the left, the talk on the right. The party is the wider,
--- 1.4 : 1 (the owner, 2026-12-10): it has a World column, and messages are short presets.
+-- Two columns: the party on the left, the talk on the right. The party is the wider, 1.4 : 1: it has a World column,
+-- and messages are short presets.
 local function columns(root)
     local row = root:AddContainer({ direction = "row", gap = 16 })
     return row:AddContainer({ width = 300, grow = 1.4 }), row:AddContainer({ width = 360, grow = 1 })

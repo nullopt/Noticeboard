@@ -25,7 +25,7 @@ function Window.Parent()
     return ui.Interfaces:GetComponent(id.Component.TOPLEVEL_V2__GAME_AREA)
 end
 
--- The title bar carries my group's name, like the mockups, so the page itself needs no heading row, and says when
+-- The title bar carries my group's name, so the page itself needs no heading row, and says when
 -- the server cannot be reached.
 local function refreshTitle()
     if not window then return end
@@ -53,7 +53,7 @@ local function refreshOrMark(index)
     end
 end
 
--- what is Session's change: a board answer touches only the board, and the connection only the title.
+-- `what` is the change Session reported: a board answer touches only the board, and the connection only the title.
 function Window.Refresh(what)
     if what == "online" then UiLog.Safely(refreshTitle); return end
     if what == "board" then refreshOrMark(1); return end
@@ -127,7 +127,6 @@ local function build()
         gear = function(notice, applicant) UiLog.Safely(GearView.Open, Window.Parent(), notice, applicant) end,
     })
     UiLog.Write("group built")
-    -- The tab label cannot change after creation (tabs.lua has no text setter), so it shows no count.
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
     UiLog.Write("applications built")
 end
@@ -164,7 +163,7 @@ end
 function Window.IsOpen() return open end
 
 -- PrettyUI hides every window while the world map has focus by setting root.hidden, without calling onClose
--- (prettyui/src/core/world_map.lua): an open window nobody can see is not polled for.
+-- (PrettyUI's world-map handling): an open window nobody can see is not polled for.
 function Window.Visible()
     return open and window ~= nil and window.root.hidden ~= true and window.root.visibleGlobal ~= false
 end

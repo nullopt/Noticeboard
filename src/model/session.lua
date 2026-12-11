@@ -438,7 +438,7 @@ local function dropNotice(id)
     changed("board")
 end
 
--- Ruling F8: a notice I cannot see has nothing to build the values from, so nothing is sent.
+-- A notice I cannot see gives nothing to build the values from, so nothing is sent.
 function Session.Apply(noticeId, role)
     local notice = Session.FindNotice(noticeId)
     if not notice then return end

@@ -1,9 +1,9 @@
--- The player's account record, kept per display name in the plugin's database: whether they accepted the
--- sharing screen, the server key, and their settings.
+-- The player's account record, kept per display name in the plugin's database: the version of the sharing
+-- screen they accepted, the server key, and their settings.
 local Account = {}
 
--- The number of the sharing screen's text. It goes up whenever what the plugin reads or sends changes, or what
--- the screen tells players about it (4: it names Cloudflare and says a posted notice is public).
+-- The version of the sharing screen's text. It goes up whenever what the plugin reads or sends changes, or what
+-- the screen tells players about it, so players who accepted an older text are asked again.
 Account.SHARING_VERSION = 4
 
 local DEFAULTS = { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }

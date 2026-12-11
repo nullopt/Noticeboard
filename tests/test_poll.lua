@@ -161,7 +161,7 @@ function T.slow_down_waits_as_long_as_told()
     Mock.answer(last(), { status = 429, data = '{"error":"slow_down"}', header = "Retry-After: 30" }); Poll.SetTab(2)
     run(1440); assert(count() == at); run(120); assert(count() == at + 1)
 end
--- Carried from Task 3: a 429 whose body is not the server's JSON (a proxy's page) still waits as long as told.
+-- A 429 whose body is not the server's JSON (a proxy's page) still waits as long as told.
 function T.slow_down_from_a_page_that_is_not_json_waits_as_long_as_told()
     start(); Poll.Start(); run(30); local at = count()
     Mock.answer(last(), { status = 429, data = "<html>Too many requests</html>", header = "Retry-After: 30" }); Poll.SetTab(2)
@@ -171,7 +171,7 @@ function T.the_refresh_button_is_held_to_once_in_five_seconds()
     start(); Poll.Start(); run(30); answerSync(); run(30); answerBoard(); local at = count()
     Poll.RefreshBoard(); run(60); assert(count() == at); run(250); Poll.RefreshBoard(); run(30); assert(count() == at + 1)
 end
--- Ruling G1 (F18): a board pace of 0 schedules nothing; the board comes only when asked for.
+-- A board pace of 0 schedules nothing; the board comes only when asked for.
 function T.a_board_pace_of_0_fetches_the_board_only_when_asked()
     start(); Poll.Start(); run(30); answerSync(); run(30)
     local board = Fixtures.board(); board.nextPollSeconds = 0
@@ -254,7 +254,7 @@ function T.nothing_follows_a_late_answer()
     Mock.answer(last(), { status = 200, data = Json.Encode({ sync = Fixtures.sync(hosting({ meets("a_2", "Quillon") })) }) })
     assert(count() == at and #Session.Applicants() == 1); run(600); assert(count() == at)   -- the state is taken, and nothing is sent
 end
--- Ruling F28 (G3): a poll answered no_key after the window closed registers and repeats once, as the same call;
+-- A poll answered no_key after the window closed registers and repeats once, as the same call;
 -- its answer starts nothing more.
 function T.a_late_no_key_repeats_once_and_starts_nothing_more()
     start(); Poll.Start(); run(30); Poll.Stop()
@@ -266,7 +266,7 @@ function T.a_hidden_window_does_not_poll()
     start(); local visible = false; Poll.VisibleWhen(function() return visible end); Poll.Start(); run(600); assert(count() == 0)
     visible = true; run(30); assert(count() == 1)
 end
--- Final review 5: a sync answer that arrives after the window was hidden starts no follow-up (an auto-accept or
+-- A sync answer that arrives after the window was hidden starts no follow-up (an auto-accept or
 -- values); the next answer once it is seen again does.
 function T.a_sync_answered_while_hidden_starts_no_follow_up()
     start(); local visible = true; Poll.VisibleWhen(function() return visible end); Poll.Start(); run(30); assert(count() == 1)
@@ -275,7 +275,7 @@ function T.a_sync_answered_while_hidden_starts_no_follow_up()
     visible = true; run(300); assert(count() == 2 and last().path:find("^/sync")); Mock.answer(last(), { status = 204 })
     assert(count() == 3 and last().path == "/applications/a_1/accept")
 end
--- Final review 7: a Retry-After longer than ten minutes waits ten minutes.
+-- A Retry-After longer than ten minutes waits ten minutes.
 function T.a_long_retry_after_waits_ten_minutes_at_most()
     start(); Poll.Start(); run(30); local at = count()
     Mock.answer(last(), { status = 429, data = '{"error":"slow_down"}', header = "Retry-After: 86400" }); Poll.SetTab(2)
@@ -343,7 +343,7 @@ function T.switching_character_resets()
     Mock.player = { name = "Other", levels = {} }; run(300)
     assert(count() == at and lost == 1 and Session.Me().name == "Other" and Session.Ready() == "consent" and Mock.subscribers.Logic["noticeboard-poll"] == nil)
 end
--- Carried from Task 7: the newcomer never sees the last character's group; the reset comes before OnLost.
+-- The newcomer never sees the last character's group; the reset comes before OnLost.
 function T.switching_character_forgets_the_group_before_anyone_is_told()
     start(); local role; Poll.OnLost(function() role = Session.Role() end); Poll.Start(); run(30)
     answerSync({ notice = Fixtures.party("n1", "member", { seat = 4 }), nextPollSeconds = 3 }); assert(Session.Role() == "member")

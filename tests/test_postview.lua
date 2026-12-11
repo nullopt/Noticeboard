@@ -93,7 +93,7 @@ function T.edit_keeps_its_world_when_the_friends_list_is_unreadable()
     Mock.friendsWorld = nil; local dlg = PostView.Open({}, Session.MyNotice()); Fake.click(dlg, "Save changes")
     assert(last().path == "/notices/n_mine/edit" and body().world == world); answered(); assert(Session.MyNotice().world == world)
 end
--- One screen, like the mockup: a label column with related controls side by side.
+-- One screen: a label column with related controls side by side.
 local function rowsWith(dlg, kind, count)
     local found = {}
     for _, c in ipairs(Fake.find(dlg, "Container")) do

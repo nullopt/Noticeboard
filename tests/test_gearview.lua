@@ -54,8 +54,8 @@ function T.requirement_results_are_ticked_or_crossed()
     a.values.points = nil; a.values.gear = { Weapon = 100 }   -- the server sends no gear values, so the test sets them
     local tbl = Fake.find(GearView.Open({}, notice, a).window, "Table")[1]; local cols, row = tbl.options.columns, tbl.options.rows[1]
     local function cellOf(i) local h = drawCell(cols[i], row); return Fake.find(h, "Sprite")[1], Fake.find(h, "Text")[1] end
-    local mark, text = cellOf(1); assert(mark.spriteID == 25889 and text.content == "4" and text.rgba == Theme.RESULT.missed, "missed")
-    mark, text = cellOf(2); assert(mark.spriteID == 26606 and text.content == "Tier 100" and text.rgba == Theme.TEXT, "met")
+    local mark, text = cellOf(1); assert(mark.spriteID == "TRH190_ICON_CROSS" and text.content == "4" and text.rgba == Theme.RESULT.missed, "missed")
+    mark, text = cellOf(2); assert(mark.spriteID == "MAD_MAY_16_ICON_CASE_COMPLETE" and text.content == "Tier 100" and text.rgba == Theme.TEXT, "met")
     mark, text = cellOf(3); assert(mark == nil and text.content == "not checked" and text.rgba == Theme.MUTED, "unchecked")
     -- the value starts after the mark, so the two never overlap
     local m1, t1 = cellOf(1); assert(t1.pos[1] >= m1.pos[1] + m1.size[1])
@@ -66,7 +66,7 @@ function T.backpack_is_seven_by_four_with_counts()
 end
 function T.worn_has_twelve_slots_in_the_body_layout()
     local w = open(1).window; assert(#Fake.find(w, "ItemSlot") == 12 and slotAt(w, 1, 1) == nil, "no aura slot")
-    -- the owner's own preset, as logged on Beta
+    -- a preset as logged on Beta
     local weapon, legs, body, head, pocket = slotAt(w, 3, 1), slotAt(w, 4, 2), slotAt(w, 3, 2), slotAt(w, 1, 2), slotAt(w, 1, 3)
     assert(weapon.args[1].id == 53426 and legs.args[1].id == 56136 and body.args[1].id == 56118 and head.args[1].id == 56130
         and pocket.args[1].id == 52494)
@@ -151,7 +151,7 @@ function T.sources_are_worded_without_verified()
         == "Magic from the hiscores. Ranged checked by their plugin.")
     assert(GearView.SourcesLine({}) == "")
 end
--- Ruling N10: kill counts, times and points always come from the applicant's plugin, and the window says so.
+-- Kill counts, times and points always come from the applicant's plugin, and the window says so.
 function T.kills_time_and_points_are_worded_as_checked_by_their_plugin()
     local line = "Kill count, best time and points were checked by their plugin."
     assert(GearView.SourcesLine({ kills = { amascut = 412 } }) == line and GearView.SourcesLine({ points = 10 }) == line)

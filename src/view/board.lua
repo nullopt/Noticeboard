@@ -1,4 +1,4 @@
--- Screen 1: the board. Filters along the top, notices four to a row, best match first.
+-- The board tab. Filters along the top, notices four to a row, best match first.
 local Session = require("model/session")
 local Board = require("model/board")
 local Card = require("view/card")
@@ -18,7 +18,7 @@ local BoardView = {}
 local CARDS_PER_ROW = 4
 BoardView.MAX_CARDS = 24
 local COUNTDOWN_WIDTH = 130
--- The mockup's drop shadow under each card (0 6px 12px): resources/shadow.png is the card's size plus `blur`
+-- The drop shadow under each card (offset 6, blur 12): resources/shadow.png is the card's size plus `blur`
 -- on every side, laid `drop` lower than the card.
 local SHADOW = { blur = 12, drop = 6 }
 local ANY = "any"
@@ -116,9 +116,8 @@ local function addFilters(page, actions, state)
     return filterArea
 end
 
--- The cork board the notices are pinned to, as in the mockup: the tiled cork picture (if the client has
--- loaded it) in a dark wood frame. The mockup also shades the cork toward the frame; edge strips drew pale and
--- dark bands with a line at their inner edge on Beta, and the owner preferred the plain cork (2026-12-10).
+-- The cork board the notices are pinned to: the tiled cork picture (if the client has loaded it) in a dark
+-- wood frame. The cork is plain, not shaded toward the frame.
 -- Made once per Build; Refresh only redraws the cards. Returns the board, the grid column the rows go in, and
 -- the cork's own pictures, which go back behind the shadows.
 local function addCork(page)
@@ -304,7 +303,7 @@ local function drawSlots(shown, now)
             end
         end
     end
-    -- Moving each shadow to the back put it behind the cork: send the cork back again.
+    -- Sending each shadow to the back puts it behind the cork, so the cork goes back again.
     if cast then
         for _, back in ipairs(built.backs) do
             back:MoveToBack()

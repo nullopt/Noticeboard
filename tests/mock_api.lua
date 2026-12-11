@@ -73,7 +73,7 @@ function Mock.install()
     end
     ui = { Interfaces = { GetComponent = getComponent }, AlignMode = selfNamed(), Rectangle = { name = "Rectangle" }, Sprite = { name = "Sprite" }, Model = { name = "Model" }, Text = { name = "Text" }, Margin = { new = function(...) return { ... } end },
            ModelType = selfNamed(), ComponentType = selfNamed() }
-    id = { Component = selfNamed(), Interface = selfNamed(), Sprite = selfNamed(), Font = selfNamed() }
+    id = { Component = selfNamed(), Interface = selfNamed(), Sprite = selfNamed(), Font = selfNamed(), Obj = selfNamed() }
     config = { Obj = { FromID = function(n) return { id = n, name = "obj " .. n } end }, Inv = selfNamed() }
     -- Inventories by config name ("INV", "WORN"); fill with Mock.setInv.
     Mock.invs = {}

@@ -8,7 +8,7 @@ local Window = require("view/window")
 local T = {}
 -- Tests run in name order: this one first, before anything opens the window.
 function T.a_no_request_before_the_window_opens() Mock.fire("Logic", { logicTick = 10 }); assert(#Mock.requests == 0) end
--- Final review 4, the promise to Jagex: a window nobody can see sends nothing, through the real wiring (PrettyUI hides
+-- The promise to Jagex: a window nobody can see sends nothing, through the real wiring (PrettyUI hides
 -- every window while the world map has focus, without closing it). Ticks the poll loop and answers each request it
 -- sends; returns the last tick.
 local Json = require("net/json")
@@ -39,7 +39,7 @@ function T.open_starts_polling_and_close_stops_it()
     Window.Open(); Mock.fire("Logic", { logicTick = 50 }); assert(#Mock.requests >= 1)
     Window.Close(); assert(Mock.subscribers.Logic["noticeboard-poll"] == nil)
 end
--- Ruling F16: each of the next two ends with a sync that leaves the group, so the open_* tests after them by name
+-- Each of the next two ends with a sync that leaves the group, so the open_* tests after them by name
 -- still find no group.
 function T.message_alerts_are_silent_on_the_group_tab()
     local Session = require("model/session"); Window.Open(); Fixtures.member()

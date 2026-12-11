@@ -3,7 +3,7 @@ local Stats = require("model/stats")
 local T = {}
 local function read(vars) Mock.vars = vars; return Stats.Read() end
 
--- The owner's own values, as a probe read them on Beta on 2026-12-09 (Vorago's first two were set by hand).
+-- Values as a probe read them on Beta on 2026-12-09 (Vorago's first two were set by hand).
 local PROBED = {
     BSLAY_KILLS_AMASCUT_BOSS = 34, BSLAY_KILLS_AMASCUT_BOSS_HARDMODE = 1000,
     BSLAY_KILLS_VORAGO = 123, BSLAY_KILLS_VORAGO_HARDMODE = 297,

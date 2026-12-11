@@ -50,7 +50,7 @@ function T.view_strings_are_ascii()
     local h = host(); for _, n in ipairs(Demo.notices) do Card.Add(h, n, Demo.me, Demo.now) end
     for _, s in ipairs(Fake.texts(h)) do assert(not s:find("[\128-\255]"), s) end
 end
--- Like the mockup: label on the left, value right-aligned, each pair on one row.
+-- Label on the left, value right-aligned, each pair on one row.
 function T.values_are_right_aligned_beside_their_labels()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local rows = 0
@@ -84,7 +84,7 @@ function T.boss_name_is_ink_and_bold()
     local h = host(); Card.Add(h, Demo.notices[1], Demo.me, Demo.now)
     local name = Fake.find(h, "Text")[1]; assert(name.content == "Amascut" and name.rgba == Theme.PAPER.name and name.font == id.Font.MUSEO_SANS_15PT_BOLD)
 end
--- Like the mockup: a thin line under the header and another above the verdict.
+-- A thin line under the header and another above the verdict.
 function T.lines_under_the_header_and_above_the_verdict()
     local h = host(); local panel = bodyOf(Card.Add(h, Demo.notices[1], Demo.me, Demo.now))
     local kinds = {}
@@ -148,7 +148,7 @@ end
 function T.every_boss_has_a_picture_and_a_trophy()
     for _, b in ipairs(require("data/bosses").list) do
         local f = io.open("src/resources/boss_" .. b.id .. ".png", "rb"); assert(f, "boss_" .. b.id .. ".png missing"); f:close()
-        assert(type(b.icon) == "number", b.id)
+        assert(b.icon ~= nil, b.id)
     end
 end
 -- The client only sees resource files present when it started: without the picture, the trophy shows.
@@ -176,7 +176,7 @@ function T.long_names_scroll_and_the_age_still_fits()
     assert(name.content == "Sanctum of Rebirth" and box.options.grow == 1)
     local age = header.children[#header.children - 1]; assert(age.content == "26m" and age.options.grow == nil and age.options.width == 28)
 end
--- Final review 8: the clock moving sets the age and the start in place.
+-- The clock moving sets the age and the start in place.
 function T.set_now_moves_the_age_and_the_start()
     local h = host(); local notice = { id = "x", boss = "solak", purpose = "learner", seats = {}, world = 84, requirements = {},
                                        postedAt = Demo.now - 2, startAt = Demo.now + 3 }

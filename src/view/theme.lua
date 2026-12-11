@@ -9,14 +9,14 @@ Theme.RULE = 0x6B5530FF   -- the thin lines on a card, like the table border
 Theme.OUTLINE = 0x6FCF6FFF   -- around a worn slot a requirement is about
 Theme.MINE = 0x2E7D32FF   -- round the card of the group I am in: 3.5:1 on parchment, so it reads as a border
 Theme.TONE ={ good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
--- A party member's status, as in the mockup: Ready, or a few minutes away (Not ready is MUTED).
+-- A party member's status: Ready, or a few minutes away (Not ready is MUTED).
 Theme.STATUS = { ready = 0x9FDF7AFF, soon = 0xF0B35AFF }
--- A requirement's result in a table, as in the mockup: plain when met, red when missed, dimmed when not checked.
+-- A requirement's result in a table: plain when met, red when missed, dimmed when not checked.
 Theme.RESULT = { met = Theme.TEXT, missed = 0xEE7B6CFF, unchecked = Theme.MUTED }
 Theme.PURPOSE = { learner = 0x4F9A45FF, experienced = 0x3F79B8FF, speed = 0xC8402FFF, achievements = 0x7B5AB8FF,
                   hunt = 0xC28A1CFF, mass = 0x6B7A8FFF }
 -- How a notice card is coloured. PAPER: dark ink on parchment. Every text colour reaches WCAG 2.2 AA
--- contrast (4.5:1) on the parchment's darkest pixel (tests/test_card.lua); the rule is decoration.
+-- contrast (4.5:1) on the parchment's darkest pixel; the rule is decoration.
 -- PANEL: the window's own colours, for a card drawn as a panel when the parchment picture is not loaded.
 -- shadowed: the client's black text shadow helps light text on dark panels but smudges ink on paper.
 Theme.PAPER = {
@@ -27,7 +27,7 @@ Theme.PAPER = {
 }
 Theme.PANEL = { text = Theme.TEXT, muted = Theme.MUTED, name = Theme.GOLD, rule = Theme.RULE, tone = Theme.TONE,
                 purpose = Theme.PURPOSE, shadowed = true }
--- The cork board behind the notices, as in the mockup: an 8-unit dark wood frame with 12 units of cork inside it
+-- The cork board behind the notices: an 8-unit dark wood frame with 12 units of cork inside it
 -- (16 at the top), with 12 between cards and 16 between rows. Each card
 -- casts a shadow onto the cork (view/board.lua).
 Theme.FRAME = 0x55351BFF

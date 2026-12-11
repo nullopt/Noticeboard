@@ -1,6 +1,5 @@
 -- The plugin's log. Builds, opens and errors go to PersistentDB "ui_report", because the in-game console
--- cannot be copied. Read it with: python tools/read-report.py ui_report
--- The client may only write the database when the plugin is disabled or the client closes.
+-- cannot be copied. The client may only write the database when the plugin is disabled or the client closes.
 local UiLog = {}
 
 local REPORT_KEY, MAX_LINES = "ui_report", 200
@@ -24,7 +23,8 @@ local function describe(err)
     return tostring(err)
 end
 
--- Runs fn(...): an error is printed and logged with its traceback, never raised. Returns whether fn succeeded.
+-- Runs fn(...): an error is printed and logged with its traceback when the client offers one,
+-- never raised. Returns whether fn succeeded.
 function UiLog.Safely(fn, ...)
     local args = { n = select("#", ...), ... }
     local ok, err = xpcall(function() return fn(unpackArgs(args, 1, args.n)) end, describe)

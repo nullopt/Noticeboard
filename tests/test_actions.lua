@@ -118,7 +118,7 @@ function T.delete_everything_clears_the_plugins_log()
     assert(Mock.db.ui_report == nil, "the log is gone: " .. tostring(Mock.db.ui_report))
     UiLog.Write("after"); assert(not tostring(Mock.db.ui_report):find("before", 1, true), "the old lines do not come back")
 end
--- Final review 6: the server knows no account for my key (no_key), so there is nothing left there to delete: the
+-- The server knows no account for my key (no_key), so there is nothing left there to delete: the
 -- account is forgotten here too, without registering and without an error.
 function T.delete_everything_refused_for_an_unknown_key_forgets_the_account()
     start("host"); local done = false; Session.DeleteEverything(function() done = true end); local before = #Mock.requests

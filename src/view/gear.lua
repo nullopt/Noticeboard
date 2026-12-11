@@ -15,7 +15,7 @@ local SLOT = 40        -- PrettyUI's ItemSlot size
 local OUTLINE = 2      -- the outline's width; slots sit this far in from the worn box's edge
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 local REQUIREMENTS_PER_ROW = 4
--- The backpack laid out 7 wide and 4 tall, as the owner keeps it in game. PrettyUI fills the grid row by
+-- The backpack laid out 7 wide and 4 tall, the game's default layout. PrettyUI fills the grid row by
 -- row, so slot order matches the game's. PACK_GAP is PrettyUI's default ItemGrid gap.
 local PACK_COLUMNS, PACK_ROWS, PACK_GAP = 7, 4, 2
 

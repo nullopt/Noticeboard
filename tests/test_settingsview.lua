@@ -119,7 +119,7 @@ local Account, Json = require("model/account"), require("net/json")
 local function ticks(view)
     local out = {}; for _, c in ipairs(Fake.find(view, "CheckboxButton")[1].args[1]) do out[c.value] = c.selected end; return out
 end
--- Final review 1: another character logs in while the board window is shut, so nothing has asked who is playing.
+-- Another character logs in while the board window is shut, so nothing has asked who is playing.
 -- A tick is theirs (only the box clicked: the others on screen were the last character's), the view then shows
 -- their ticks, and an application sends what they chose.
 function T.a_tick_after_switching_character_is_the_new_characters()
