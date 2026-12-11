@@ -25,7 +25,7 @@ local ANY = "any"
 -- A fresh table each time: PrettyUI writes layout results into the options it is given.
 local function cardLayout() return { width = Theme.CARD_MIN_WIDTH, grow = 1 } end
 
-local built        -- { page, actions, filterRow, cork, backs, grid, rows, shadows, times }
+local built        -- { page, actions, filterRow, counter, countLine, countdown, cork, backs, grid, message, rows }
 local filters = {}
 local lastSeconds   -- the last countdown given, so a rebuilt board starts with it
 
@@ -119,7 +119,7 @@ end
 -- The cork board the notices are pinned to, as in the mockup: the tiled cork picture (if the client has
 -- loaded it) in a dark wood frame. The mockup also shades the cork toward the frame; edge strips drew pale and
 -- dark bands with a line at their inner edge on Beta, and the owner preferred the plain cork (2026-12-10).
--- Made once per Build; Refresh only rebuilds the rows. Returns the board, the grid column the rows go in, and
+-- Made once per Build; Refresh only redraws the cards. Returns the board, the grid column the rows go in, and
 -- the cork's own pictures, which go back behind the shadows.
 local function addCork(page)
     local cork = page:AddContainer({ gap = 0 })
@@ -136,24 +136,39 @@ local function addCork(page)
     return cork, Art.Inset(cork, { side = inset.side, top = inset.top, bottom = inset.bottom, gap = Theme.ROW_GAP }), backs
 end
 
--- One shadow on the cork under each of the first `count` cards. A card clips what it holds, so the cork lays
--- the shadows out itself. The cards share each row equally, so card k of a row starts at
+-- The shadow on the cork under the card in slot `index` (counted from 0). A card clips what it holds, so the cork
+-- lays the shadows out itself. The cards share each row equally, so card k of a row starts at
 -- side + k * (width + gap), where width = (corkWidth - 2 * side - (n - 1) * gap) / n: a fixed offset plus k/n
 -- of the cork's width. Anchored that way, the shadows follow the cards when the window is resized.
-local function castShadows(count)
-    local image = Art.Image("shadow")
-    if not image then return end
+local function castShadow(index, image)
     local n, side, top = CARDS_PER_ROW, Theme.CORK_INSET.side, Theme.CORK_INSET.top
     local gap, height, blur = Theme.CARD_GAP, Theme.CARD_HEIGHT, SHADOW.blur
-    for i = 0, count - 1 do
-        local k, r = i % n, math.floor(i / n)
-        local shadow = Art.Backdrop(built.cork, image)
-        shadow:SetPos(side - 2 * k * side / n + k * gap / n - blur, top + r * (height + Theme.ROW_GAP) - blur + SHADOW.drop, k / n, 0)
-        shadow:SetSize(-2 * side / n - (n - 1) * gap / n + 2 * blur, height + 2 * blur, 1 / n, 0)
-        built.shadows[#built.shadows + 1] = shadow
-    end
-    -- Moving each shadow to the back put it behind the cork: send the cork back again.
-    for _, back in ipairs(built.backs) do back:MoveToBack() end
+    local k, r = index % n, math.floor(index / n)
+    local shadow = Art.Backdrop(built.cork, image)
+    local x = side - 2 * k * side / n + k * gap / n - blur
+    shadow:SetPos(x, top + r * (height + Theme.ROW_GAP) - blur + SHADOW.drop, k / n, 0)
+    shadow:SetSize(-2 * side / n - (n - 1) * gap / n + 2 * blur, height + 2 * blur, 1 / n, 0)
+    return shadow
+end
+
+-- What the board shows in place of the rows when no card is shown, in a holder first in the grid. Without a
+-- message it is empty, and with no gap after it, it moves no row. No ink colour reaches WCAG AA contrast on the
+-- speckled cork, so the message goes on a parchment slip; without the picture it is plain text in the window's
+-- own colour.
+local function addMessage(grid)
+    local message = { signature = "" }
+    message.holder = Holder.Add(grid, function(inner)
+        if not message.text then return end
+        local paper = Art.Image("parchment")
+        if paper then
+            Art.Backdrop(inner, paper)
+            Art.Inset(inner, { side = 14, top = 10, bottom = 10 })
+                :AddText({ text = message.text, colour = Theme.PAPER.text, shadowed = false })
+        else
+            inner:AddText(message.text)
+        end
+    end, { marginBottom = 0 })
+    return message
 end
 
 function BoardView.Build(page, actions)
@@ -162,9 +177,10 @@ function BoardView.Build(page, actions)
         if built.cork then built.cork:Destroy() end
     end
     filters = {}
-    built = { page = page, actions = actions, rows = {}, shadows = {}, times = {} }
+    built = { page = page, actions = actions, rows = {} }
     built.filterRow = addFilters(page, actions, built)
     built.cork, built.grid, built.backs = addCork(page)
+    built.message = addMessage(built.grid)
     BoardView.Refresh()
 end
 
@@ -177,14 +193,48 @@ end
 
 local function logLayout(count)
     UiLog.Write(string.format("board refresh: %d notices, filters %s, cork %s, row1 %s",
-        count, geometry(built.filterRow), geometry(built.cork), geometry(built.rows[1])))
+        count, geometry(built.filterRow), geometry(built.cork), geometry(built.rows[1] and built.rows[1].container)))
 end
 
-local function clearGrid()
-    for _, shadow in ipairs(built.shadows) do shadow:Destroy() end
-    built.shadows = {}
-    for _, row in ipairs(built.rows) do row:Destroy() end
-    built.rows, built.times = {}, {}
+-- One card's place in a row: a holder that draws slot.shown, or nothing to pad a short last row so every card
+-- keeps a quarter of the width. A new slot starts empty, so a row is never left part made; its card is drawn
+-- after. slot.times is what Card.SetNow updates on its card.
+local function addSlot(row)
+    local slot = { signature = "" }
+    slot.holder = Holder.Add(row, function(inner)
+        slot.times = nil
+        local shown = slot.shown
+        if not shown then return end
+        local _, times = Card.Add(inner, shown.notice, shown.me, shown.now, built.actions.openNotice, nil, shown.mine)
+        slot.times = times
+    end, cardLayout())
+    return slot
+end
+
+local function addRow()
+    local row = { container = built.grid:AddContainer({ direction = "row", gap = Theme.CARD_GAP }), slots = {} }
+    for k = 1, CARDS_PER_ROW do
+        row.slots[k] = addSlot(row.container)
+    end
+    built.rows[#built.rows + 1] = row
+end
+
+local function dropLastRow()
+    local row = table.remove(built.rows)
+    for _, slot in ipairs(row.slots) do
+        if slot.shadow then slot.shadow:Destroy() end
+    end
+    row.container:Destroy()
+end
+
+-- Draws a part again when what it shows (its signature) changed, and says whether it did. The signature is
+-- cleared while the part draws, so a draw that fails is tried again on the next refresh.
+local function redrawIfChanged(part, signature)
+    if part.signature == signature then return false end
+    part.signature = nil
+    Holder.Redraw(part.holder)
+    part.signature = signature
+    return true
 end
 
 -- The group I am in: the notice I host, or the one whose party I joined. Returns its ID and what its card says.
@@ -207,20 +257,60 @@ local function emptyMessage(unfiltered)
     return "No notices match these filters."
 end
 
--- What the grid would draw, as a string: if it equals the last one, no card needs redrawing. Only the cards shown
--- count (or, with none, the message instead); the count line has its own holder, and the ages and starts are set
+-- What a card draws, as a string: while it stays the same, its slot needs no redraw. The ages and starts are set
 -- in place.
-local function signatureOf(shown, me)
-    if #shown == 0 then return emptyMessage(#Session.BoardNotices()) end
-    local parts = {}
-    for _, n in ipairs(shown) do
-        local seats = {}
-        for i, seat in ipairs(n.seats or {}) do seats[i] = tostring(seat.role) .. (seat.member and "+" or "-") end
-        local verdict = Check.Verdict(Check.All(n, me))
-        parts[#parts + 1] = table.concat({ tostring(n.id), tostring(n.version), table.concat(seats, ","), verdict,
-            mineLabel(n) or "" }, "|")
+local function signatureOf(notice, me, mine)
+    local seats = {}
+    for i, seat in ipairs(notice.seats or {}) do
+        seats[i] = tostring(seat.role) .. (seat.member and "+" or "-")
     end
-    return table.concat(parts, ";")
+    local verdict = Check.Verdict(Check.All(notice, me))
+    local parts = { tostring(notice.id), tostring(notice.version), table.concat(seats, ","), verdict, mine or "" }
+    return table.concat(parts, "|")
+end
+
+-- Adds rows at the end, or drops them from the end, until there are `count`. Says whether any changed.
+local function fitRows(count)
+    local changed = #built.rows ~= count
+    while #built.rows < count do
+        addRow()
+    end
+    while #built.rows > count do
+        dropLastRow()
+    end
+    return changed
+end
+
+-- Redraws the slots whose card changed and sets the clock on the rest; a slot casts a shadow while it holds a
+-- card. Says whether any slot was redrawn.
+local function drawSlots(shown, now)
+    local image = Art.Image("shadow")
+    local changed, cast = false, false
+    for r, row in ipairs(built.rows) do
+        for k, slot in ipairs(row.slots) do
+            local index = (r - 1) * CARDS_PER_ROW + k
+            slot.shown = shown[index]
+            if redrawIfChanged(slot, slot.shown and slot.shown.signature or "") then
+                changed = true
+            elseif slot.times then
+                Card.SetNow(slot.times, now)
+            end
+            if slot.shown and image and not slot.shadow then
+                slot.shadow = castShadow(index - 1, image)
+                cast = true
+            elseif not slot.shown and slot.shadow then
+                slot.shadow:Destroy()
+                slot.shadow = nil
+            end
+        end
+    end
+    -- Moving each shadow to the back put it behind the cork: send the cork back again.
+    if cast then
+        for _, back in ipairs(built.backs) do
+            back:MoveToBack()
+        end
+    end
+    return changed
 end
 
 function BoardView.Refresh()
@@ -228,52 +318,24 @@ function BoardView.Refresh()
     local me, now = Session.Me(), Session.Now()
     local sorted = Board.Sort(Board.Filter(Session.BoardNotices(), filters, me), me, (myGroup()))
     local total = #sorted
-    local notices = {}
-    for i = 1, math.min(total, BoardView.MAX_CARDS) do notices[i] = sorted[i] end
     local countLine = total > BoardView.MAX_CARDS and ("Showing " .. BoardView.MAX_CARDS .. " of " .. total) or nil
     if countLine ~= built.countLine then
         built.countLine = countLine
         Holder.Redraw(built.counter)
     end
-    local signature = signatureOf(notices, me)
-    if signature == built.signature then
-        for _, times in ipairs(built.times) do Card.SetNow(times, now) end
-        return
+    local shown = {}
+    for i = 1, math.min(total, BoardView.MAX_CARDS) do
+        local notice = sorted[i]
+        local mine = mineLabel(notice)
+        shown[i] = { notice = notice, me = me, now = now, mine = mine, signature = signatureOf(notice, me, mine) }
     end
-    clearGrid()
-    if #notices == 0 then
-        -- In a container: destroying added text directly would leave its space in the layout. No ink colour
-        -- reaches WCAG AA contrast on the speckled cork, so the message goes on a parchment slip; without the
-        -- picture it is plain text in the window's own colour.
-        local message = emptyMessage(#Session.BoardNotices())
-        local empty = built.grid:AddContainer({})
-        local paper = Art.Image("parchment")
-        if paper then
-            Art.Backdrop(empty, paper)
-            Art.Inset(empty, { side = 14, top = 10, bottom = 10 })
-                :AddText({ text = message, colour = Theme.PAPER.text, shadowed = false })
-        else
-            empty:AddText(message)
-        end
-        built.rows[1] = empty
-    end
-    for i = 1, #notices, CARDS_PER_ROW do
-        local row = built.grid:AddContainer({ direction = "row", gap = Theme.CARD_GAP })
-        built.rows[#built.rows + 1] = row
-        for j = i, i + CARDS_PER_ROW - 1 do
-            -- Empty containers pad a short last row so every card keeps a quarter of the width.
-            if notices[j] then
-                local _, times = Card.Add(row, notices[j], me, now, built.actions.openNotice, cardLayout(), mineLabel(notices[j]))
-                built.times[#built.times + 1] = times
-            else
-                row:AddContainer(cardLayout())
-            end
-        end
-    end
-    castShadows(#notices)
+    local changed = fitRows(math.ceil(#shown / CARDS_PER_ROW))
+    built.message.text = #shown == 0 and emptyMessage(#Session.BoardNotices()) or nil
+    changed = redrawIfChanged(built.message, built.message.text or "") or changed
+    changed = drawSlots(shown, now) or changed
+    if not changed then return end
     built.grid:RefreshLayout()
-    logLayout(#notices)
-    built.signature = signature
+    logLayout(#shown)
 end
 
 return BoardView

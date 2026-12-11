@@ -76,8 +76,20 @@ function T.rows_fit_the_narrowest_window()
         end
     end
 end
+-- The row a card sits in: each card fills a slot of its own, and the slots share the row.
+local function rowOf(card)
+    local node = card.parent
+    while node.options.direction ~= "row" do
+        node = node.parent
+    end
+    return node
+end
 function T.cards_share_a_row_equally()
-    for _, p in ipairs(cards(build())) do assert(p.options.grow == 1, "cards grow") end
+    for _, p in ipairs(cards(build())) do
+        for _, slot in ipairs(rowOf(p).children) do
+            assert(slot.options.grow == 1, "slots grow")
+        end
+    end
 end
 -- The native combo box sorts by label; entries with an `order` keep it (17-field-controls-api.md).
 function T.all_and_any_stay_first()
@@ -146,7 +158,8 @@ function T.cork_and_frame_behind_the_grid()
     assert(frame.clickthrough and frame.size[3] == 1.0 and frame.size[4] == 1.0)
 end
 function T.cork_shows_between_cards()
-    local page = build(); local row = cards(page)[1].parent
+    local page = build()
+    local row = rowOf(cards(page)[1])
     assert(row.options.gap == 12 and row.parent.options.gap == 16)
 end
 -- Refreshing rebuilds the cards only: the cork and frame stay, so they do not pile up.
@@ -255,16 +268,22 @@ function T.draws_at_most_24_cards()
     local page = build(); take(bigBoard(300)); assert(#cards(page) == 24 and Fake.has(page, "Showing 24 of 300"))
     take(bigBoard(10)); assert(#cards(page) == 10 and not Fake.has(page, "Showing 24 of 300"))
 end
-function T.unchanged_board_is_not_redrawn()
-    local page = build(); local first = cards(page)[1]; take(Fixtures.board()); assert(cards(page)[1] == first)
-    local board = Fixtures.board(); board.notices[4].seats[3].taken = true; take(board); assert(cards(page)[1] ~= first and #cards(page) == 8)
-end
--- Final review 8: the clock moving redraws no card; each card's age and start are set in place.
 local function cardOf(page, bossName)
     for _, c in ipairs(cards(page)) do
         for _, t in ipairs(Fake.texts(c)) do if t == bossName then return c end end
     end
 end
+function T.unchanged_board_is_not_redrawn()
+    local page = build()
+    local zamorak = cardOf(page, "Zamorak")
+    take(Fixtures.board())
+    assert(cardOf(page, "Zamorak") == zamorak)
+    local board = Fixtures.board()
+    board.notices[4].seats[3].taken = true
+    take(board)
+    assert(cardOf(page, "Zamorak") ~= zamorak and #cards(page) == 8)
+end
+-- Final review 8: the clock moving redraws no card; each card's age and start are set in place.
 function T.ages_and_starts_move_in_place()
     local page = build(); local before = cards(page); local croesus, solak = cardOf(page, "Croesus"), cardOf(page, "Solak")
     assert(Fake.has(croesus, "20m") and not Fake.has(solak, "Now"))   -- Solak starts four minutes from now
@@ -352,7 +371,7 @@ function T.my_notice_counts_in_the_cap()
     local page = build(); take(bigBoard(24)); Fixtures.host(); BoardView.Refresh()
     assert(#cards(page) == 24 and Fake.has(page, "Showing 24 of 25"))
 end
--- A draw that raises leaves the board unrecorded, so the next refresh draws every card.
+-- A draw that raises leaves its slot unrecorded, so the next refresh draws that card again.
 function T.a_draw_that_fails_is_tried_again()
     local page = build()
     local Card = require("view/card")
@@ -365,7 +384,133 @@ function T.a_draw_that_fails_is_tried_again()
     end
     Session.TakeBoard(board)
     assert(not pcall(BoardView.Refresh))
+    assert(#cards(page) == 7)
     BoardView.Refresh()
     assert(#cards(page) == 8)
+end
+-- Every node under `node`, as a set.
+local function nodesUnder(node, set)
+    set = set or {}
+    for _, child in ipairs(node.children) do
+        set[child] = true
+        nodesUnder(child, set)
+    end
+    return set
+end
+-- How many nodes make up `node`, itself included.
+local function size(node)
+    local total = 1
+    for _ in pairs(nodesUnder(node)) do
+        total = total + 1
+    end
+    return total
+end
+-- The nodes a step makes and the nodes it destroys under the page.
+local function churn(page, step)
+    local before = nodesUnder(page)
+    step()
+    local after = nodesUnder(page)
+    local made, destroyed = 0, 0
+    for node in pairs(after) do
+        if not before[node] then made = made + 1 end
+    end
+    for node in pairs(before) do
+        if not after[node] then destroyed = destroyed + 1 end
+    end
+    return made, destroyed
+end
+-- The column the board's rows go in: the middle of the cork's inset row.
+local function grid(page)
+    for _, c in ipairs(spriteOfPage(page, Plugin.resources.cork).parent.children) do
+        if c.options.direction == "row" then return c.children[2] end
+    end
+end
+local function rows(page)
+    local out = {}
+    for _, c in ipairs(grid(page).children) do
+        if c.options.direction == "row" then out[#out + 1] = c end
+    end
+    return out
+end
+-- What a slot holds: its card in a container of its own, or an empty container.
+local function slotContent(page, index)
+    local row = rows(page)[math.floor((index - 1) / 4) + 1]
+    return row.children[(index - 1) % 4 + 1].children[1]
+end
+function T.one_seat_change_redraws_one_card()
+    local page = build()
+    local before = cards(page)
+    local oldSize = size(slotContent(page, 8))
+    local board = Fixtures.board()
+    board.notices[5].seats[1].taken = true   -- n5, the last card
+    local made, destroyed = churn(page, function() take(board) end)
+    local after = cards(page)
+    for i = 1, 7 do
+        assert(after[i] == before[i], "card " .. i .. " was redrawn")
+    end
+    assert(after[8] ~= before[8] and Fake.has(after[8], "6 / 7"))
+    local newSize = size(slotContent(page, 8))
+    local counts = made .. " made, " .. destroyed .. " destroyed, a card is " .. newSize
+    assert(made == newSize and destroyed == oldSize, counts)
+end
+function T.a_notice_removed_from_the_middle_moves_the_rest_up()
+    local page, seen = build()
+    local before, rowsBefore = cards(page), rows(page)
+    local slotsBefore = { rowsBefore[1].children[1], rowsBefore[2].children[4] }
+    local oldSizes = 0
+    for i = 3, 8 do
+        oldSizes = oldSizes + size(slotContent(page, i))
+    end
+    Fake.click(before[3], "View")
+    local board = Fixtures.board()
+    for i, n in ipairs(board.notices) do
+        if n.id == seen.notice.id then table.remove(board.notices, i) end
+    end
+    local made, destroyed = churn(page, function() take(board) end)
+    local after, rowsAfter = cards(page), rows(page)
+    assert(#after == 7 and after[1] == before[1] and after[2] == before[2])
+    for i = 3, 7 do
+        assert(after[i] ~= before[i] and Fake.texts(after[i])[1] == Fake.texts(before[i + 1])[1], "card " .. i)
+    end
+    assert(#rowsAfter == 2 and rowsAfter[1] == rowsBefore[1] and rowsAfter[2] == rowsBefore[2])
+    assert(rowsAfter[1].children[1] == slotsBefore[1] and rowsAfter[2].children[4] == slotsBefore[2])
+    assert(#slotContent(page, 8).children == 0 and #shadows(page) == 7)
+    local newSizes = 0
+    for i = 3, 8 do
+        newSizes = newSizes + size(slotContent(page, i))
+    end
+    -- The redrawn slots, and the shadow of the slot left empty.
+    assert(made == newSizes and destroyed == oldSizes + 1, made .. " made, " .. destroyed .. " destroyed")
+end
+function T.a_ninth_notice_adds_a_row_and_its_shadows()
+    local page = build()
+    local before, rowsBefore = cards(page), rows(page)
+    local board = Fixtures.board()
+    local extra = Fixtures.board().notices[5]   -- a copy of n5, the last card, sorts after it
+    extra.id = "n9"
+    board.notices[#board.notices + 1] = extra
+    local made, destroyed = churn(page, function() take(board) end)
+    local after, rowsAfter = cards(page), rows(page)
+    assert(#after == 9 and #shadows(page) == 9)
+    for i = 1, 8 do
+        assert(after[i] == before[i], "card " .. i .. " was redrawn")
+    end
+    assert(#rowsAfter == 3 and rowsAfter[1] == rowsBefore[1] and rowsAfter[2] == rowsBefore[2])
+    -- The row, its four slots, three of them empty, the card in the fourth and its shadow; nothing goes.
+    local row = 1 + 4 + 3 + size(slotContent(page, 9)) + 1
+    assert(made == row and destroyed == 0, made .. " made, " .. destroyed .. " destroyed, the row is " .. row)
+end
+function T.the_board_message_replaces_the_rows()
+    local page = build()
+    Fake.choose(page, 1, "croesus")
+    Fake.choose(page, 2, "speed")
+    assert(#rows(page) == 0 and #shadows(page) == 0 and Fake.has(page, "No notices match these filters."))
+    Fake.choose(page, 2, "any")
+    Fake.choose(page, 1, "any")
+    assert(#rows(page) == 2 and #cards(page) == 8 and #shadows(page) == 8)
+    assert(not Fake.has(page, "No notices match these filters."))
+    -- The message's holder is first in the grid with no gap after it, so while empty it moves no row.
+    local message = grid(page).children[1]
+    assert(message.options.marginBottom == 0 and #message.children[1].children == 0)
 end
 return T
