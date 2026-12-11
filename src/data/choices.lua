@@ -1,4 +1,4 @@
--- Fixed lists the player picks from: purposes, loot rules, skills, gear slots.
+-- Fixed lists the player picks from: purposes, loot rules and skills.
 local Choices = {}
 
 Choices.PURPOSES = {
