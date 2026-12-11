@@ -60,6 +60,64 @@ function T.the_active_tab_is_known_and_told_to_the_poll()
     Window.SelectTab(1); assert(Poll.BoardIn() ~= nil)
     Window.Shutdown(); assert(not Poll.Running())
 end
+local function nodesUnder(node, into)
+    into = into or {}
+    for _, child in ipairs(node.children) do
+        into[#into + 1] = child
+        nodesUnder(child, into)
+    end
+    return into
+end
+function T.a_change_on_another_tab_does_not_rebuild_the_board()
+    Fixtures.start()
+    Window.Open()
+    Window.SelectTab(2)
+    local page = Fake.find(liveWindow(), "Tabs")[1]:GetPage(1)
+    local before = nodesUnder(page)
+    Fixtures.host()
+    local after = nodesUnder(page)
+    assert(#after == #before, #after .. " ~= " .. #before)
+    for _, node in ipairs(before) do
+        assert(not node.destroyed)
+    end
+    Window.Shutdown()
+end
+function T.switching_to_an_out_of_date_tab_refreshes_it_once()
+    local BoardView = require("view/board")
+    Fixtures.start()
+    Window.Open()
+    Window.SelectTab(2)
+    local refresh, count = BoardView.Refresh, 0
+    BoardView.Refresh = function()
+        count = count + 1
+        refresh()
+    end
+    Fixtures.host()
+    Fixtures.member()
+    Fixtures.host()
+    assert(count == 0, count)
+    Window.SelectTab(1)
+    BoardView.Refresh = refresh
+    assert(count == 1, count)
+    Window.Shutdown()
+end
+function T.a_change_while_closed_refreshes_the_shown_tab_when_it_opens()
+    local BoardView = require("view/board")
+    Fixtures.start()
+    Window.Open()
+    Window.Close()
+    local refresh, count = BoardView.Refresh, 0
+    BoardView.Refresh = function()
+        count = count + 1
+        refresh()
+    end
+    Fixtures.host()
+    assert(count == 0, count)
+    Window.Open()
+    BoardView.Refresh = refresh
+    assert(count == 1, count)
+    Window.Shutdown()
+end
 -- Carried from Task 7: a character switch noticed by the poll resets the session before the window closes, so no
 -- tab shows the last character's group to the newcomer.
 function T.a_character_switch_closes_the_window_and_forgets_the_group()

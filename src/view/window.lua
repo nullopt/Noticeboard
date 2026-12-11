@@ -36,15 +36,30 @@ local function refreshTitle()
     window:SetTitle(title)
 end
 
--- what is Session's change: a board answer touches only the board, and the connection only the title, so the
--- other tabs are left as they are (rebuilding stalls the game for a moment). Anything else refreshes all four.
+-- The view of each tab, by tab number.
+local TAB_VIEWS = { BoardView, GroupView, ApplicationsView }
+local outOfDate = {}   -- tab number -> true: its view has not drawn the latest change
+
+local function refreshTab(index)
+    outOfDate[index] = nil
+    UiLog.Safely(TAB_VIEWS[index].Refresh)
+end
+
+-- A tab that shows refreshes now; one that is hidden waits until it shows (rebuilding stalls the game for a moment).
+local function refreshOrMark(index)
+    if open and tabs and tabs:GetActiveIndex() == index then
+        refreshTab(index)
+    else
+        outOfDate[index] = true
+    end
+end
+
+-- what is Session's change: a board answer touches only the board, and the connection only the title.
 function Window.Refresh(what)
-    if what == "board" then UiLog.Safely(BoardView.Refresh); return end
     if what == "online" then UiLog.Safely(refreshTitle); return end
+    if what == "board" then refreshOrMark(1); return end
     UiLog.Safely(refreshTitle)
-    UiLog.Safely(BoardView.Refresh)
-    UiLog.Safely(ApplicationsView.Refresh)
-    UiLog.Safely(GroupView.Refresh)
+    for index in ipairs(TAB_VIEWS) do refreshOrMark(index) end
 end
 
 function Window.Init()
@@ -95,7 +110,10 @@ local function build()
     })
     UiLog.Write("window created")
     -- PrettyUI calls onChange itself when SetActive changes the tab, so Window.SelectTab needs nothing more.
-    tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index) Poll.SetTab(index) end })
+    tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index)
+        Poll.SetTab(index)
+        if outOfDate[index] then refreshTab(index) end
+    end })
     UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function(notice)
@@ -131,7 +149,9 @@ function Window.Open()
     window:Show()
     Marquee.Resume()
     open = true
-    Poll.SetTab(tabs:GetActiveIndex())
+    local shown = tabs:GetActiveIndex()
+    Poll.SetTab(shown)
+    if outOfDate[shown] then refreshTab(shown) end
     Poll.Start()   -- already running: nothing more is sent
 end
 
