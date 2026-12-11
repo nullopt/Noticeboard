@@ -1,3 +1,4 @@
+require("mock_api").install()
 local Fixtures, Wire = require("fixtures"), require("net/wire")
 -- The demo board, as the views see it: the fixtures' board notices through Wire, and the fixtures' player.
 local Demo = { notices = {}, me = Fixtures.me(), now = Fixtures.NOW }

@@ -4,6 +4,7 @@ local Session, Window = require("model/session"), require("view/window")
 local Fixtures = require("fixtures")
 local Marquee = require("view/marquee")
 local Http = require("net/http")
+Window.Init()
 local function lastDialog() for i = #Fake.roots, 1, -1 do local r = Fake.roots[i]; if r.kind == "Dialog" and not r.destroyed then return r end end end
 local T = {}
 local windowTick = 1000

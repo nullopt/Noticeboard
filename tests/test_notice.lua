@@ -1,3 +1,4 @@
+require("mock_api").install()
 local Notice = require("model/notice")
 local n = { seats = { { role = "Base tank", member = "Harrow" }, { role = "DPS" }, { role = "DPS" }, { role = "Any role" } } }
 local T = {}

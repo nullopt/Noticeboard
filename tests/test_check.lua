@@ -1,3 +1,4 @@
+require("mock_api").install()
 local Check = require("model/check")
 local me = { levels = { Prayer = 99 }, kills = { solak = 12 }, times = { solak = 360 }, points = 1840 }
 local function notice(reqs) return { boss = "solak", requirements = reqs } end

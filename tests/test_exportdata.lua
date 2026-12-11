@@ -1,3 +1,4 @@
+require("mock_api").install()
 local Export = require("tools/export-data")
 local T = {}
 
