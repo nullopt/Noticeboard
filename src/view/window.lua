@@ -65,6 +65,11 @@ function Window.Post()
     openPost()
 end
 
+-- Each step runs on its own: one that fails is logged and the others still run.
+local function closeAll(steps)
+    for _, step in ipairs(steps) do UiLog.Safely(step) end
+end
+
 local function build()
     local size = Theme.WINDOW
     window = prettyui.Window.new(Window.Parent(), {
@@ -78,12 +83,14 @@ local function build()
         -- window's dialogs close.
         onClose = function()
             open = false
-            Poll.Stop()
-            Session.DropRequests()
-            Marquee.Pause()
-            NoticeView.Close()
-            PostView.Close()
-            GearView.Close()
+            closeAll({
+                Poll.Stop,
+                Session.DropRequests,
+                Marquee.Pause,
+                NoticeView.Close,
+                PostView.Close,
+                GearView.Close,
+            })
         end,
     })
     UiLog.Write("window created")
@@ -162,16 +169,18 @@ function Window.MountLauncher(layer)
 end
 
 function Window.Shutdown()
-    Poll.Stop()
-    Session.DropRequests()
     open = false
-    NoticeView.Close()
-    PostView.Close()
-    GearView.Close()
-    GateView.Close()
-    Confirm.Close()
-    if window then window:Destroy() end
-    if launcher then launcher:Destroy() end
+    closeAll({
+        Poll.Stop,
+        Session.DropRequests,
+        NoticeView.Close,
+        PostView.Close,
+        GearView.Close,
+        GateView.Close,
+        Confirm.Close,
+        function() if window then window:Destroy() end end,
+        function() if launcher then launcher:Destroy() end end,
+    })
     window, tabs, launcher = nil, nil, nil
 end
 

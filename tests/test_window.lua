@@ -161,4 +161,26 @@ function T.opening_again_starts_the_marquee()
     assert(Mock.subscribers.Logic["noticeboard-marquee"])
     Window.Shutdown()
 end
+-- A step that fails is logged; the steps after it still run.
+function T.one_failing_close_step_does_not_stop_the_others()
+    local Poll = require("model/poll")
+    local NoticeView, PostView, GearView = require("view/notice"), require("view/post"), require("view/gear")
+    local close, dropped, gearClosed = NoticeView.Close, 0, false
+    local drop, gear = Session.DropRequests, GearView.Close
+    Fixtures.start()
+    Window.Open()
+    Window.Post()
+    assert(lastDialog())
+    NoticeView.Close = function() error("notice failed") end
+    Session.DropRequests = function() dropped = dropped + 1 end
+    GearView.Close = function() gearClosed = true end
+    local ok = pcall(Window.Close)
+    NoticeView.Close, Session.DropRequests, GearView.Close = close, drop, gear
+    assert(ok)
+    assert(lastDialog() == nil)
+    assert(gearClosed)
+    assert(not Poll.Running())
+    assert(dropped == 1)
+    Window.Shutdown()
+end
 return T

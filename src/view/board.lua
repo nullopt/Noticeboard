@@ -158,8 +158,8 @@ end
 
 function BoardView.Build(page, actions)
     if built then
-        built.filterRow:Destroy()
-        built.cork:Destroy()
+        if built.filterRow then built.filterRow:Destroy() end
+        if built.cork then built.cork:Destroy() end
     end
     filters = {}
     built = { page = page, actions = actions, rows = {}, shadows = {}, times = {} }

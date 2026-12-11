@@ -76,8 +76,8 @@ end
 
 function ApplicationsView.Build(page, actions)
     if built then
-        built.table:Destroy()
-        built.note:Destroy()
+        if built.table then built.table:Destroy() end
+        if built.note then built.note:Destroy() end
     end
     built = { actions = actions }
     built.table = page:AddTable({

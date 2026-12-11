@@ -345,4 +345,22 @@ function T.its_tables_stretch_to_fill()
     local tables = Fake.find(open(), "Table"); assert(#tables > 0)
     for _, t in ipairs(tables) do assert(t.options.fillWidth == true and t.options.stretch == true) end
 end
+-- A form that fails to build leaves nothing open, so Close and a second Open still work.
+function T.a_build_that_fails_leaves_the_dialog_closed()
+    local Card = require("view/card")
+    local add = Card.Add
+    Card.Add = function() error("card failed") end
+    Fixtures.start()
+    local before = #Fake.roots
+    local ok = pcall(PostView.Open, {})
+    Card.Add = add
+    assert(not ok)
+    for index = before + 1, #Fake.roots do
+        local root = Fake.roots[index]
+        assert(root.kind ~= "Dialog" or root.window.destroyed)
+    end
+    PostView.Close()
+    local dialog = PostView.Open({})
+    assert(dialog and not dialog.destroyed)
+end
 return T

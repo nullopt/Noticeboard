@@ -541,7 +541,7 @@ function PostView.Open(parent, notice)
     start = notice and "keep" or "now"
     resetPending("level")
     open = { editing = notice ~= nil, keptStart = draft.startAt }
-    open.dialog = prettyui.Dialog.new(parent, {
+    local ok, dialog = pcall(prettyui.Dialog.new, parent, {
         categoryID = "auto",
         title = notice and "Edit your notice" or "Post a notice",
         width = 860,
@@ -553,7 +553,14 @@ function PostView.Open(parent, notice)
             build()
         end,
     })
-    return open.dialog
+    if not ok then
+        local window = open.window
+        open = nil
+        if window then window:Destroy() end
+        error(dialog, 0)
+    end
+    open.dialog = dialog
+    return dialog
 end
 
 return PostView
