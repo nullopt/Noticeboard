@@ -4,14 +4,10 @@ local Session, GearView, Theme, Loadout = require("model/session"), require("vie
 local Check = require("model/check")
 local Fixtures = require("fixtures")
 local T = {}
--- My notice is a copy of n1 with a Tier 100 weapon requirement added after taking the sync, since a sync that
--- carries a gear requirement is refused; the applicants are the fixtures' three. A sync applicant carries no
+-- My notice is a copy of n1; the applicants are the fixtures' three. A sync applicant carries no
 -- loadout, so the two who share their gear get the card's loadout, as the server's card answer gives it.
 local function host(noticeId)
     Fixtures.start(); Fixtures.host(noticeId)
-    if noticeId == nil then
-        table.insert(Session.MyNotice().requirements, 2, { type = "gear", slot = "Weapon", tier = 100 })
-    end
     for _, a in ipairs(Session.Applicants()) do
         if a.hasLoadout then a.values.loadout = Fixtures.loadout() end
     end
@@ -25,7 +21,7 @@ local function answered(applicantId, edit)
     if edit then edit(sync) end
     Mock.answer(last(), Fixtures.answer(sync))
 end
--- Slots sit 2 units in from the worn box's edge, so an outline 2 units larger is not clipped by the box.
+-- Slots sit 2 units in from the worn box's edge.
 local function cell(n) return 2 + (n - 1) * (40 + GearView.SLOT_GAP) end
 local function slotAt(window, row, col)
     for _, s in ipairs(Fake.find(window, "ItemSlot")) do
@@ -39,7 +35,7 @@ function T.title_snapshot_line_and_both_sections()
 end
 function T.requirement_results_are_shown()
     local d = open(1); local tbl = Fake.find(d.window, "Table")[1]
-    assert(tbl and #tbl.options.columns == 4 and tbl.options.columns[2].label == "Tier 100 weapon" and tbl.options.rows[1].r2 == "not checked")
+    assert(tbl and #tbl.options.columns == 3 and tbl.options.columns[2].label == "200+ kills" and tbl.options.rows[1].r2 == "412")
 end
 -- Each result is marked like the notice dialog's: a tick before a met value, a cross before a missed one,
 -- which is also red. A value they did not share has no mark and is dimmed.
@@ -50,12 +46,12 @@ local function drawCell(column, row)
 end
 function T.requirement_results_are_ticked_or_crossed()
     host(); local notice = Session.MyNotice(); local a = Session.Applicants()[2]   -- Quillon: 4 kills
-    notice.requirements = { { type = "kills", min = 200 }, { type = "gear", slot = "Weapon", tier = 100 }, { type = "points", min = 1 } }
-    a.values.points = nil; a.values.gear = { Weapon = 100 }   -- the server sends no gear values, so the test sets them
+    notice.requirements = { { type = "kills", min = 200 }, { type = "level", skill = "Herblore", min = 1 }, { type = "points", min = 1 } }
+    a.values.points = nil
     local tbl = Fake.find(GearView.Open({}, notice, a).window, "Table")[1]; local cols, row = tbl.options.columns, tbl.options.rows[1]
     local function cellOf(i) local h = drawCell(cols[i], row); return Fake.find(h, "Sprite")[1], Fake.find(h, "Text")[1] end
     local mark, text = cellOf(1); assert(mark.spriteID == "TRH190_ICON_CROSS" and text.content == "4" and text.rgba == Theme.RESULT.missed, "missed")
-    mark, text = cellOf(2); assert(mark.spriteID == "MAD_MAY_16_ICON_CASE_COMPLETE" and text.content == "Tier 100" and text.rgba == Theme.TEXT, "met")
+    mark, text = cellOf(2); assert(mark.spriteID == "MAD_MAY_16_ICON_CASE_COMPLETE" and text.content == "99" and text.rgba == Theme.TEXT, "met")
     mark, text = cellOf(3); assert(mark == nil and text.content == "not checked" and text.rgba == Theme.MUTED, "unchecked")
     -- the value starts after the mark, so the two never overlap
     local m1, t1 = cellOf(1); assert(t1.pos[1] >= m1.pos[1] + m1.size[1])
@@ -98,17 +94,6 @@ end
 function T.worn_slot_tooltip_is_the_item_name()
     assert(slotAt(open(1).window, 3, 1).options.tooltip == "obj 53426")
 end
-function T.required_slot_is_outlined()
-    local rects = Fake.find(open(1).window, "Rectangle"); assert(#rects == 1 and rects[1].rgba == Theme.OUTLINE and rects[1].fill == true)
-    -- around the weapon slot (row 3, column 1), 2 units larger on each side
-    assert(rects[1].pos[1] == cell(1) - 2 and rects[1].pos[2] == cell(3) - 2 and rects[1].size[1] == 44 and rects[1].size[2] == 44)
-end
-function T.required_slot_is_outlined_even_when_empty()
-    host(); local a = Session.Applicants()[1]; a.values.loadout.worn.weapon = nil
-    local w = GearView.Open({}, Session.MyNotice(), a).window
-    assert(#Fake.find(w, "Rectangle") == 1 and slotAt(w, 3, 1).args[1] == nil)
-end
-function T.no_outline_without_gear_requirements() assert(#Fake.find(open(1, "n4").window, "Rectangle") == 0) end
 function T.no_requirements_no_table() assert(#Fake.find(open(1, "n4").window, "Table") == 0) end
 function T.no_share_shows_the_line_instead_of_grids()
     local w = open(3).window

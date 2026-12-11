@@ -3,7 +3,7 @@ local Account = require("model/account")
 local T = {}
 function T.a_new_record_has_the_defaults()
     Mock.install(); local r = Account.Load("Zezima")
-    assert(r.consent == false and r.key == nil and r.settings.shareGear and r.settings.alerts and #r.settings.hidden == 0 and r.settings.alertBeforeStart == nil)
+    assert(r.consent == false and r.key == nil and r.settings.shareGear and r.settings.alerts and r.settings.alertBeforeStart == nil)
 end
 function T.records_are_kept_per_name()
     Mock.install(); local r = Account.Load("Olaf B"); r.consent, r.key, r.settings.shareGear = true, "k1", false; Account.Save("Olaf B", r)
@@ -12,7 +12,7 @@ function T.records_are_kept_per_name()
 end
 function T.an_old_record_gains_new_settings()
     Mock.install(); Mock.db.account_Zezima = { consent = true, settings = { shareGear = false } }
-    local r = Account.Load("Zezima"); assert(r.consent and r.settings.shareGear == false and r.settings.alertSound == true and type(r.settings.hidden) == "table")
+    local r = Account.Load("Zezima"); assert(r.consent and r.settings.shareGear == false and r.settings.alertSound == true)
 end
 function T.two_names_with_one_storage_key_do_not_share_a_record()
     Mock.install(); local r = Account.Load("Olaf B"); r.key = "k1"; Account.Save("Olaf B", r)

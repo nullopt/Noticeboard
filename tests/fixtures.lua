@@ -153,7 +153,6 @@ function Fixtures.me()
         kills = { amascut = 1034, ["amascut:hard"] = 1034, vorago = 140, solak = 12, zamorak = 0, aod = 3, croesus = 40, sanctum = 18 },
         times = { amascut = 292, ["amascut:hard"] = 292 },
         points = 1840,
-        gear = { Weapon = 100, Armour = 92, Shield = 90 },
     }
 end
 

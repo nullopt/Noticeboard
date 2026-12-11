@@ -4,9 +4,9 @@ local Session, View = require("model/session"), require("view/settings")
 local Fixtures = require("fixtures")
 local Confirm = require("view/confirm")
 local Http = require("net/http")
-local function mount(hidden) Fixtures.start(); if hidden then Session.Settings().hidden = hidden end; View.Mount({ width = 572, height = 300 }); return Fake.roots[#Fake.roots] end
+local function mount() Fixtures.start(); View.Mount({ width = 572, height = 300 }); return Fake.roots[#Fake.roots] end
 local T = {}
-function T.three_tabs() assert(#Fake.find(mount(), "Tabs")[1].args[1] == 3) end
+function T.two_tabs() assert(#Fake.find(mount(), "Tabs")[1].args[1] == 2) end
 function T.name_and_levels_cannot_be_switched_off()
     local first = Fake.find(mount(), "CheckboxButton")[1].args[1][1]; assert(first.selected == true and first.disabled == true)
 end
@@ -14,7 +14,6 @@ function T.sharing_toggle_writes_the_setting()
     local box = Fake.find(mount(), "CheckboxButton")[1]; box.options.onChange(box, { "levels", "points", "gear" }, "kills", false)
     assert(Session.Settings().shareKills == false and Session.Settings().sharePoints == true)
 end
-function T.hidden_list() local view = mount({ "Brindle", "Stagshead" }); assert(#Fake.find(view, "List")[1].options.entries == 2) end
 function T.remount_destroys_the_old_view() local a = mount(); View.Mount({ width = 572, height = 300 }); assert(a.destroyed) end
 function T.delete_everything_asks_first()
     local view = mount(); Fixtures.host(); Fake.click(view, "Delete everything stored about me")
@@ -27,10 +26,6 @@ function T.delete_everything_asks_first()
     assert(Mock.requests[#Mock.requests].path == "/me/delete" and Session.Role() == "host")
     Mock.answer(Mock.requests[#Mock.requests], { status = 200, data = "{}" })
     assert(Session.Role() == "none")
-end
-function T.show_again_removes_the_name()
-    local view = mount({ "Brindle", "Stagshead" }); local list = Fake.find(view, "List")[1]; list.options.onChange(list, 1, true)
-    Fake.click(Fake.roots[#Fake.roots], "Show again"); assert(#Session.Settings().hidden == 1 and Session.Settings().hidden[1] == "Stagshead")
 end
 function T.destroy_takes_an_open_confirm_with_it()
     local view = mount(); Fake.click(view, "Delete everything stored about me"); local confirm = Fake.roots[#Fake.roots]
@@ -47,7 +42,6 @@ function T.a_changed_box_is_saved()
     assert(Mock.db.account_You.settings.shareKills == false and Mock.db.account_You.settings.shareGear == true)
 end
 function T.alerts_has_two_choices() assert(#Fake.find(mount(), "CheckboxButton")[2].args[1] == 2) end
-function T.nobody_is_hidden_at_first() assert(Fake.has(mount(), "You have not hidden anyone.")) end
 function T.delete_everything_asks_the_server()
     local view = mount(); Fake.click(view, "Delete everything stored about me"); Fake.click(Fake.roots[#Fake.roots], "Delete")
     local r = Mock.requests[#Mock.requests]; assert(r.method == "POST" and r.path == "/me/delete")
@@ -142,14 +136,13 @@ function T.an_alert_tick_after_switching_character_is_the_new_characters()
     assert(Mock.db.account_Other.settings.alertSound == false and Mock.db.account_Other.settings.alerts == true)
     assert(Mock.db.account_You.settings.alertSound ~= false)
 end
--- Show again names the player, so a list drawn for the last character takes nobody off the new one's list.
-function T.show_again_after_switching_character_touches_only_the_name_shown()
-    local view = mount({ "Brindle", "Stagshead" }); Session.SaveSettings()
-    Account.Save("Other", { consent = Account.SHARING_VERSION, settings = { hidden = { "Stagshead", "Wren" } } })
-    Mock.player.name = "Other"
-    local list = Fake.find(view, "List")[1]; list.options.onChange(list, 1, true); Fake.click(view, "Show again")
-    local hidden = Mock.db.account_Other.settings.hidden; assert(#hidden == 2 and hidden[1] == "Stagshead" and hidden[2] == "Wren")
-    assert(#Mock.db.account_You.settings.hidden == 2)
+-- A record saved by an older version holds a hidden list: it still loads, and a change still saves.
+function T.old_settings_with_a_hidden_list_still_open_and_save()
+    Fixtures.start(); Session.Settings().hidden = { "Someone" }; Session.SaveSettings()
+    View.Mount({ width = 572, height = 300 }); local view = Fake.roots[#Fake.roots]
+    assert(#Fake.find(view, "Tabs")[1].args[1] == 2)
+    local box = Fake.find(view, "CheckboxButton")[1]; box.options.onChange(box, { "levels", "points", "gear" }, "kills", false)
+    assert(Mock.db.account_You.settings.shareKills == false)
 end
 -- The client started at the lobby: there is nobody to save a tick for, so the view says so instead of ticks.
 function T.at_the_lobby_the_view_asks_to_log_in()

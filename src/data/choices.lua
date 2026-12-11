@@ -22,8 +22,6 @@ Choices.SKILLS = {
     "Dungeoneering", "Divination", "Invention", "Archaeology", "Necromancy",
 }
 
-Choices.SLOTS = { "Weapon", "Armour", "Shield" }
-
 local function nameOf(list, id)
     for _, entry in ipairs(list) do
         if entry.id == id then return entry.name end

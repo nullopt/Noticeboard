@@ -88,7 +88,7 @@ local function boss()
     return Bosses.Get(draft.boss) or Bosses.list[1]
 end
 
-function PostView.DefaultDraft()
+local function defaultDraft()
     local me = Session.Me()
     return {
         id = "draft", host = me.name, postedAt = Session.Now(), boss = "amascut", mode = "Normal", purpose = "experienced",
@@ -100,6 +100,7 @@ function PostView.DefaultDraft()
     }
 end
 
+-- for tests
 function PostView.Draft()
     return draft
 end
@@ -306,7 +307,7 @@ local function requirementRows()
     for i, req in ipairs(draft.requirements) do
         local kind = TYPES[1].label
         for _, t in ipairs(TYPES) do if t.value == req.type then kind = t.label end end
-        rows[i] = { index = i, kind = kind, what = req.skill or req.slot or "", amount = Check.Label(req) }
+        rows[i] = { index = i, kind = kind, what = req.skill or "", amount = Check.Label(req) }
     end
     return rows
 end
@@ -533,7 +534,7 @@ end
 -- notice: my notice to edit, or nil to post a new one.
 function PostView.Open(parent, notice)
     PostView.Close()
-    draft = notice and copy(notice) or PostView.DefaultDraft()
+    draft = notice and copy(notice) or defaultDraft()
     fitGoal()
     local here = MyWorld.Read()   -- the world you are on, if the server lists it; you can still pick another
     if here and Worlds.Get(here) then draft.world = here end

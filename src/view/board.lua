@@ -16,7 +16,7 @@ local Poll = require("model/poll")
 local BoardView = {}
 
 local CARDS_PER_ROW = 4
-BoardView.MAX_CARDS = 24
+local MAX_CARDS = 24
 local COUNTDOWN_WIDTH = 130
 -- The drop shadow under each card (offset 6, blur 12): resources/shadow.png is the card's size plus `blur`
 -- on every side, laid `drop` lower than the card.
@@ -183,18 +183,6 @@ function BoardView.Build(page, actions)
     BoardView.Refresh()
 end
 
--- Logged after each refresh: where the filters, the grid and its first row sit after a refresh, as the client lays them out.
-local function geometry(component)
-    local root = component and component.root
-    if not root then return "?" end
-    return tostring(root.y) .. "+" .. tostring(root.height)
-end
-
-local function logLayout(count)
-    UiLog.Write(string.format("board refresh: %d notices, filters %s, cork %s, row1 %s",
-        count, geometry(built.filterRow), geometry(built.cork), geometry(built.rows[1] and built.rows[1].container)))
-end
-
 -- One card's place in a row: a holder that draws slot.shown, or nothing to pad a short last row so every card
 -- keeps a quarter of the width. A new slot starts empty, so a row is never left part made; its card is drawn
 -- after. slot.times is what Card.SetNow updates on its card.
@@ -317,13 +305,13 @@ function BoardView.Refresh()
     local me, now = Session.Me(), Session.Now()
     local sorted = Board.Sort(Board.Filter(Session.BoardNotices(), filters, me), me, (myGroup()))
     local total = #sorted
-    local countLine = total > BoardView.MAX_CARDS and ("Showing " .. BoardView.MAX_CARDS .. " of " .. total) or nil
+    local countLine = total > MAX_CARDS and ("Showing " .. MAX_CARDS .. " of " .. total) or nil
     if countLine ~= built.countLine then
         built.countLine = countLine
         Holder.Redraw(built.counter)
     end
     local shown = {}
-    for i = 1, math.min(total, BoardView.MAX_CARDS) do
+    for i = 1, math.min(total, MAX_CARDS) do
         local notice = sorted[i]
         local mine = mineLabel(notice)
         shown[i] = { notice = notice, me = me, now = now, mine = mine, signature = signatureOf(notice, me, mine) }
@@ -334,7 +322,6 @@ function BoardView.Refresh()
     changed = drawSlots(shown, now) or changed
     if not changed then return end
     built.grid:RefreshLayout()
-    logLayout(#shown)
 end
 
 return BoardView

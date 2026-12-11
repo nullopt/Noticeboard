@@ -14,18 +14,6 @@ Loadout.WORN_LAYOUT = {
     { key = "hands", row = 5, col = 1 }, { key = "feet", row = 5, col = 2 }, { key = "ring", row = 5, col = 3 },
 }
 
--- A gear requirement's slot (data/choices SLOTS) and the worn slot it is about.
-local GEAR_SLOT = { Weapon = "weapon", Shield = "offhand", Armour = "body" }
-
--- The worn slots the notice's gear requirements are about, as a set.
-function Loadout.Highlights(notice)
-    local out = {}
-    for _, req in ipairs(notice.requirements or {}) do
-        if req.type == "gear" and GEAR_SLOT[req.slot] then out[GEAR_SLOT[req.slot]] = true end
-    end
-    return out
-end
-
 -- The WORN inventory's 1-based slot for each worn key: the game's wear positions plus one. Checked on Beta
 -- (2026-12-08) with a full set worn: every item landed in its slot.
 Loadout.WORN_INDEX = { head = 1, cape = 2, neck = 3, weapon = 4, body = 5, offhand = 6, legs = 8, hands = 10, feet = 11,

@@ -12,12 +12,6 @@ function T.worn_layout_is_the_rs3_body()
         and at.ammo == "2/3" and at.weapon == "3/1" and at.body == "3/2" and at.offhand == "3/3" and at.legs == "4/2"
         and at.hands == "5/1" and at.feet == "5/2" and at.ring == "5/3")
 end
-function T.highlights_follow_gear_requirements()
-    local h = L.Highlights({ requirements = { { type = "gear", slot = "Weapon", tier = 95 }, { type = "gear", slot = "Armour", tier = 92 },
-                                              { type = "gear", slot = "Shield", tier = 90 }, { type = "kills", min = 5 } } })
-    assert(h.weapon and h.body and h.offhand and not h.head)
-end
-function T.no_gear_requirement_no_highlight() assert(next(L.Highlights({ requirements = {} })) == nil) end
 function T.pack_objects_keep_slot_and_count()
     local o = L.PackObjects({ pack = { { id = 385, count = 1 }, false, { id = 565, count = 219 } }, worn = {} })
     assert(o[1].object.id == 385 and o[1].quantity == 1 and o[2] == nil and o[3].object.id == 565 and o[3].quantity == 219)

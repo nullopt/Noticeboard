@@ -107,28 +107,23 @@ local function build()
             })
         end,
     })
-    UiLog.Write("window created")
     -- PrettyUI calls onChange itself when SetActive changes the tab, so Window.SelectTab needs nothing more.
     tabs = window:AddTabs(TABS, { grow = 1, onChange = function(_, index)
         Poll.SetTab(index)
         if outOfDate[index] then refreshTab(index) end
     end })
-    UiLog.Write("tabs added")
     BoardView.Build(tabs:GetPage(1), {
         openNotice = function(notice)
             UiLog.Safely(NoticeView.Open, Window.Parent(), notice, function() Window.SelectTab(2) end)
         end,
         post = function() Window.Post() end,
     })
-    UiLog.Write("board built")
     GroupView.Build(tabs:GetPage(2), {
         post = function() Window.Post() end,
         edit = openPost,
         gear = function(notice, applicant) UiLog.Safely(GearView.Open, Window.Parent(), notice, applicant) end,
     })
-    UiLog.Write("group built")
     ApplicationsView.Build(tabs:GetPage(3), { openParty = function() Window.SelectTab(2) end })
-    UiLog.Write("applications built")
 end
 
 -- A build that fails is logged and torn down, so the next Open tries again.
@@ -137,7 +132,6 @@ function Window.Open()
         UiLog.Safely(GateView.Open, Window.Parent(), Window.Open)
         return
     end
-    UiLog.Write("open")
     UiLog.Safely(Session.RefreshMe)   -- a kill made while the window was shut
     if not window then
         if not UiLog.Safely(build) then
@@ -182,7 +176,6 @@ local function mountLauncher(layer)
     launcher:AddTitle("Noticeboard")
     launcher:AddText("Grouping Reimagined")
     launcher:AddSimpleButton("Open the board", function() Window.Open() end)
-    UiLog.Write("launcher mounted")
 end
 
 function Window.MountLauncher(layer)

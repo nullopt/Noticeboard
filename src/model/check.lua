@@ -10,7 +10,6 @@ function Check.Label(req)
     if req.type == "kills" then return Format.Number(req.min) .. "+ kills" end
     if req.type == "time" then return "Under " .. Format.Duration(req.max) end
     if req.type == "points" then return Format.Number(req.min) .. "+ achievement points" end
-    if req.type == "gear" then return "Tier " .. req.tier .. " " .. string.lower(req.slot) end
     return tostring(req.type)
 end
 
@@ -26,13 +25,11 @@ local function haveFor(req, values, statKey)
     if req.type == "kills" then return field(values, "kills", statKey) end
     if req.type == "time" then return field(values, "times", statKey) end
     if req.type == "points" then return values.points end
-    if req.type == "gear" then return field(values, "gear", req.slot) end
     return nil
 end
 
 local function isMet(req, have)
     if req.type == "time" then return have < req.max end
-    if req.type == "gear" then return have >= req.tier end
     return have >= req.min
 end
 
@@ -70,7 +67,6 @@ function Check.HaveText(result)
     if result.state == "unchecked" then return "not checked" end
     local req = result.req
     if req.type == "time" then return Format.Duration(result.have) end
-    if req.type == "gear" then return "Tier " .. result.have end
     return Format.Number(result.have)
 end
 

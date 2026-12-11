@@ -12,7 +12,7 @@ local GearView = {}
 
 GearView.SLOT_GAP = 6
 local SLOT = 40        -- PrettyUI's ItemSlot size
-local OUTLINE = 2      -- the outline's width; slots sit this far in from the worn box's edge
+local OUTLINE = 2      -- the margin round the worn slots: they sit this far in from the worn box's edge
 local ROW_HEIGHT, HEADER_HEIGHT = 30, 28
 local REQUIREMENTS_PER_ROW = 4
 -- The backpack laid out 7 wide and 4 tall, the game's default layout. PrettyUI fills the grid row by
@@ -54,23 +54,10 @@ local function addRequirements(window, notice, values)
     end
 end
 
--- A filled rectangle behind the slot, showing past its edge: the slot a requirement is about.
-local function outline(box, row, col)
-    local rect = prettyui.NewComponent(ui.Rectangle, box.content)
-    rect:SetPos(cell(col) - OUTLINE, cell(row) - OUTLINE)
-    rect:SetSize(SLOT + 2 * OUTLINE, SLOT + 2 * OUTLINE)
-    rect.fill = true
-    rect.rgba = Theme.OUTLINE
-    rect.clickthrough = true
-end
-
-local function addWorn(column, loadout, highlights)
+local function addWorn(column, loadout)
     column:AddText({ text = "Worn", colour = Theme.MUTED, maxLines = 1 })
     local size = 2 * OUTLINE + 3 * SLOT + 2 * GearView.SLOT_GAP
     local box = column:AddContainer({ width = size, height = 2 * OUTLINE + 5 * SLOT + 4 * GearView.SLOT_GAP })
-    for _, s in ipairs(Loadout.WORN_LAYOUT) do
-        if highlights[s.key] then outline(box, s.row, s.col) end
-    end
     for _, s in ipairs(Loadout.WORN_LAYOUT) do
         local item = loadout.worn[s.key]
         local object = item and config.Obj.FromID(item.id) or nil
@@ -80,7 +67,7 @@ local function addWorn(column, loadout, highlights)
     end
 end
 
-local function addGear(window, notice, loadout)
+local function addGear(window, loadout)
     if not loadout then
         window:AddText({ text = "They chose not to share their gear.", marginTop = 8 })
         return
@@ -90,7 +77,7 @@ local function addGear(window, notice, loadout)
     pack:AddText({ text = "Backpack", colour = Theme.MUTED, maxLines = 1 })
     local grid = pack:AddItemGrid(Loadout.PackObjects(loadout), { columns = PACK_COLUMNS, rows = PACK_ROWS, tooltip = true })
     for i = 1, Loadout.PACK_SLOTS do unsquash(grid:GetSlot(i)) end
-    addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout, Loadout.Highlights(notice))
+    addWorn(row:AddContainer({ width = 3 * SLOT + 2 * GearView.SLOT_GAP + 2 * OUTLINE }), loadout)
 end
 
 -- Where the values came from, as one muted line: a level from the hiscores or checked by their plugin (a level
@@ -170,7 +157,7 @@ function GearView.Open(parent, notice, applicant)
             addRequirements(window, notice, values)
             local sources = GearView.SourcesLine(values)
             if sources ~= "" then window:AddText({ text = sources, colour = Theme.MUTED }) end
-            addGear(window, notice, loadout)
+            addGear(window, loadout)
         end,
     })
     open = { dialog = dialog, applicantId = applicant.id }

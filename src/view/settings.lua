@@ -1,4 +1,4 @@
--- The settings page: sharing, alerts and hidden players, in the client's settings layer.
+-- The settings page: sharing and alerts, in the client's settings layer.
 -- Changes are saved as they are made.
 local Session = require("model/session")
 local Theme = require("view/theme")
@@ -109,31 +109,6 @@ local function addAlerts(page)
     })
 end
 
-local function addHidden(page)
-    local hidden = Session.Settings().hidden
-    if #hidden == 0 then
-        page:AddText("You have not hidden anyone.")
-        return
-    end
-    local chosen   -- the name picked: the list on screen may be the last character's
-    local entries = {}
-    for i, name in ipairs(hidden) do entries[i] = { label = name, id = i } end
-    page:AddList({ entries = entries, maxSelected = 1, height = 120,
-                   onChange = function(_, entryID, selected) chosen = selected and hidden[entryID] or nil end })
-    page:AddText({ text = "This list stays on your computer.", colour = Theme.MUTED })
-    page:AddSimpleButton("Show again", function()
-        if not chosen then return end
-        change(function()
-            local names = Session.Settings().hidden
-            for i = #names, 1, -1 do
-                if names[i] == chosen then table.remove(names, i) end
-            end
-            Session.SaveSettings()
-            stale = true   -- the list is drawn again without the name
-        end)
-    end)
-end
-
 function SettingsView.Destroy()
     if confirm then confirm:Destroy() end
     if view then view:Destroy() end
@@ -150,10 +125,9 @@ function SettingsView.Mount(component)
     layer = component
     Session.Settings()   -- another character playing resets first, so this draw shows theirs
     view = prettyui.SimpleView.new(component, { categoryID = "auto", width = component.width, height = component.height })
-    local tabs = view:AddTabs({ { text = "Sharing" }, { text = "Alerts" }, { text = "Hidden players" } }, { grow = 1 })
+    local tabs = view:AddTabs({ { text = "Sharing" }, { text = "Alerts" } }, { grow = 1 })
     addSharing(tabs:GetPage(1))
     addAlerts(tabs:GetPage(2))
-    addHidden(tabs:GetPage(3))
 end
 
 return SettingsView

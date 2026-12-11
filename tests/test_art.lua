@@ -15,9 +15,9 @@ function T.backdrop_is_moved_behind_the_content()
     assert(Art.Backdrop(host(), Plugin.resources.cork).movedToBack == true)
 end
 -- The client ignores visualMargins on a sprite (sprite.md), so nothing sets them.
-function T.backdrop_fades_when_asked()
-    local s = Art.Backdrop(host(), Plugin.resources.parchment, { alpha = 0.5 })
-    assert(s.visualMargins == nil and s.alpha == 0.5 and s.isTiling == false)
+function T.backdrop_has_no_margins_and_does_not_tile()
+    local s = Art.Backdrop(host(), Plugin.resources.parchment)
+    assert(s.visualMargins == nil and s.alpha == nil and s.isTiling == false)
 end
 -- A container has no padding, so spacers make it.
 function T.inset_pads_with_spacers()

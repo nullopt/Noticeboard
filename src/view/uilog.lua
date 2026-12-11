@@ -1,5 +1,6 @@
--- The plugin's log. Builds, opens and errors go to PersistentDB "ui_report", because the in-game console
--- cannot be copied. The client may only write the database when the plugin is disabled or the client closes.
+-- The plugin's log. Errors, and pictures or gear it could not load, go to PersistentDB "ui_report", because
+-- the in-game console cannot be copied. The client may only write the database when the plugin is disabled or
+-- the client closes.
 local UiLog = {}
 
 local REPORT_KEY, MAX_LINES = "ui_report", 200

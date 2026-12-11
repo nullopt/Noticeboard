@@ -23,7 +23,6 @@ function Account.Load(name)
     for key, value in pairs(DEFAULTS) do
         if record.settings[key] == nil then record.settings[key] = value end
     end
-    if type(record.settings.hidden) ~= "table" then record.settings.hidden = {} end
     return record
 end
 

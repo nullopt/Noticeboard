@@ -33,7 +33,7 @@ function Worlds.Get(number)
     return byNumber[number]
 end
 
-function Worlds.ShortLocation(world)
+local function shortLocation(world)
     return SHORT[world.location] or world.location
 end
 
@@ -44,7 +44,7 @@ end
 function Worlds.CardLabel(number)
     local world = byNumber[number]
     if not world then return "World " .. tostring(number) end
-    return "World " .. number .. " - " .. Worlds.ShortLocation(world)
+    return "World " .. number .. " - " .. shortLocation(world)
 end
 
 -- "84 - UK", the bare number when the world is not in the list, or "?" for no world (a draft's preview).
@@ -52,11 +52,11 @@ function Worlds.ShortLabel(number)
     if number == nil then return "?" end
     local world = byNumber[number]
     if not world then return tostring(number) end
-    return number .. " - " .. Worlds.ShortLocation(world)
+    return number .. " - " .. shortLocation(world)
 end
 
 function Worlds.Label(world)
-    local label = world.world .. " - " .. Worlds.ShortLocation(world)
+    local label = world.world .. " - " .. shortLocation(world)
     if world.activity then label = label .. " - " .. world.activity end
     if not world.members then label = label .. " (free)" end
     return label

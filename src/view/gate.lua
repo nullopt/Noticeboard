@@ -5,7 +5,7 @@ local Theme = require("view/theme")
 
 local GateView = {}
 
-GateView.TITLE = "What Noticeboard reads and sends"
+local TITLE = "What Noticeboard reads and sends"
 
 local open   -- the dialog on screen, if any; forgotten when it closes itself, so Close never destroys it twice
 
@@ -115,7 +115,7 @@ function GateView.Open(parent, onReady)
         }
     end
     open = prettyui.Dialog.new(parent, {
-        categoryID = "auto", title = GateView.TITLE, width = 600, height = 620, modal = true,
+        categoryID = "auto", title = TITLE, width = 600, height = 620, modal = true,
         onDismiss = forget,
         content = function(window) addBody(window, ticks); addButtons(window, buttons) end,
     })

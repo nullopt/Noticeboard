@@ -14,7 +14,7 @@ local UiLog = require("view/uilog")
 
 local Poll = {}
 
-Poll.ABSENT_LIMIT = 3000   -- ticks (60 seconds) the game may report no player before the loop gives the player up
+local ABSENT_LIMIT = 3000   -- ticks (60 seconds) the game may report no player before the loop gives the player up
 
 local KEY = "noticeboard-poll"
 local TICKS_PER_SECOND = 50
@@ -198,7 +198,7 @@ local function check(t)
     local name = Me.Name()
     if name == nil then
         absentSince = absentSince or t
-        if t - absentSince >= Poll.ABSENT_LIMIT then lose(); return false end
+        if t - absentSince >= ABSENT_LIMIT then lose(); return false end
         return true
     end
     absentSince = nil
@@ -248,6 +248,7 @@ function Poll.Stop()
     tell(nil)
 end
 
+-- for tests
 function Poll.Running() return running end
 
 function Poll.SetTab(index)

@@ -40,7 +40,7 @@ local function alert(kind, data)
 end
 
 local function plainSettings()
-    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true, hidden = {} }
+    return { shareKills = true, sharePoints = true, shareGear = true, alerts = true, alertSound = true }
 end
 
 local function noStats() return { levels = {}, kills = {}, times = {} } end
@@ -188,6 +188,7 @@ function Session.TakeBoard(answer)
 end
 
 function Session.BoardLoaded() return state.boardLoaded end
+-- for tests
 function Session.Notices() return state.notices end
 
 -- The sync without what changes on every answer, so two answers that show the same compare equal.

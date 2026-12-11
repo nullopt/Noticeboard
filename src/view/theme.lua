@@ -6,7 +6,6 @@ Theme.TEXT = 0xE7D7B0FF
 Theme.MUTED = 0xAFA27FFF
 Theme.GOLD = 0xF2C66DFF
 Theme.RULE = 0x6B5530FF   -- the thin lines on a card, like the table border
-Theme.OUTLINE = 0x6FCF6FFF   -- around a worn slot a requirement is about
 Theme.MINE = 0x2E7D32FF   -- round the card of the group I am in: 3.5:1 on parchment, so it reads as a border
 Theme.TONE ={ good = 0x6FAE4FFF, warn = 0xF2B33DFF, bad = 0xC8402FFF }
 -- A party member's status: Ready, or a few minutes away (Not ready is MUTED).
