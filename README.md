@@ -51,7 +51,7 @@ privacy notice is at noticeboard.nullopt.com/privacy (type it into a browser; th
 **Read from your game:** your display name and skill levels; your kill count and best kill time at each boss
 and your combat achievement points; what you are wearing and carrying, at the moment you apply to a group; and
 the world you are on, to fill in the form when you post a notice and to show your group. It never reads
-anything about another player.
+anything about another player from the game.
 
 **Sent to the server:**
 
@@ -65,10 +65,12 @@ anything about another player.
 Your levels are also checked against the public hiscores. A host you apply to sees what you sent. The server
 keeps an ended notice, application or group for 15 minutes, then removes it.
 
-**Kept on your computer:** the key the server gave you, and your settings.
+**Kept on your computer:** the key the server gave you, your settings, which version of the sharing screen you
+accepted, and your display name, which tells your characters' records apart. The plugin also keeps a log of its own
+errors (at most 200 lines) in the client's plugin database. The log is never sent anywhere.
 
 **Control:** you can change what is shared in the plugin's settings. "Delete everything stored about me" there
-removes your notice, applications and group from the server and your key and settings from your computer.
+removes your notice, applications and group from the server and everything listed above from your computer.
 It deletes on the server whenever the plugin has your key.
 
 **When data leaves:** only while the main window is open, apart from that delete, which can be sent from
